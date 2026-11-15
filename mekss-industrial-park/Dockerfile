@@ -10,12 +10,15 @@ RUN npm config set registry https://registry.npmjs.org/ \
  && npm config set maxsockets 3
 
 # نصب اجباری devDependencies (شامل vite) حتی اگر NODE_ENV=production باشد
-RUN NODE_ENV=development npm ci --include=dev
+RUN npm ci --include=dev --no-audit --no-fund \
+    && echo "Checking Vite installation..." \
+    && npm ls vite \
+    && test -x node_modules/.bin/vite
 
 COPY . .
 ARG VITE_API_URL=/api/v1
 ENV VITE_API_URL=${VITE_API_URL}
-RUN npm run build
+RUN ./node_modules/.bin/vite build
 
 FROM nginx:1.27-alpine AS runtime
 

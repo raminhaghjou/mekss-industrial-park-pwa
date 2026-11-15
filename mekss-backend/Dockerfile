@@ -13,11 +13,11 @@ RUN apt-get update \
 
 WORKDIR /app
 
-# تنظیم میرور ایرانی + پایداری شبکه
-RUN npm config set registry https://package-mirror.liara.ir/repository/npm/ \
+RUN npm config set registry https://registry.npmjs.org/ \
  && npm config set fetch-retries 5 \
  && npm config set fetch-retry-mintimeout 20000 \
  && npm config set fetch-retry-maxtimeout 120000 \
+ && npm config set fetch-timeout 300000 \
  && npm config set maxsockets 3
 
 COPY package.json package-lock.json ./

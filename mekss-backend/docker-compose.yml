@@ -76,6 +76,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: builder
+      network: host
     command: npx prisma migrate deploy
     environment:
       NODE_ENV: development
@@ -89,6 +90,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      network: host
     restart: unless-stopped
     ports:
       - "${MEKSS_LOCAL_BACKEND_PORT:-3000}:3000"
@@ -159,6 +161,7 @@ services:
     build:
       context: ../mekss-industrial-park
       dockerfile: Dockerfile
+      network: host
       args:
         VITE_API_URL: /api/v1
     restart: unless-stopped

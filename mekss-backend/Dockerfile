@@ -21,12 +21,15 @@ RUN npm config set registry https://registry.npmjs.org/ \
  && npm config set maxsockets 3
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --include=dev --no-audit --no-fund \
+    && echo "Checking Prisma installation..." \
+    && npm ls prisma \
+    && test -x node_modules/.bin/prisma
 
 COPY prisma ./prisma
 COPY tsconfig*.json nest-cli.json ./
 COPY src ./src
-RUN npx prisma generate && npm run build
+RUN ./node_modules/.bin/prisma generate && npm run build
 
 # Runtime stage
 FROM node:20-bookworm-slim AS runtime

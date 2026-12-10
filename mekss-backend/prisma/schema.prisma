@@ -373,6 +373,10 @@ model IndustrialPark {
   feedback       Feedback[]      @relation("FeedbackRecipientPark")
   plateReads     PlateReadEvent[]
   banners        DashboardBanner[]
+  // General-assembly module (service company of the park); see AssemblyCompanyProfile.
+  assemblyProfile AssemblyCompanyProfile?
+  assemblyMembers AssemblyMember[]
+  assemblies      Assembly[]
 
   @@index([province, city])
   @@index([status])
@@ -432,6 +436,7 @@ model Factory {
   announcements Announcement[]
   scopedFiles   ScopedFile[]      @relation("FactoryScopedFiles")
   walletTopUps  WalletTopUp[]
+  assemblyMember AssemblyMember?
 
   @@unique([id, parkId])
   @@index([managerId])
@@ -1096,4 +1101,686 @@ model AppSetting {
   value       Json
   updatedAt   DateTime @updatedAt
   updatedById String?
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// General assemblies of the park service company (سامانه مجامع شرکت‌های خدماتی).
+// The whole module is switched on by ASSEMBLIES_ENABLED; the tables are inert otherwise.
+// Every dependent record carries parkId (the company key). Actors are identified per
+// assembly by a verified phone number, so representatives need no permanent account.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// ORDINARY covers both «عادی سالانه» and «عادی به‌طور فوق‌العاده» (see AssemblyOrdinaryMode).
+enum AssemblyKind {
+  ORDINARY
+  EXTRAORDINARY
+}
+
+enum AssemblyOrdinaryMode {
+  ANNUAL
+  EXTRAORDINARY_SESSION
+}
+
+enum AssemblyCall {
+  FIRST
+  SECOND
+}
+
+enum AssemblyStatus {
+  DRAFT
+  ADMISSION
+  IN_SESSION
+  RECESS
+  /// Admission ended below quorum: awaiting the authorised reference (report / second call).
+  NO_QUORUM
+  ENDED
+  PUBLISHED
+  CANCELLED
+}
+
+enum AssemblyHolding {
+  REGULAR
+  AFTER_RECESS
+}
+
+enum AssemblySessionStatus {
+  ADMISSION
+  OPEN
+  SUSPENDED
+  RECESSED
+  NO_QUORUM
+  ENDED
+}
+
+enum AssemblyAttendanceType {
+  PRINCIPAL
+  /// Representation letter (نامه نمایندگی): number + date.
+  REPRESENTATIVE
+  /// Notarised power of attorney (وکالت): number + date + notary office number.
+  ATTORNEY
+}
+
+enum AssemblyAttendanceStatus {
+  /// Proxy admitted by the operator, waiting for the member's SMS confirmation.
+  AWAITING_MEMBER
+  ADMITTED
+  EXITED
+  REJECTED
+}
+
+enum AssemblyObjectionStatus {
+  NONE
+  OPEN
+  ACCEPTED
+  DISMISSED
+}
+
+enum AssemblyBoardRole {
+  CHAIR
+  OBSERVER_1
+  OBSERVER_2
+  SECRETARY
+}
+
+enum AssemblyChecklistScope {
+  CEREMONY
+  AGENDA
+}
+
+enum AssemblyChecklistStatus {
+  PENDING
+  DONE
+  DEFICIENT
+  NOT_APPLICABLE
+}
+
+enum AssemblyAgendaTopic {
+  // Ordinary competence
+  ELECT_DIRECTORS
+  DISMISS_DIRECTORS
+  ELECT_INSPECTORS
+  DISMISS_INSPECTORS
+  ELECT_AUDITOR
+  DISMISS_AUDITOR
+  FINANCIAL_STATEMENTS
+  BUDGET_APPROVAL
+  BUDGET_ALLOCATION
+  BUDGET_AMENDMENT
+  BOARD_REPORT
+  NEWSPAPER
+  REMUNERATION
+  PROFIT_AND_RESERVE
+  PROGRAMS
+  INFRASTRUCTURE
+  COMMON_PROPERTY_CHANGE
+  REGULATIONS
+  ORDINARY_OTHER
+  // Extraordinary competence
+  ARTICLES_AMENDMENT
+  CAPITAL_CHANGE
+  DISSOLUTION
+  EXTRAORDINARY_OTHER
+}
+
+enum AssemblyDecisionMode {
+  RESOLUTION
+  ELECTION
+  NO_VOTE
+}
+
+enum AssemblyAgendaStatus {
+  PENDING
+  UNDER_REVIEW
+  REVIEWED
+  VOTING
+  VOTED
+  REMOVED
+  DEFERRED
+}
+
+enum AssemblyAgendaResult {
+  APPROVED
+  REJECTED
+  ELECTED
+  /// Election tie on the last seat: the system does not pick a winner.
+  UNDECIDED
+  NOTED
+}
+
+enum AssemblyRoundStatus {
+  OPEN
+  SUSPENDED
+  CLOSED
+}
+
+enum AssemblyVoteChoice {
+  FOR
+  AGAINST
+}
+
+enum AssemblyConnectionStatus {
+  CONNECTED
+  CAMERA_OFF
+  DISCONNECTED
+}
+
+enum AssemblyDecisionType {
+  CONTROLLER
+  RESUME
+  AGENDA_REMOVE
+  RECESS
+  END_SESSION
+  OBJECTION
+}
+
+enum AssemblyDecisionStatus {
+  PENDING
+  APPLIED
+  REJECTED
+}
+
+enum AssemblyMinutesStatus {
+  DRAFT
+  BOARD_CONFIRMED
+  SIGNED
+  REGISTERED
+  REGISTRY_REJECTED
+  SUPERSEDED
+}
+
+enum AssemblyDocumentKind {
+  INVITATION
+  ADVERTISEMENT
+  AUTHORITY
+  AGENDA_ATTACHMENT
+  AUDITOR_REPORT
+  IDENTITY
+  PROXY_LETTER
+  NO_QUORUM_REPORT
+  MINUTES_DRAFT
+  MINUTES_SIGNED
+  REGISTRY_RECEIPT
+  EXTERNAL_APPROVAL
+  OTHER
+}
+
+enum AssemblyOtpPurpose {
+  PORTAL_LOGIN
+  PROXY_CONFIRM
+}
+
+/// One per park: the service company's identity, authorities and the confirmed rules profile.
+model AssemblyCompanyProfile {
+  id                      String         @id @default(cuid())
+  parkId                  String         @unique
+  park                    IndustrialPark @relation(fields: [parkId], references: [id], onDelete: Cascade)
+  companyName             String
+  registrationNumber      String?
+  nationalId              String?
+  /// Who records/signs the no-quorum report, issues a second call and fixes time & place.
+  noQuorumReportAuthority String?
+  secondCallAuthority     String?
+  scheduleAuthority       String?
+  rules                   Json
+  rulesConfirmedAt        DateTime?
+  rulesConfirmedById      String?
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+  updatedById             String?
+}
+
+/// Shareholder registry. memberCode (شناسه عضو) is independent of any phone number.
+model AssemblyMember {
+  id            String         @id @default(cuid())
+  parkId        String
+  park          IndustrialPark @relation(fields: [parkId], references: [id], onDelete: Cascade)
+  memberCode    String
+  name          String
+  nationalId    String?
+  phoneNumber   String
+  factoryId     String?        @unique
+  factory       Factory?       @relation(fields: [factoryId], references: [id], onDelete: SetNull)
+  userId        String?
+  allocatedArea Decimal        @default(0) @db.Decimal(18, 2)
+  votingShares  BigInt         @default(0)
+  baseVotes     BigInt         @default(0)
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  attendances AssemblyAttendance[]
+
+  @@unique([parkId, memberCode])
+  @@index([parkId, isActive])
+  @@index([userId])
+}
+
+model Assembly {
+  id                               String                @id @default(cuid())
+  parkId                           String
+  park                             IndustrialPark        @relation(fields: [parkId], references: [id], onDelete: Restrict)
+  title                            String
+  kind                             AssemblyKind
+  ordinaryMode                     AssemblyOrdinaryMode?
+  call                             AssemblyCall
+  status                           AssemblyStatus        @default(DRAFT)
+  fiscalYear                       String?
+  /// A second call is a new file linked to the first-call assembly that missed quorum.
+  firstCallId                      String?               @unique
+  firstCall                        Assembly?             @relation("AssemblySecondCall", fields: [firstCallId], references: [id], onDelete: Restrict)
+  secondCall                       Assembly?             @relation("AssemblySecondCall")
+  invitationReference              String
+  newspaperName                    String?
+  adPublishedAt                    DateTime?
+  adText                           String?
+  scheduledAt                      DateTime
+  address                          String
+  meetingUrl                       String?
+  firstCallResultInAd              Boolean               @default(false)
+  invitationAuthorityConfirmedAt   DateTime?
+  invitationAuthorityConfirmedById String?
+  /// Type, mode and call are frozen once the file is locked (before admission).
+  lockedAt                         DateTime?
+  rulesSnapshot                    Json?
+  noQuorumReport                   String?
+  noQuorumReportedAt               DateTime?
+  noQuorumReportedById             String?
+  endedAt                          DateTime?
+  publishedAt                      DateTime?
+  publishedByPhone                 String?
+  cancelledReason                  String?
+  createdById                      String
+  createdAt                        DateTime              @default(now())
+  updatedAt                        DateTime              @updatedAt
+
+  operators      AssemblyOperator[]
+  sessions       AssemblySession[]
+  agendaItems    AssemblyAgendaItem[]
+  documents      AssemblyDocument[]
+  attendances    AssemblyAttendance[]
+  checklist      AssemblyChecklistItem[]
+  confirmations  AssemblyConfirmation[]
+  decisions      AssemblyDecision[]
+  rounds         AssemblyVoteRound[]
+  minutes        AssemblyMinutes[]
+  events         AssemblyEvent[]
+  portalSessions AssemblyPortalSession[]
+
+  @@index([parkId, status, scheduledAt])
+}
+
+model AssemblyOperator {
+  assemblyId   String
+  assembly     Assembly @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  userId       String
+  assignedAt   DateTime @default(now())
+  assignedById String
+
+  @@id([assemblyId, userId])
+  @@index([userId])
+}
+
+model AssemblySession {
+  id                  String                   @id @default(cuid())
+  assemblyId          String
+  assembly            Assembly                 @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  parkId              String
+  sequence            Int
+  holding             AssemblyHolding          @default(REGULAR)
+  status              AssemblySessionStatus    @default(ADMISSION)
+  startedAt           DateTime                 @default(now())
+  admissionClosedAt   DateTime?
+  totalVotingShares   BigInt?
+  presentShares       BigInt?
+  /// For an after-recess session: the quorum the recess-declaring session had.
+  requiredMinShares   BigInt?
+  quorumMet           Boolean?
+  quorumNote          String?
+  connectionStatus    AssemblyConnectionStatus @default(CONNECTED)
+  connectionUpdatedAt DateTime?
+  suspendedAt         DateTime?
+  suspensionReason    String?
+  recessUntil         DateTime?
+  endedAt             DateTime?
+
+  attendances AssemblyAttendance[]
+  board       AssemblyBoardMember[]
+  controllers AssemblyControllerAssignment[]
+  checklist   AssemblyChecklistItem[]
+  rounds      AssemblyVoteRound[]
+  decisions   AssemblyDecision[]
+
+  @@unique([assemblyId, sequence])
+}
+
+/// One seat per member and session: a principal and a proxy can never both count.
+model AssemblyAttendance {
+  id                 String                   @id @default(cuid())
+  assemblyId         String
+  assembly           Assembly                 @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  sessionId          String
+  session            AssemblySession          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  parkId             String
+  memberId           String
+  member             AssemblyMember           @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  type               AssemblyAttendanceType
+  status             AssemblyAttendanceStatus
+  actorName          String
+  /// Phone of the person physically voting; for proxies valid only for this session.
+  actorPhone         String
+  actorNationalId    String?
+  proxyDocNumber     String?
+  proxyDocDate       DateTime?
+  notaryOfficeNumber String?
+  identityDocumentId String?
+  proxyDocumentId    String?
+  sharesSnapshot     BigInt
+  baseVotesSnapshot  BigInt
+  areaSnapshot       Decimal                  @db.Decimal(18, 2)
+  memberConfirmedAt  DateTime?
+  detailsConfirmedAt DateTime?
+  objectionText      String?
+  objectionStatus    AssemblyObjectionStatus  @default(NONE)
+  objectionNote      String?
+  admittedById       String
+  admittedAt         DateTime                 @default(now())
+  exitedAt           DateTime?
+  rejectedReason     String?
+  updatedAt          DateTime                 @updatedAt
+
+  votes AssemblyVote[]
+
+  @@unique([sessionId, memberId])
+  @@index([assemblyId, actorPhone])
+  @@index([sessionId, status])
+}
+
+model AssemblyBoardMember {
+  id            String            @id @default(cuid())
+  sessionId     String
+  session       AssemblySession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  parkId        String
+  role          AssemblyBoardRole
+  name          String
+  phone         String
+  nationalId    String?
+  attendanceId  String?
+  photoFileId   String?
+  appointedById String
+  appointedAt   DateTime          @default(now())
+  confirmedAt   DateTime?
+
+  @@unique([sessionId, role])
+  @@index([sessionId, phone])
+}
+
+/// Controller (کنترل‌کننده سامانه) history; at most one active row per session.
+model AssemblyControllerAssignment {
+  id                String             @id @default(cuid())
+  sessionId         String
+  session           AssemblySession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  parkId            String
+  boardRole         AssemblyBoardRole
+  name              String
+  phone             String
+  emergencyStopRole AssemblyBoardRole?
+  reason            String
+  recordedByPhone   String
+  confirmedByPhone  String
+  activatedAt       DateTime           @default(now())
+  endedAt           DateTime?
+  endReason         String?
+
+  @@index([sessionId, endedAt])
+}
+
+model AssemblyAgendaItem {
+  id                  String                @id @default(cuid())
+  assemblyId          String
+  assembly            Assembly              @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  parkId              String
+  sequence            Int
+  topic               AssemblyAgendaTopic
+  title               String
+  description         String?
+  proposalText        String
+  decisionMode        AssemblyDecisionMode
+  seats               Int?
+  cumulative          Boolean               @default(false)
+  candidates          Json?
+  inAdvertisement     Boolean               @default(true)
+  boardReport         String?
+  expertReport        String?
+  opinions            String?
+  deliberationSummary String?
+  reportReadAt        DateTime?
+  validUntil          DateTime?
+  /// Bumped on any text/reason change; confirmations of older versions stop counting.
+  version             Int                   @default(1)
+  status              AssemblyAgendaStatus  @default(PENDING)
+  reviewSessionId     String?
+  outcomeReason       String?
+  result              AssemblyAgendaResult?
+  resultSummary       Json?
+  resolutionText      String?
+  followUps           Json?
+  history             Json?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  checklist AssemblyChecklistItem[]
+  rounds    AssemblyVoteRound[]
+
+  @@unique([assemblyId, sequence])
+}
+
+model AssemblyChecklistItem {
+  id              String                  @id @default(cuid())
+  assemblyId      String
+  assembly        Assembly                @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  parkId          String
+  scope           AssemblyChecklistScope
+  sessionId       String?
+  session         AssemblySession?        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  agendaItemId    String?
+  agendaItem      AssemblyAgendaItem?     @relation(fields: [agendaItemId], references: [id], onDelete: Cascade)
+  key             String
+  title           String
+  mandatory       Boolean
+  sequence        Int
+  status          AssemblyChecklistStatus @default(PENDING)
+  note            String?
+  documentId      String?
+  recordedByPhone String?
+  recordedByName  String?
+  recordedAt      DateTime?
+  version         Int                     @default(1)
+
+  @@unique([sessionId, agendaItemId, key])
+  @@index([assemblyId, scope])
+}
+
+/// A board member's confirmation of one version of a subject (stage, checklist, result, minutes).
+model AssemblyConfirmation {
+  id             String            @id @default(cuid())
+  assemblyId     String
+  assembly       Assembly          @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  parkId         String
+  sessionId      String?
+  subject        String
+  subjectId      String
+  subjectVersion Int
+  boardRole      AssemblyBoardRole
+  actorPhone     String
+  actorName      String
+  comment        String?
+  createdAt      DateTime          @default(now())
+
+  @@unique([subject, subjectId, subjectVersion, boardRole])
+  @@index([assemblyId, subject])
+}
+
+/// Decisions recorded by the secretary/controller that take effect only once the chair confirms.
+model AssemblyDecision {
+  id               String                 @id @default(cuid())
+  assemblyId       String
+  assembly         Assembly               @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  sessionId        String
+  session          AssemblySession        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  parkId           String
+  type             AssemblyDecisionType
+  payload          Json
+  reason           String
+  status           AssemblyDecisionStatus @default(PENDING)
+  recordedByPhone  String
+  recordedByName   String
+  recordedByRole   String
+  recordedAt       DateTime               @default(now())
+  confirmedByPhone String?
+  confirmedAt      DateTime?
+  rejectedReason   String?
+
+  @@index([sessionId, status])
+}
+
+model AssemblyVoteRound {
+  id                String              @id @default(cuid())
+  assemblyId        String
+  assembly          Assembly            @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  sessionId         String
+  session           AssemblySession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  agendaItemId      String
+  agendaItem        AssemblyAgendaItem  @relation(fields: [agendaItemId], references: [id], onDelete: Cascade)
+  parkId            String
+  roundNo           Int
+  status            AssemblyRoundStatus @default(OPEN)
+  /// Text, candidates and eligible seats frozen when the ballot opens.
+  fixedText         String
+  fixedTextHash     String
+  ballot            Json
+  eligibleSeats     Json
+  presentVotes      BigInt
+  presentPersons    Int
+  openedAt          DateTime            @default(now())
+  openedByPhone     String
+  deadlineAt        DateTime
+  suspendedAt       DateTime?
+  closedAt          DateTime?
+  closedByPhone     String?
+  tally             Json?
+  resultConfirmedAt DateTime?
+
+  votes AssemblyVote[]
+
+  @@unique([agendaItemId, roundNo])
+  @@index([sessionId, status])
+}
+
+model AssemblyVote {
+  id            String              @id @default(cuid())
+  roundId       String
+  round         AssemblyVoteRound   @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  attendanceId  String
+  attendance    AssemblyAttendance  @relation(fields: [attendanceId], references: [id], onDelete: Restrict)
+  parkId        String
+  choice        AssemblyVoteChoice?
+  candidateIds  String[]            @default([])
+  reason        String?
+  castByPhone   String
+  lastRequestId String
+  revision      Int                 @default(1)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@unique([roundId, attendanceId])
+}
+
+model AssemblyMinutes {
+  id                    String                @id @default(cuid())
+  assemblyId            String
+  assembly              Assembly              @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  parkId                String
+  version               Int
+  status                AssemblyMinutesStatus @default(DRAFT)
+  content               Json
+  contentHash           String
+  draftFileId           String?
+  signedFileId          String?
+  registryReference     String?
+  registryReceiptFileId String?
+  registryNote          String?
+  createdByPhone        String
+  createdAt             DateTime              @default(now())
+  boardConfirmedAt      DateTime?
+  signedAt              DateTime?
+  registryUpdatedAt     DateTime?
+
+  @@unique([assemblyId, version])
+}
+
+model AssemblyDocument {
+  id           String               @id @default(cuid())
+  assemblyId   String
+  assembly     Assembly             @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  parkId       String
+  agendaItemId String?
+  kind         AssemblyDocumentKind
+  title        String
+  fileId       String
+  /// Identity and proxy documents are never shown to members.
+  restricted   Boolean              @default(false)
+  uploadedById String
+  createdAt    DateTime             @default(now())
+
+  @@index([assemblyId, kind])
+}
+
+/// Append-only timeline (server time, actor, before/after, reason, confirmer). A trigger forbids edits.
+model AssemblyEvent {
+  id             String   @id @default(cuid())
+  assemblyId     String
+  assembly       Assembly @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  parkId         String
+  sessionId      String?
+  type           String
+  actorPhone     String?
+  actorName      String?
+  actorUserId    String?
+  actorRole      String?
+  before         Json?
+  after          Json?
+  reason         String?
+  confirmerPhone String?
+  public         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([assemblyId, createdAt])
+}
+
+model AssemblyOtpChallenge {
+  id          String             @id @default(cuid())
+  phoneNumber String
+  purpose     AssemblyOtpPurpose
+  subjectId   String?
+  codeHash    String
+  attempts    Int                @default(0)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime           @default(now())
+
+  @@index([phoneNumber, purpose, consumedAt, createdAt])
+  @@index([subjectId, purpose])
+}
+
+/// Assembly-scoped sign-in (representatives, board members without accounts); revoked at session end.
+model AssemblyPortalSession {
+  id         String    @id @default(cuid())
+  assemblyId String
+  assembly   Assembly  @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  phone      String
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  @@index([assemblyId, phone])
 }

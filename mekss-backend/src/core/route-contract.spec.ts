@@ -9,6 +9,10 @@ import { METHOD_METADATA, MODULE_METADATA, PATH_METADATA } from '@nestjs/common/
 import { AnprController } from '../anpr/anpr.controller';
 import { AnprModule } from '../anpr/anpr.module';
 import { AppModule } from '../app.module';
+import { AssembliesController, AssemblyCompaniesController, AssemblyPortalController } from '../assembly/assembly.controller';
+import { AssemblyModule } from '../assembly/assembly.module';
+import { FeaturesController } from './features.controller';
+import { envFlag } from './features';
 import { AuthController } from './auth.controller';
 import { CoreModule } from './core.module';
 import { HealthController } from './health.controller';
@@ -63,12 +67,33 @@ const moduleName = (entry: unknown): string | undefined => {
 };
 
 describe('active backend route contract', () => {
-  it('keeps AppModule limited to configuration, the active CoreModule and the ANPR module', async () => {
+  it('keeps AppModule limited to configuration, the active CoreModule, the ANPR module and the feature-gated assemblies module', async () => {
     const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, AppModule) as unknown[];
     const resolvedImports = await Promise.all(imports);
     const importedModuleNames = resolvedImports.map(moduleName).filter((name): name is string => Boolean(name)).sort();
 
-    expect(importedModuleNames).toEqual(['AnprModule', 'ConfigModule', 'CoreModule']);
+    // ConditionalModule wraps AssemblyModule: it is registered only when ASSEMBLIES_ENABLED is on.
+    expect(importedModuleNames).toEqual(['AnprModule', 'ConditionalModule', 'ConfigModule', 'CoreModule']);
+  });
+
+  it('reads the assemblies switch strictly', () => {
+    for (const on of ['true', 'TRUE', '1', 'yes', 'on', ' true ']) expect(envFlag(on)).toBe(true);
+    for (const off of [undefined, '', 'false', '0', 'no', 'off', 'enabled']) expect(envFlag(off)).toBe(false);
+  });
+
+  it('exposes the assemblies endpoints only through AssemblyModule', () => {
+    const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, AssemblyModule) as ControllerType[];
+    expect(controllers).toEqual([AssemblyCompaniesController, AssembliesController, AssemblyPortalController]);
+    const routes = controllers.flatMap(routesFor);
+    expect(new Set(routes).size).toBe(routes.length);
+    expect(routes.every((route) => /^(GET|POST|PUT|PATCH|DELETE) \/api\/v1\/assembl(y-companies|ies|y-portal)(\/|$)/.test(route))).toBe(true);
+    expect(routes).toEqual(expect.arrayContaining([
+      'POST /api/v1/assembly-portal/request',
+      'POST /api/v1/assemblies/:id/attendance',
+      'POST /api/v1/assemblies/:id/admission/close',
+      'POST /api/v1/assemblies/:id/rounds/:subId/votes',
+      'GET /api/v1/assemblies/:id/minutes/:subId/docx',
+    ]));
   });
 
   it('exposes the ANPR REST fallback endpoints', () => {
@@ -89,6 +114,7 @@ describe('active backend route contract', () => {
     expect(controllers).toEqual([
       AuthController,
       HealthController,
+      FeaturesController,
       ManagementController,
       PaymentCallbackController,
       WalletPaymentCallbackController,
@@ -131,6 +157,7 @@ describe('active backend route contract', () => {
         'DELETE /api/v1/factories/:id/staff/:userId',
         'POST /api/v1/gate-passes/:id/cancel',
         'POST /api/v1/invoices/:id/cancel',
+        'GET /api/v1/features',
         'GET /api/v1/feedback',
         'GET /api/v1/invoices/import/template',
         'POST /api/v1/invoices/import',

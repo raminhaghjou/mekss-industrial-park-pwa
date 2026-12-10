@@ -427,7 +427,7 @@ const ManageAnnouncementsPage = () => {
                           سراسری
                         </Chip>
                       ) : ann.factoryId ? (
-                        <Chip size="sm" color="secondary" variant="soft" className="font-semibold flex items-center gap-1">
+                        <Chip size="sm" color="success" variant="soft" className="font-semibold flex items-center gap-1">
                           <Building2 className="h-3 w-3" />
                           واحد صنعتی
                         </Chip>

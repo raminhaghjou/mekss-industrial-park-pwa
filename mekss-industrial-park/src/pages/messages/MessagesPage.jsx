@@ -136,8 +136,11 @@ export const MessagesPage = () => {
     enabled: composeOpen,
   });
 
-  const messages = tab === 'inbox' ? (inboxQuery.data || []) : tab === 'sent' ? (sentQuery.data || []) : [];
-  const notifications = notificationsQuery.data || [];
+  const messages = useMemo(
+    () => (tab === 'inbox' ? (inboxQuery.data || []) : tab === 'sent' ? (sentQuery.data || []) : []),
+    [tab, inboxQuery.data, sentQuery.data],
+  );
+  const notifications = useMemo(() => notificationsQuery.data || [], [notificationsQuery.data]);
   const isLoading = tab === 'inbox'
     ? inboxQuery.isLoading
     : tab === 'sent'
@@ -153,7 +156,7 @@ export const MessagesPage = () => {
     : tab === 'sent'
       ? sentQuery.error
       : notificationsQuery.error;
-  const recipients = recipientsQuery.data || [];
+  const recipients = useMemo(() => recipientsQuery.data || [], [recipientsQuery.data]);
   const factoryOptions = useMemo(() => {
     const map = new Map();
     for (const person of recipients) {

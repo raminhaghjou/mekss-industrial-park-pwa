@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -114,7 +114,7 @@ const GuardGatePassesPage = () => {
     refetchOnMount: 'always',
   });
 
-  const list = data || [];
+  const list = useMemo(() => data || [], [data]);
 
   const counts = React.useMemo(() => ({
     pending: list.filter((pass) => TABS[0].match(pass.status)).length,

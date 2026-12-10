@@ -298,7 +298,7 @@ export class StartWalletTopUpDto {
 }
 
 export class UpdateMarketRateDto {
-  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(9_999_999_999_999.9999) value!: number;
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(9_999_999_999_999.99) value!: number;
   @Transform(trimString) @IsOptional() @IsString() @Length(1, 80) label?: string;
   @Transform(trimString) @IsOptional() @IsString() @Length(1, 40) unit?: string;
 }

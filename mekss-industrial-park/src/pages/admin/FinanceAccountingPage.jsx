@@ -114,7 +114,7 @@ export const FinanceAccountingPage = () => {
     }
   }, [showNotification]);
 
-  const invoices = data || [];
+  const invoices = useMemo(() => data || [], [data]);
 
   const stats = useMemo(() => {
     const unpaid = invoices.filter((inv) => inv.status === 'PENDING' || inv.status === 'OVERDUE');

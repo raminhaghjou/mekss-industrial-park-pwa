@@ -331,7 +331,7 @@ export class AssemblyVotingService {
             subjectVersion: round.roundNo,
             boardRole: member.role,
             actorPhone: actor.phone,
-            actorName: actor.name,
+            actorName: ctx.actor.name,
             comment: comment ?? null,
           },
         });

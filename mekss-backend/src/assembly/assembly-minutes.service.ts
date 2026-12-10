@@ -262,7 +262,7 @@ export class AssemblyMinutesService {
             subjectVersion: row.version,
             boardRole: member.role,
             actorPhone: actor.phone,
-            actorName: actor.name,
+            actorName: ctx.actor.name,
             comment: comment ?? null,
           },
         });

@@ -224,7 +224,9 @@ export class AssemblyFileService {
       select: { id: true, name: true, phoneNumber: true, role: true },
       orderBy: { name: 'asc' },
     });
-    return users;
+    const assigned = await this.prisma.assemblyOperator.findMany({ where: { assemblyId }, select: { userId: true } });
+    const ids = new Set(assigned.map((row) => row.userId));
+    return users.map((user) => ({ ...user, assigned: ids.has(user.id) }));
   }
 
   // ── agenda (preparation) ────────────────────────────────────────────────────
@@ -371,6 +373,28 @@ export class AssemblyFileService {
     if (!asset) throw new NotFoundException('فایل یافت نشد');
     const buffer = await this.storage.getObjectBuffer(asset.bucket, asset.objectKey);
     return { buffer, contentType: asset.contentType, originalName: asset.originalName };
+  }
+
+  /**
+   * Admission roster for operators: every active member with the seat they hold in the current
+   * session. Identity numbers stay out; the phone is shown masked (the SMS goes to the full one).
+   */
+  async roster(actor: AssemblyActor, assemblyId: string) {
+    const ctx = await this.access.load(actor, assemblyId);
+    this.access.requireManagerOrOperator(ctx);
+    const [members, seats] = await Promise.all([
+      this.prisma.assemblyMember.findMany({
+        where: { parkId: ctx.assembly.parkId, isActive: true },
+        select: { id: true, memberCode: true, name: true, phoneNumber: true, votingShares: true, baseVotes: true, allocatedArea: true },
+        orderBy: { memberCode: 'asc' },
+      }),
+      ctx.session ? this.prisma.assemblyAttendance.findMany({ where: { sessionId: ctx.session.id }, select: { id: true, memberId: true, status: true, type: true, actorName: true } }) : Promise.resolve([]),
+    ]);
+    return toWire(members.map((member) => ({
+      ...member,
+      phoneNumber: `${member.phoneNumber.slice(0, 4)}***${member.phoneNumber.slice(-4)}`,
+      seat: seats.find((seat) => seat.memberId === member.id) ?? null,
+    })));
   }
 
   // ── lock and admission ──────────────────────────────────────────────────────

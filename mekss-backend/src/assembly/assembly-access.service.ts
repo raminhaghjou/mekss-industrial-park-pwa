@@ -115,7 +115,22 @@ export class AssemblyAccessService {
     if (!visible) throw new NotFoundException('مجمع یافت نشد');
 
     const parsed = assembly.rulesSnapshot ? parseRulesProfile(assembly.rulesSnapshot) : null;
-    return { actor, assembly, session, board, controller, rules: parsed && parsed.ok ? parsed.rules : null, can };
+    const named = actor.portalAssemblyId ? { ...actor, name: await this.portalDisplayName(actor, assemblyId, board, seats, db) } : actor;
+    return { actor: named, assembly, session, board, controller, rules: parsed && parsed.ok ? parsed.rules : null, can };
+  }
+
+  /**
+   * People signed in by SMS have no account name: confirmations, checklist entries and the event
+   * log carry the name registered for them in this assembly (board seat, then attendance).
+   */
+  private async portalDisplayName(actor: AssemblyActor, assemblyId: string, board: Array<{ phone: string; name: string }>, seats: AssemblyAttendance[], db: Db): Promise<string> {
+    const fromBoard = board.find((member) => member.phone === actor.phone)?.name ?? seats[0]?.actorName;
+    if (fromBoard) return fromBoard;
+    const [boardRow, seat] = await Promise.all([
+      db.assemblyBoardMember.findFirst({ where: { phone: actor.phone, session: { assemblyId } }, orderBy: { appointedAt: 'desc' }, select: { name: true } }),
+      db.assemblyAttendance.findFirst({ where: { actorPhone: actor.phone, session: { assemblyId } }, orderBy: { admittedAt: 'desc' }, select: { actorName: true } }),
+    ]);
+    return boardRow?.name ?? seat?.actorName ?? actor.name;
   }
 
   // ── assertions ────────────────────────────────────────────────────────────

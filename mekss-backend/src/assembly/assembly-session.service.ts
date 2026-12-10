@@ -432,7 +432,7 @@ export class AssemblySessionService {
           payload: payload as Prisma.InputJsonValue,
           reason: body.reason,
           recordedByPhone: actor.phone,
-          recordedByName: actor.name,
+          recordedByName: ctx.actor.name,
           recordedByRole: role,
         },
       });
@@ -733,7 +733,7 @@ export class AssemblySessionService {
           note: body.note ?? null,
           documentId: body.documentId ?? item.documentId,
           recordedByPhone: actor.phone,
-          recordedByName: actor.name,
+          recordedByName: ctx.actor.name,
           recordedAt: new Date(),
           version: { increment: 1 },
         },
@@ -869,7 +869,7 @@ export class AssemblySessionService {
     const entry = {
       at: new Date().toISOString(),
       by: actor.phone,
-      byName: actor.name,
+      byName: ctx.actor.name,
       version: item.version + 1,
       reason: body.reason ?? null,
       ...(textChanged ? { before: item.proposalText, after: body.proposalText } : {}),

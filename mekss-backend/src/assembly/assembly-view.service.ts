@@ -89,7 +89,16 @@ export class AssemblyViewService {
 
     // Absent members: nothing until the chair publishes, then results and resolutions only.
     if (!privileged && !present) {
-      if (!published) return toWire({ ...base, view: 'WAITING' });
+      if (!published) {
+        // A member may approve, from their own panel, a representative waiting on their consent.
+        const pendingProxies = ctx.session && ctx.can.memberIds.length
+          ? await this.prisma.assemblyAttendance.findMany({
+              where: { sessionId: ctx.session.id, memberId: { in: ctx.can.memberIds }, status: 'AWAITING_MEMBER' },
+              select: { id: true, memberId: true, type: true, actorName: true, actorPhone: true, proxyDocNumber: true, proxyDocDate: true },
+            })
+          : [];
+        return toWire({ ...base, view: 'WAITING', pendingProxies });
+      }
       const agenda = await this.prisma.assemblyAgendaItem.findMany({ where: { assemblyId }, orderBy: { sequence: 'asc' } });
       return toWire({ ...base, view: 'RESULTS', agenda: agenda.map((item) => this.agendaPublic(item, true)) });
     }

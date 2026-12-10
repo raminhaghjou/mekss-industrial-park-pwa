@@ -160,6 +160,9 @@ export class AssembliesController {
   @HttpCode(200)
   startAdmission(@Actor() actor: AssemblyActor, @Param() p: AssemblyIdParamDto) { return this.files.startAdmission(actor, p.id); }
 
+  @Get(':id/roster')
+  roster(@Actor() actor: AssemblyActor, @Param() p: AssemblyIdParamDto) { return this.files.roster(actor, p.id); }
+
   @Post(':id/admission/close')
   @HttpCode(200)
   closeAdmission(@Actor() actor: AssemblyActor, @Param() p: AssemblyIdParamDto) { return this.sessions.closeAdmission(actor, p.id); }

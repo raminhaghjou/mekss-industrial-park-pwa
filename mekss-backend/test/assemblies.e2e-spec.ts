@@ -188,6 +188,14 @@ describe('General assemblies (e2e)', () => {
     expect((await api().post(`/api/v1/assemblies/${ids.assembly}/admission/close`).set(auth('operator'))).status).toBe(409);
     expectOk(await api().post(`/api/v1/assemblies/${ids.assembly}/attendance/${seat4}/exit`).set(auth('operator')).send({ reason: 'عدم تأیید عضو' }));
 
+    // Operators pick members from the registry with masked phones and each member's current seat.
+    const roster = expectOk(await api().get(`/api/v1/assemblies/${ids.assembly}/roster`).set(auth('operator')));
+    const m1 = roster.find((row: { id: string }) => row.id === ids.m1);
+    expect(m1.phoneNumber).toBe(`${PHONES.m1.slice(0, 4)}***${PHONES.m1.slice(-4)}`);
+    expect(m1.seat).toMatchObject({ id: ids.seat1, status: 'ADMITTED', type: 'PRINCIPAL' });
+    expect(roster.find((row: { id: string }) => row.id === ids.m5).seat).toBeNull();
+    expect((await api().get(`/api/v1/assemblies/${ids.assembly}/roster`).set(auth('absent'))).status).toBe(403);
+
     // The association never runs admission.
     expect((await api().post(`/api/v1/assemblies/${ids.assembly}/admission/close`).set(auth('admin'))).status).toBe(403);
 
@@ -228,6 +236,10 @@ describe('General assemblies (e2e)', () => {
     // Agenda review is blocked until the whole board confirms the ceremony.
     expect((await api().post(`/api/v1/assemblies/${ids.assembly}/agenda/${ids.item1}/enter`).set(auth('chair')).send({})).status).toBe(409);
     for (const who of ['chair', 'm1', 'm2', 'secretary']) expectOk(await api().post(`/api/v1/assemblies/${ids.assembly}/ceremony/confirm`).set(auth(who)).send({}));
+    // SMS sign-ins are recorded under the name registered in this assembly, never the bare phone.
+    detail = expectOk(await api().get(`/api/v1/assemblies/${ids.assembly}`).set(auth('secretary')));
+    expect(detail.ceremony.items[0].recordedByName).toBe('منشی جلسه');
+    expect(detail.ceremony.confirmations.map((row: { name: string }) => row.name)).not.toContain(PHONES.secretary);
 
     // Items are reviewed in order.
     expect((await api().post(`/api/v1/assemblies/${ids.assembly}/agenda/${ids.item2}/enter`).set(auth('chair')).send({})).status).toBe(409);

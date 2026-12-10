@@ -65,9 +65,25 @@ const preservedRoutePaths = [
   '*',
 ];
 
+/** Optional modules: present in the router, but every route sits behind its feature flag. */
+const featureRoutePaths = {
+  assemblies: ['/assembly-portal', 'assemblies', 'assemblies/companies', 'assemblies/:id', 'assemblies/:id/hall'],
+};
+
 describe('application route contract', () => {
   it('preserves every public, account, domain, admin, guard, and super-admin route identity', () => {
-    expect([...declaredRoutePaths].sort()).toEqual([...preservedRoutePaths].sort());
+    const optional = Object.values(featureRoutePaths).flat();
+    expect([...declaredRoutePaths].sort()).toEqual([...preservedRoutePaths, ...optional].sort());
+  });
+
+  it('gates every optional-module route behind its feature flag', () => {
+    for (const [feature, paths] of Object.entries(featureRoutePaths)) {
+      for (const path of paths) {
+        const escaped = path.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+        const route = new RegExp(`<Route\\s+path="${escaped}"\\s+element=\\{\\s*<FeatureRoute feature="${feature}">`);
+        expect(appSource, path).toMatch(route);
+      }
+    }
   });
 
   it('keeps the established React/Vite app independent from the retired react-admin layout', () => {

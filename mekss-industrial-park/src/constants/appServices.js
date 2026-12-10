@@ -6,6 +6,7 @@ import {
   CircleUserRound,
   ClipboardCheck,
   Factory,
+  Gavel,
   FileText,
   HardHat,
   House,
@@ -146,6 +147,7 @@ export const appServices = [
   { id: 'ads-moderation', path: '/superadmin/advertisements', title: 'نظارت بر آگهی‌ها', shortTitle: 'نظارت آگهی', description: 'تایید و مدیریت آگهی‌ها', icon: BadgeCheck, group: 'admin', roles: ['SUPER_ADMIN'], badgeKey: 'pendingAds', keywords: ['آگهی', 'تبلیغ'] },
   { id: 'ad-categories', path: '/superadmin/ad-categories', title: 'دسته‌بندی آگهی', shortTitle: 'دسته آگهی', description: 'دسته‌های دیوار آگهی', icon: Tags, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['آگهی', 'دسته'] },
   { id: 'banners', path: '/superadmin/banners', title: 'بنرهای داشبورد', shortTitle: 'بنرها', description: 'تصاویر اسلایدر صفحه اصلی', icon: Images, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['تصویر', 'اسلاید'] },
+  { id: 'assemblies', path: '/assemblies', title: 'مجامع عمومی', shortTitle: 'مجامع', description: 'برگزاری مجمع، رأی‌گیری و صورتجلسه', icon: Gavel, group: 'admin', feature: 'assemblies', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'EMPLOYEE'], keywords: ['مجمع', 'رأی', 'رای', 'صورتجلسه', 'سهامدار', 'انتخابات'] },
   { id: 'sms-config', path: '/superadmin/sms-config', title: 'تنظیمات پیامک', shortTitle: 'پیامک', description: 'سرویس ارسال پیامک', icon: Smartphone, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['اس ام اس', 'sms'] },
 
   // Tools
@@ -182,9 +184,14 @@ export const tabsByRole = {
 
 export const tabsForRole = (role) => tabsByRole[role] || tabsByRole.EMPLOYEE;
 
-/** Services visible to a role; the gate-pass wallet is hidden when the wallet feature is off. */
-export const servicesForRole = (role, { showWalletUi = true } = {}) => appServices.filter((service) => (
-  service.roles.includes(role) && (service.id !== 'wallet' || showWalletUi)
+/**
+ * Services visible to a role; the gate-pass wallet is hidden when the wallet feature is off, and
+ * a service tied to an optional module (`feature`) only appears when the backend enables it.
+ */
+export const servicesForRole = (role, { showWalletUi = true, features = {} } = {}) => appServices.filter((service) => (
+  service.roles.includes(role)
+  && (service.id !== 'wallet' || showWalletUi)
+  && (!service.feature || Boolean(features[service.feature]))
 ));
 
 export const featuredServicesForRole = (role, options) => {
@@ -218,6 +225,7 @@ const extraPageTitles = [
   { path: '/requests/tools', title: 'ابزار درخواست' },
   { path: '/advertisements/new', title: 'آگهی جدید' },
   { path: '/invoices/pay', title: 'پرداخت قبض' },
+  { path: '/assemblies/companies', title: 'پروفایل شرکت و اعضا' },
 ];
 
 const matchesPath = (pathname, path) => pathname === path || pathname.startsWith(`${path}/`);

@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Spinner } from '@heroui/react';
 import { Eye, EyeOff, Phone, Lock, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../providers/AuthProvider';
+import { useFeatures } from '../../hooks/useFeatures';
 import { useNotification } from '../../providers/NotificationProvider';
 import { digitsOnly, toAsciiDigits } from '../../utils/digits';
 import {
@@ -15,6 +16,7 @@ import {
 } from './AuthSurface';
 
 export const LoginPage = () => {
+  const { features } = useFeatures();
   const navigate = useNavigate();
   const { login, sendOtp, verifyOtp } = useAuth();
   const { showNotification } = useNotification();
@@ -245,6 +247,14 @@ export const LoginPage = () => {
             بازیابی رمز عبور
           </Link>
         </div>
+
+        {features.assemblies && (
+          <div className="mt-4 text-center text-sm">
+            <Link to="/assembly-portal" className="text-slate-500 hover:text-[var(--color-brand)]">
+              ورود نماینده، وکیل یا هیئت‌رئیسه مجمع با کد پیامکی
+            </Link>
+          </div>
+        )}
 
         <div className="mt-4 text-center text-sm">
           <Link to="/welcome" className="text-slate-500 hover:text-[var(--color-brand)]">

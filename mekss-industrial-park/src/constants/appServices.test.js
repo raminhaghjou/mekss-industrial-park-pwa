@@ -75,6 +75,13 @@ describe('appServices', () => {
     expect(featuredServicesForRole('FACTORY_OWNER', { showWalletUi: false }).map((service) => service.id)).not.toContain('wallet');
   });
 
+  it('shows optional-module services only when the backend enables the module', () => {
+    expect(servicesForRole('PARK_MANAGER').some((service) => service.id === 'assemblies')).toBe(false);
+    expect(servicesForRole('PARK_MANAGER', { features: { assemblies: false } }).some((service) => service.id === 'assemblies')).toBe(false);
+    expect(servicesForRole('PARK_MANAGER', { features: { assemblies: true } }).some((service) => service.id === 'assemblies')).toBe(true);
+    expect(servicesForRole('SECURITY_GUARD', { features: { assemblies: true } }).some((service) => service.id === 'assemblies')).toBe(false);
+  });
+
   it('only features services the role can see', () => {
     for (const role of ALL_ROLES) {
       const visible = servicesForRole(role).map((service) => service.id);
@@ -96,6 +103,8 @@ describe('appServices', () => {
     expect(pageTitleForPath('/invoices/pay/abc')).toBe('پرداخت قبض');
     expect(pageTitleForPath('/admin/invoices/create')).toBe('صدور قبض');
     expect(pageTitleForPath('/guard/gate-passes/p1/verify')).toBe('تایید خروج');
+    expect(pageTitleForPath('/assemblies/abc')).toBe('مجامع عمومی');
+    expect(pageTitleForPath('/assemblies/companies')).toBe('پروفایل شرکت و اعضا');
     expect(pageTitleForPath('/unknown')).toBeNull();
   });
 });

@@ -248,6 +248,8 @@ npm run test:cov
 | `ANPR_MODEL_DIR` | ONNX models for engine B | `./models/iran-plate` |
 | `ANPR_AUDIT_IMAGES` | Store plate-read frames in MinIO | `true` |
 | `ANPR_AUDIT_RETENTION_DAYS` / `ANPR_AUDIT_ROW_RETENTION_DAYS` | Image / row retention | `90` / `365` |
+| `ASSEMBLIES_ENABLED` | Switches the general-assemblies module (سامانه مجامع) on or off; off = routes 404 and UI hidden. See `docs/ASSEMBLIES.md` | `false` |
+| `ASSEMBLY_PORTAL_TTL_HOURS` | Maximum lifetime of an assembly SMS sign-in (also ends with the session) | `12` |
 
 ## API Endpoints
 

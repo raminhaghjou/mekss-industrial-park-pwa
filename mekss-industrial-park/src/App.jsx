@@ -11,6 +11,7 @@ import { LoadingScreen } from './components/common/LoadingScreen';
 import { OfflineBanner } from './components/common/OfflineBanner';
 import { InstallPrompt } from './components/common/InstallPrompt';
 import { DashboardLayout } from './layouts/DashboardLayout';
+import { useFeatures } from './hooks/useFeatures';
 
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
@@ -64,6 +65,11 @@ const ManageAdCategoriesPage = lazy(() => import('./pages/superadmin/ManageAdCat
 const SmsConfigPage = lazy(() => import('./pages/superadmin/SmsConfigPage'));
 const ManageBannersPage = lazy(() => import('./pages/superadmin/ManageBannersPage'));
 const SelectFactoryPage = lazy(() => import('./pages/factory/SelectFactoryPage'));
+const AssembliesPage = lazy(() => import('./pages/assemblies/AssembliesPage'));
+const AssemblyCompaniesPage = lazy(() => import('./pages/assemblies/AssemblyCompaniesPage'));
+const AssemblyDetailPage = lazy(() => import('./pages/assemblies/AssemblyDetailPage'));
+const AssemblyHallPage = lazy(() => import('./pages/assemblies/AssemblyHallPage'));
+const AssemblyPortalPage = lazy(() => import('./pages/assemblies/AssemblyPortalPage'));
 
 const queryClient = new QueryClient({ 
   defaultOptions: { 
@@ -85,6 +91,13 @@ const AdminHostRoute = ({ children }) => {
   const { user } = useAuth();
   const isAdminHost = typeof window !== 'undefined' && window.location.hostname.startsWith('admin.');
   return !isAdminHost || user?.role === 'SUPER_ADMIN' ? children : <Navigate to="/dashboard" replace />;
+};
+
+/** Optional modules switched off in the backend .env do not exist in the UI either. */
+const FeatureRoute = ({ feature, children }) => {
+  const { features, isLoading } = useFeatures();
+  if (isLoading) return <LoadingScreen />;
+  return features[feature] ? children : <Navigate to="/dashboard" replace />;
 };
 
 const FACTORY_SELECTION_EXEMPT_PATHS = ['/factory/register', '/profile', '/settings'];
@@ -112,6 +125,7 @@ function AppRoutes() {
       <Route path="/directory/:id" element={<FactoryPublicDetailPage />} />
       <Route path="/shops" element={<ShopsPage />} />
       <Route path="/sms-request" element={<SmsRequestDemoPage />} />
+      <Route path="/assembly-portal" element={<FeatureRoute feature="assemblies"><AssemblyPortalPage /></FeatureRoute>} />
       <Route path="/select-factory" element={
         <ProtectedRoute>
           <AdminHostRoute>
@@ -143,6 +157,26 @@ function AppRoutes() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="feedback" element={<FeedbackPage />} />
+        <Route path="assemblies" element={
+          <FeatureRoute feature="assemblies">
+            <RoleRoute roles={['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'EMPLOYEE']}><AssembliesPage /></RoleRoute>
+          </FeatureRoute>
+        } />
+        <Route path="assemblies/companies" element={
+          <FeatureRoute feature="assemblies">
+            <RoleRoute roles={['SUPER_ADMIN', 'PARK_MANAGER']}><AssemblyCompaniesPage /></RoleRoute>
+          </FeatureRoute>
+        } />
+        <Route path="assemblies/:id" element={
+          <FeatureRoute feature="assemblies">
+            <RoleRoute roles={['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'EMPLOYEE']}><AssemblyDetailPage /></RoleRoute>
+          </FeatureRoute>
+        } />
+        <Route path="assemblies/:id/hall" element={
+          <FeatureRoute feature="assemblies">
+            <RoleRoute roles={['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'EMPLOYEE']}><AssemblyHallPage /></RoleRoute>
+          </FeatureRoute>
+        } />
         
         <Route path="factory/register" element={
           <RoleRoute roles={['FACTORY_OWNER']}>

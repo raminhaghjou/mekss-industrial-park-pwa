@@ -39,6 +39,7 @@ import { invoiceDueInfo } from '../../utils/invoiceDue';
 import { useGatePassWallet } from '../../hooks/useGatePassWallet';
 import { roleLabels } from '../../constants/persianLabels';
 import { featuredServicesForRole, searchServices, serviceTones, servicesForRole } from '../../constants/appServices';
+import { useFeatures } from '../../hooks/useFeatures';
 import { compactFaAmount } from '../../utils/compactAmount';
 
 const FIRE_ROLES = ['FACTORY_OWNER', 'PARK_MANAGER', 'SECURITY_GUARD'];
@@ -229,8 +230,9 @@ export const DashboardPage = () => {
   }, [announcements]);
 
   const { showWalletUi } = useGatePassWallet(user?.role);
-  const services = useMemo(() => servicesForRole(user?.role, { showWalletUi }), [user?.role, showWalletUi]);
-  const featured = useMemo(() => featuredServicesForRole(user?.role, { showWalletUi }), [user?.role, showWalletUi]);
+  const { features } = useFeatures();
+  const services = useMemo(() => servicesForRole(user?.role, { showWalletUi, features }), [user?.role, showWalletUi, features]);
+  const featured = useMemo(() => featuredServicesForRole(user?.role, { showWalletUi, features }), [user?.role, showWalletUi, features]);
   const visibleServices = useMemo(() => searchServices(services, query), [services, query]);
   const stats = useMemo(() => buildRoleStats(user?.role, data, navigate), [user?.role, data, navigate]);
 

@@ -7,6 +7,7 @@ import { randomInt } from 'crypto';
 import { AuditService } from '../core/audit.service';
 import { PrismaService } from '../core/prisma.service';
 import { SmsGateway } from '../core/sms.gateway';
+import { SmsTemplateKey } from '../core/sms/sms-templates';
 import { AssemblyActor, normalizePhone } from './assembly.types';
 
 const PORTAL_TOKEN_TYPE = 'assembly-portal';
@@ -14,6 +15,8 @@ const OTP_TTL_MS = 5 * 60_000;
 const OTP_MAX_ATTEMPTS = 5;
 /** Assemblies in which a phone can still act (sign-in stays possible for the board until publication). */
 const ACTIVE_STATUSES: AssemblyStatus[] = [AssemblyStatus.ADMISSION, AssemblyStatus.IN_SESSION, AssemblyStatus.RECESS, AssemblyStatus.ENDED];
+/** A registered member (with or without an account) reaches their company's assemblies by phone, results included. */
+const MEMBER_STATUSES: AssemblyStatus[] = [...ACTIVE_STATUSES, AssemblyStatus.PUBLISHED];
 
 type PortalPayload = { typ: string; sub: string; asm: string; phone: string };
 
@@ -42,9 +45,13 @@ export class AssemblyPortalService {
     return (Number.isFinite(hours) && hours > 0 ? hours : 12) * 3_600_000;
   }
 
-  /** Assemblies (of any park) in which this phone currently has a seat or a board role. */
+  /**
+   * Assemblies (of any park) this phone may enter: a seat or a board role in a running assembly, or
+   * the phone recorded for an active member of the company (so a member without an account can
+   * follow the assembly and, once the chair publishes, read the results).
+   */
   async assembliesForPhone(phone: string) {
-    const [seats, board] = await Promise.all([
+    const [seats, board, members] = await Promise.all([
       this.prisma.assemblyAttendance.findMany({
         where: { actorPhone: phone, status: { in: ['ADMITTED', 'AWAITING_MEMBER'] }, session: { status: { in: ['ADMISSION', 'OPEN', 'SUSPENDED'] } } },
         select: { assemblyId: true },
@@ -53,17 +60,33 @@ export class AssemblyPortalService {
         where: { phone, session: { assembly: { status: { in: ACTIVE_STATUSES } } } },
         select: { session: { select: { assemblyId: true } } },
       }),
+      this.prisma.assemblyMember.findMany({ where: { phoneNumber: phone, isActive: true }, select: { parkId: true } }),
     ]);
     const ids = [...new Set([...seats.map((seat) => seat.assemblyId), ...board.map((row) => row.session.assemblyId)])];
-    if (!ids.length) return [];
+    const parkIds = [...new Set(members.map((member) => member.parkId))];
+    if (!ids.length && !parkIds.length) return [];
     return this.prisma.assembly.findMany({
-      where: { id: { in: ids }, status: { in: ACTIVE_STATUSES } },
+      where: {
+        OR: [
+          ...(ids.length ? [{ id: { in: ids }, status: { in: ACTIVE_STATUSES } }] : []),
+          ...(parkIds.length ? [{ parkId: { in: parkIds }, status: { in: MEMBER_STATUSES } }] : []),
+        ],
+      },
       select: { id: true, title: true, kind: true, ordinaryMode: true, call: true, status: true, scheduledAt: true, park: { select: { name: true } } },
       orderBy: { scheduledAt: 'desc' },
     });
   }
 
-  async issueCode(phoneInput: string, purpose: AssemblyOtpPurpose, subjectId: string | null, text: (code: string) => string): Promise<{ expiresIn: number }> {
+  /**
+   * Issues a one-time code. A login code goes out as the OTP template; any other purpose passes the
+   * template and the values that precede the code (the code is always the last variable).
+   */
+  async issueCode(
+    phoneInput: string,
+    purpose: AssemblyOtpPurpose,
+    subjectId: string | null,
+    message?: { key: SmsTemplateKey; args: string[] },
+  ): Promise<{ expiresIn: number }> {
     const phone = normalizePhone(phoneInput);
     const code = randomInt(100000, 1000000).toString();
     const codeHash = await bcrypt.hash(code, 10);
@@ -71,8 +94,8 @@ export class AssemblyPortalService {
       this.prisma.assemblyOtpChallenge.updateMany({ where: { phoneNumber: phone, purpose, subjectId, consumedAt: null }, data: { consumedAt: new Date() } }),
       this.prisma.assemblyOtpChallenge.create({ data: { phoneNumber: phone, purpose, subjectId, codeHash, expiresAt: new Date(Date.now() + OTP_TTL_MS) } }),
     ]);
-    if (purpose === AssemblyOtpPurpose.PORTAL_LOGIN) await this.sms.sendOtp(phone, code);
-    else await this.sms.sendText(phone, text(code));
+    if (purpose === AssemblyOtpPurpose.PORTAL_LOGIN || !message) await this.sms.sendOtp(phone, code);
+    else await this.sms.sendTemplate(phone, message.key, [...message.args, code]);
     return { expiresIn: OTP_TTL_MS / 1000 };
   }
 
@@ -97,7 +120,7 @@ export class AssemblyPortalService {
     // Same answer whether or not the phone takes part anywhere, so numbers cannot be probed.
     const assemblies = await this.assembliesForPhone(phone);
     if (!assemblies.length) return { expiresIn: OTP_TTL_MS / 1000 };
-    return this.issueCode(phone, AssemblyOtpPurpose.PORTAL_LOGIN, null, (code) => code);
+    return this.issueCode(phone, AssemblyOtpPurpose.PORTAL_LOGIN, null);
   }
 
   async verifyLogin(phoneInput: string, code: string, assemblyId: string | undefined, metadata: { ipAddress?: string; userAgent?: string }) {

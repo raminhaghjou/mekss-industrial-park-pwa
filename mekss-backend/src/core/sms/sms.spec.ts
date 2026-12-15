@@ -1,9 +1,12 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { SecretBox } from '../secret-box';
 import { SmsGateway } from '../sms.gateway';
 import { MELIPAYAMAK_REST_BASE, MelipayamakClient, parseMelipayamakResponse } from './melipayamak.client';
 import { SmsSettingsService } from './sms-settings.service';
+import { renderSmsTemplate, SMS_TEMPLATE_KEYS, SMS_TEMPLATES, smsArgs } from './sms-templates';
 
 const configOf = (values: Record<string, string>) =>
   ({ get: (key: string, fallback?: string) => values[key] ?? fallback }) as unknown as ConfigService;
@@ -139,5 +142,77 @@ describe('SmsGateway with Melipayamak', () => {
     const { sms, fetchImpl } = await gateway({}, configured);
     fetchImpl.mockResolvedValueOnce(jsonResponse({ Value: '35', RetStatus: 1 }));
     await expect(sms.test('09121234567', 'text')).resolves.toMatchObject({ ok: false, method: 'text', message: expect.stringContaining('لیست سیاه') });
+  });
+});
+
+describe('SMS templates', () => {
+  it('declares exactly the variables each text uses, numbered from {0} without gaps', () => {
+    for (const key of SMS_TEMPLATE_KEYS) {
+      const template = SMS_TEMPLATES[key];
+      const used = [...template.text.matchAll(/\{(\d+)\}/g)].map((match) => Number(match[1]));
+      expect({ key, used: [...new Set(used)].sort((a, b) => a - b) }).toEqual({ key, used: template.variables.map((_, index) => index) });
+      expect({ key, sample: template.sample.length }).toEqual({ key, sample: template.variables.length });
+      // Melipayamak joins pattern variables with ';': a template text must not depend on one.
+      expect(renderSmsTemplate(key, template.sample)).not.toMatch(/\{\d+\}/);
+    }
+  });
+
+  it('is listed word for word in docs/SMS-TEMPLATES.md, the text registered in Melipayamak', () => {
+    const doc = readFileSync(join(__dirname, '../../../../docs/SMS-TEMPLATES.md'), 'utf8');
+    for (const key of SMS_TEMPLATE_KEYS) expect({ key, listed: doc.includes(`\`\`\`text\n${SMS_TEMPLATES[key].text}\n\`\`\``) }).toEqual({ key, listed: true });
+  });
+
+  it('renders values cleaned for the wire and refuses a wrong number of values', () => {
+    expect(renderSmsTemplate('FACTORY_REJECTED', ['  فولاد \n آزمون ', ''])).toBe('مکص: درخواست واحد صنعتی «فولاد آزمون» رد شد. دلیل: —');
+    expect(smsArgs('OTP', ['x'.repeat(500)])[0]).toHaveLength(200);
+    expect(() => smsArgs('FACTORY_REJECTED', ['only one'])).toThrow();
+  });
+});
+
+describe('SmsGateway templates', () => {
+  async function gateway(update: Parameters<SmsSettingsService['update']>[1], env: Record<string, string> = {}) {
+    const { service } = settingsService(env);
+    await service.update('admin', update);
+    const sms = new SmsGateway(configOf(env), service);
+    const fetchImpl = jest.fn(async () => jsonResponse({ Value: '1234567890123456', RetStatus: 1 }));
+    sms.fetchImpl = fetchImpl as unknown as typeof fetch;
+    return { sms, fetchImpl, service };
+  }
+  const configured = { provider: 'melipayamak' as const, melipayamakUsername: 'u', melipayamakPassword: 'k', melipayamakSender: '30001' };
+  const sent = (fetchImpl: jest.Mock, index = 0) => {
+    const [url, init] = fetchImpl.mock.calls[index] as unknown as [string, RequestInit];
+    return { url, body: Object.fromEntries(new URLSearchParams(String(init.body))) };
+  };
+
+  it('sends a template through its pattern when a bodyId is registered', async () => {
+    const { sms, fetchImpl } = await gateway({ ...configured, melipayamakPatterns: { FACTORY_APPROVED: '7788' } });
+    await sms.sendTemplate('09121234567', 'FACTORY_APPROVED', ['فولاد آزمون']);
+    expect(sent(fetchImpl)).toMatchObject({ url: expect.stringMatching(/BaseServiceNumber$/), body: { bodyId: '7788', text: 'فولاد آزمون' } });
+  });
+
+  it('falls back to the full text from the sender line when no pattern is registered', async () => {
+    const { sms, fetchImpl } = await gateway(configured);
+    await sms.sendTemplate('09121234567', 'FACTORY_APPROVED', ['فولاد آزمون']);
+    expect(sent(fetchImpl)).toMatchObject({ url: expect.stringMatching(/SendSMS$/), body: { text: 'مکص: درخواست واحد صنعتی «فولاد آزمون» تایید شد.', from: '30001' } });
+  });
+
+  it('reads pattern ids from .env, lets the panel override and clear them, and lists every template', async () => {
+    const env = { MELIPAYAMAK_PATTERN_WALLET_TOP_UP: '5500', MELIPAYAMAK_PATTERN_INVOICE_ISSUED: '6600' };
+    const { service } = await gateway({ ...configured, melipayamakPatterns: { WALLET_TOP_UP: '9900' } }, env);
+    let view = await service.view();
+    expect(view.melipayamak.patterns).toMatchObject({ WALLET_TOP_UP: '9900', INVOICE_ISSUED: '6600' });
+    expect(view.melipayamak.patternSources).toMatchObject({ WALLET_TOP_UP: 'database', INVOICE_ISSUED: 'env' });
+    expect(view.templates.map((template: { key: string }) => template.key)).toEqual(SMS_TEMPLATE_KEYS);
+
+    await service.update('admin', { ...configured, melipayamakPatterns: { WALLET_TOP_UP: null } });
+    view = await service.view();
+    expect(view.melipayamak.patterns.WALLET_TOP_UP).toBe('5500');
+    expect(view.melipayamak.patterns.INVOICE_ISSUED).toBe('6600');
+  });
+
+  it('test-sends a template with its sample values', async () => {
+    const { sms, fetchImpl } = await gateway({ ...configured, melipayamakPatterns: { GATE_PASS_APPROVED: '1212' } });
+    await expect(sms.test('09121234567', 'template', 'GATE_PASS_APPROVED')).resolves.toMatchObject({ ok: true });
+    expect(sent(fetchImpl).body.bodyId).toBe('1212');
   });
 });

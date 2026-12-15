@@ -249,6 +249,7 @@ npm run test:cov
 | `ANPR_AUDIT_IMAGES` | Store plate-read frames in MinIO | `true` |
 | `ANPR_AUDIT_RETENTION_DAYS` / `ANPR_AUDIT_ROW_RETENTION_DAYS` | Image / row retention | `90` / `365` |
 | `ASSEMBLIES_ENABLED` | Switches the general-assemblies module (سامانه مجامع) on or off; off = routes 404 and UI hidden. See `docs/ASSEMBLIES.md` | `false` |
+| `MELIPAYAMAK_PATTERN_<KEY>` | Optional Melipayamak pattern code (bodyId) per message; the admin panel (Settings → SMS) takes precedence. Texts and keys: `docs/SMS-TEMPLATES.md` | empty (text from the sender line) |
 | `ASSEMBLY_PORTAL_TTL_HOURS` | Maximum lifetime of an assembly SMS sign-in (also ends with the session) | `12` |
 
 ## API Endpoints

@@ -9,6 +9,7 @@ import {
   AssemblyControllerAssignment,
   AssemblySession,
   AssemblySessionStatus,
+  AssemblyStatus,
   Prisma,
   Role,
 } from '@prisma/client';
@@ -67,7 +68,13 @@ export class AssemblyAccessService {
   }
 
   async linkedMemberIds(actor: AssemblyActor, parkId: string, db: Db = this.prisma): Promise<string[]> {
-    if (!actor.userId || actor.portalAssemblyId) return [];
+    // A portal actor proved only their phone: they act for the members registered under it.
+    if (actor.portalAssemblyId) {
+      if (!actor.phone) return [];
+      const byPhone = await db.assemblyMember.findMany({ where: { parkId, isActive: true, phoneNumber: actor.phone }, select: { id: true } });
+      return byPhone.map((member) => member.id);
+    }
+    if (!actor.userId) return [];
     const members = await db.assemblyMember.findMany({
       where: { parkId, isActive: true, OR: [{ userId: actor.userId }, { factory: { managerId: actor.userId } }] },
       select: { id: true },
@@ -93,7 +100,9 @@ export class AssemblyAccessService {
       db.assemblyBoardMember.count({ where: { phone: actor.phone, session: { assemblyId } } }),
     ]);
 
-    const boardRoles = board.filter((member) => member.phone === actor.phone).map((member) => member.role);
+    // After publication the board's work is done: a phone-only login then reads the results like any member.
+    const boardClosed = Boolean(actor.portalAssemblyId) && assembly.status === AssemblyStatus.PUBLISHED;
+    const boardRoles = boardClosed ? [] : board.filter((member) => member.phone === actor.phone).map((member) => member.role);
     const superAdmin = actor.role === Role.SUPER_ADMIN && !actor.portalAssemblyId;
     const can: AssemblyCapabilities = {
       superAdmin,
@@ -111,7 +120,7 @@ export class AssemblyAccessService {
     const pendingSeat = session && LIVE_SESSION.includes(session.status)
       ? await db.assemblyAttendance.count({ where: { sessionId: session.id, actorPhone: actor.phone, status: AssemblyAttendanceStatus.AWAITING_MEMBER } })
       : 0;
-    const visible = can.manager || can.operator || everBoard > 0 || seats.length > 0 || hasProxySeat || pendingSeat > 0 || (!actor.portalAssemblyId && memberIds.length > 0);
+    const visible = can.manager || can.operator || everBoard > 0 || seats.length > 0 || hasProxySeat || pendingSeat > 0 || memberIds.length > 0;
     if (!visible) throw new NotFoundException('مجمع یافت نشد');
 
     const parsed = assembly.rulesSnapshot ? parseRulesProfile(assembly.rulesSnapshot) : null;

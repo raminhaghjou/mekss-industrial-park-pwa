@@ -1,4 +1,5 @@
 import { Transform, TransformFnParams, Type } from 'class-transformer';
+import { PATTERN_TEMPLATE_KEYS, SMS_TEMPLATE_KEYS, SmsTemplateKey } from './sms/sms-templates';
 import {
   ArrayMaxSize,
   ArrayUnique,
@@ -21,6 +22,9 @@ import {
   Min,
   ValidateIf,
   ValidateNested,
+  Validate,
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
 } from 'class-validator';
 import { AdvertisementStatus, CargoType, EmergencySeverity, FactoryStatus, InvoiceItemType, MarketRateKey, ParkStatus, PlateType, RequestPriority, RequestType, Role, VehicleType } from '@prisma/client';
 import { canonicalPlateOrRaw, IRAN_LICENSE_PLATE_PATTERN } from '../anpr/plate-grammar';
@@ -610,6 +614,19 @@ export class UpdateAdvertisementFeaturedSettingDto {
 }
 
 /** Empty strings clear a field (falls back to `.env`); omitted fields keep their stored value. */
+@ValidatorConstraint({ name: 'smsPatternMap' })
+export class SmsPatternMapConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    return Object.entries(value as Record<string, unknown>).every(([key, code]) =>
+      (PATTERN_TEMPLATE_KEYS as string[]).includes(key) && (code === null || (typeof code === 'string' && /^\d{1,10}$/.test(code))));
+  }
+
+  defaultMessage(): string {
+    return 'کد پترن هر پیامک باید عدد باشد';
+  }
+}
+
 export class UpdateSmsSettingsDto {
   @IsIn(['melipayamak', 'kavenegar', 'mock']) provider!: 'melipayamak' | 'kavenegar' | 'mock';
   @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(100) @Matches(/^\S+$/, { message: 'نام کاربری نباید فاصله داشته باشد' }) melipayamakUsername?: string | null;
@@ -624,11 +641,21 @@ export class UpdateSmsSettingsDto {
     const trimmed = trimNullableString({ value: typeof value === 'number' ? String(value) : value } as TransformFnParams);
     return typeof trimmed === 'string' ? toAsciiDigits(trimmed) : trimmed;
   }) @IsOptional() @IsString() @Matches(/^\d{1,10}$/, { message: 'کد پترن باید عدد باشد' }) melipayamakOtpBodyId?: string | null;
+  /** Pattern code per message template (see sms-templates.ts); empty clears one, absent keys are kept. */
+  @Transform(({ value }: TransformFnParams) => {
+    if (value === null || value === undefined || typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, code]) => {
+      const text = code === null || code === undefined ? '' : toAsciiDigits(String(code)).trim();
+      return [key, text || null];
+    }));
+  }) @IsOptional() @Validate(SmsPatternMapConstraint) melipayamakPatterns?: Partial<Record<SmsTemplateKey, string | null>>;
 }
 
 export class SmsTestDto {
   @Transform(normalizeIranianPhone) @Matches(iranianPhone, { message: 'شماره موبایل معتبر نیست' }) phoneNumber!: string;
-  @IsIn(['text', 'otp']) kind!: 'text' | 'otp';
+  @IsIn(['text', 'otp', 'template']) kind!: 'text' | 'otp' | 'template';
+  /** With kind "template": which message to send with its sample values. */
+  @IsOptional() @IsIn(SMS_TEMPLATE_KEYS) template?: SmsTemplateKey;
 }
 
 export class CreateFeedbackDto {

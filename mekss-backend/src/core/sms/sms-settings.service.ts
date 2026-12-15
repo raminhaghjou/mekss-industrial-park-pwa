@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit.service';
 import { PrismaService } from '../prisma.service';
 import { SecretBox } from '../secret-box';
+import { PATTERN_TEMPLATE_KEYS, SMS_TEMPLATES, SmsTemplateKey, patternEnvKey } from './sms-templates';
 
 export const SMS_PROVIDERS = ['melipayamak', 'kavenegar', 'mock'] as const;
 export type SmsProvider = (typeof SMS_PROVIDERS)[number];
@@ -18,6 +19,8 @@ interface StoredSmsSettings {
     passwordSealed?: string | null;
     sender?: string | null;
     otpBodyId?: string | null;
+    /** Pattern code (bodyId) per message template; missing = plain text from the sender line. */
+    patterns?: Partial<Record<SmsTemplateKey, string | null>>;
   };
 }
 
@@ -29,6 +32,8 @@ export interface EffectiveSmsSettings {
     password: string;
     sender: string;
     otpBodyId: string;
+    patterns: Partial<Record<SmsTemplateKey, string>>;
+    patternSources: Partial<Record<SmsTemplateKey, 'database' | 'env'>>;
     passwordSource: 'database' | 'env' | null;
     /** A password is stored but cannot be decrypted (encryption key changed). */
     passwordUnreadable: boolean;
@@ -44,6 +49,8 @@ export interface SmsSettingsUpdate {
   clearMelipayamakPassword?: boolean;
   melipayamakSender?: string | null;
   melipayamakOtpBodyId?: string | null;
+  /** Per-template pattern codes; a key set to null/empty clears it, a missing key keeps it. */
+  melipayamakPatterns?: Partial<Record<SmsTemplateKey, string | null>>;
 }
 
 /**
@@ -97,12 +104,16 @@ export class SmsSettingsService {
         username: m.username,
         sender: m.sender,
         otpBodyId: m.otpBodyId,
+        patterns: m.patterns,
+        patternSources: m.patternSources,
         hasPassword: Boolean(m.password),
         passwordSource: m.passwordSource,
         passwordUnreadable: m.passwordUnreadable,
       },
       kavenegar: { configured: settings.kavenegarConfigured },
       encryptionKeySource: this.keySource,
+      // The exact wording to register in the Melipayamak panel for each pattern.
+      templates: Object.entries(SMS_TEMPLATES).map(([key, template]) => ({ key, ...template })),
     };
   }
 
@@ -145,6 +156,7 @@ export class SmsSettingsService {
         passwordSealed,
         sender: clean(input.melipayamakSender, prev.sender),
         otpBodyId: clean(input.melipayamakOtpBodyId, prev.otpBodyId),
+        patterns: this.mergePatterns(prev.patterns, input.melipayamakPatterns),
       },
     };
     const value = next as unknown as Prisma.InputJsonValue;
@@ -164,10 +176,24 @@ export class SmsSettingsService {
         username: next.melipayamak?.username ?? null,
         sender: next.melipayamak?.sender ?? null,
         otpBodyId: next.melipayamak?.otpBodyId ?? null,
+        patterns: next.melipayamak?.patterns ?? {},
         apiKeyChanged: Boolean(password) || Boolean(input.clearMelipayamakPassword),
       },
     });
     return this.view();
+  }
+
+  private mergePatterns(
+    previous: Partial<Record<SmsTemplateKey, string | null>> | undefined,
+    input: Partial<Record<SmsTemplateKey, string | null>> | undefined,
+  ): Partial<Record<SmsTemplateKey, string>> {
+    const out: Partial<Record<SmsTemplateKey, string>> = {};
+    for (const key of PATTERN_TEMPLATE_KEYS) {
+      const value = input && Object.prototype.hasOwnProperty.call(input, key) ? input[key] : previous?.[key];
+      const clean = typeof value === 'string' ? value.trim() : '';
+      if (clean) out[key] = clean;
+    }
+    return out;
   }
 
   private async stored(): Promise<StoredSmsSettings> {
@@ -207,6 +233,19 @@ export class SmsSettingsService {
       password = env('MELIPAYAMAK_PASSWORD');
       passwordSource = 'env';
     }
+    const patterns: Partial<Record<SmsTemplateKey, string>> = {};
+    const patternSources: Partial<Record<SmsTemplateKey, 'database' | 'env'>> = {};
+    for (const key of PATTERN_TEMPLATE_KEYS) {
+      const stored = typeof m.patterns?.[key] === 'string' ? (m.patterns[key] as string).trim() : '';
+      const fromEnv = env(patternEnvKey(key));
+      if (stored) {
+        patterns[key] = stored;
+        patternSources[key] = 'database';
+      } else if (fromEnv) {
+        patterns[key] = fromEnv;
+        patternSources[key] = 'env';
+      }
+    }
     return {
       provider,
       providerSource,
@@ -215,6 +254,8 @@ export class SmsSettingsService {
         password,
         sender: m.sender || env('MELIPAYAMAK_SENDER'),
         otpBodyId: m.otpBodyId || env('MELIPAYAMAK_OTP_BODY_ID'),
+        patterns,
+        patternSources,
         passwordSource,
         passwordUnreadable,
       },

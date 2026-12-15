@@ -5,6 +5,10 @@ jest.mock('bcrypt', () => ({ hash: jest.fn(async (value: string) => `hashed:${va
 
 import { requestContext } from './request-context';
 import { ManagementService } from './management.service';
+import { renderSmsTemplate, SmsTemplateKey } from './sms/sms-templates';
+
+/** The phone and the text a recorded sendTemplate call puts on the wire. */
+const sentSms = ([phone, key, args]: [string, SmsTemplateKey, string[]]) => [phone, renderSmsTemplate(key, args)];
 
 const actor = (role: Role = Role.PARK_MANAGER) => ({ id: 'actor-1', role, phoneNumber: '09120000000' });
 const config = { get: jest.fn((_key: string, fallback?: string) => fallback) } as any;
@@ -1623,7 +1627,7 @@ describe('ManagementService emergency broadcast contract', () => {
     };
     const notification = { createMany: jest.fn().mockResolvedValue({ count: 4 }) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) } as any;
-    const sms = { sendText: jest.fn().mockResolvedValue(undefined), sendOtp: jest.fn() } as any;
+    const sms = { sendTemplate: jest.fn().mockResolvedValue(undefined), sendOtp: jest.fn() } as any;
     const service = new ManagementService(
       { emergencyAlert, industrialPark, user, factory, securityGuard, notification } as any,
       audit,
@@ -1648,7 +1652,7 @@ describe('ManagementService emergency broadcast contract', () => {
         expect.objectContaining({ userId: 'guard-1', type: 'EMERGENCY' }),
       ]),
     });
-    expect(sms.sendText).toHaveBeenCalled();
+    expect(sms.sendTemplate).toHaveBeenCalledWith(expect.any(String), 'EMERGENCY_ALERT', expect.any(Array));
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
       action: 'EMERGENCY_CREATED',
       entityId: 'em-1',
@@ -1681,7 +1685,7 @@ describe('ManagementService park staff contract', () => {
     const industrialPark = { findMany: jest.fn().mockResolvedValue([{ id: 'park-1' }]) };
     const user = { create: jest.fn().mockResolvedValue({ ...created, employeeOfPark: { id: 'park-1', name: 'شهرک آزمون' } }) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) } as any;
-    const sms = { sendText: jest.fn().mockResolvedValue(undefined), sendOtp: jest.fn() } as any;
+    const sms = { sendTemplate: jest.fn().mockResolvedValue(undefined), sendOtp: jest.fn() } as any;
     const service = new ManagementService({ industrialPark, user } as any, audit, config, sms);
 
     await expect(service.createParkStaff(actor(Role.PARK_MANAGER), {
@@ -1690,8 +1694,8 @@ describe('ManagementService park staff contract', () => {
       password: 'Password1234',
     } as any)).resolves.toEqual(expect.objectContaining(created));
 
-    expect(sms.sendText).toHaveBeenCalledTimes(1);
-    const [smsPhone, smsText] = sms.sendText.mock.calls[0];
+    expect(sms.sendTemplate).toHaveBeenCalledTimes(1);
+    const [smsPhone, smsText] = sentSms(sms.sendTemplate.mock.calls[0]);
     expect(smsPhone).toBe('09123334455');
     expect(smsText).toContain('شهرک آزمون');
     expect(smsText).toContain('نام کاربری: 09123334455');
@@ -1719,7 +1723,7 @@ describe('ManagementService park staff contract', () => {
       },
       user: { create: jest.fn().mockResolvedValue(created) },
     } as any;
-    const sms = { sendText: jest.fn().mockResolvedValue(undefined), sendOtp: jest.fn() } as any;
+    const sms = { sendTemplate: jest.fn().mockResolvedValue(undefined), sendOtp: jest.fn() } as any;
     const service = new ManagementService(prisma, { record: jest.fn() } as any, config, sms);
     jest.spyOn(service as any, 'assertOwnedFactory').mockResolvedValue(undefined);
 
@@ -1730,8 +1734,9 @@ describe('ManagementService park staff contract', () => {
       canApproveRequestTypes: [],
     } as any)).resolves.toEqual(created);
 
-    expect(sms.sendText).toHaveBeenCalledWith('09124445566', expect.stringContaining('واحد صنعتی «فولاد آزمون»'));
-    const text = sms.sendText.mock.calls[0][1];
+    const [phone, text] = sentSms(sms.sendTemplate.mock.calls[0]);
+    expect(phone).toBe('09124445566');
+    expect(text).toContain('واحد صنعتی «فولاد آزمون»');
     expect(text).toContain('نام کاربری: 09124445566');
     expect(text).not.toContain('Staff12345x');
   });
@@ -1807,7 +1812,7 @@ describe('ManagementService wallet top-up via payment gateway', () => {
 
   it('credits the wallet exactly once on a successful callback and notifies the payer', async () => {
     const prisma = walletPrisma(pendingTopUp);
-    const sms = { sendText: jest.fn().mockResolvedValue(undefined), sendOtp: jest.fn() } as any;
+    const sms = { sendTemplate: jest.fn().mockResolvedValue(undefined), sendOtp: jest.fn() } as any;
     const result = await serviceFor(prisma, sms).verifyWalletTopUp('auth-1', 'OK');
 
     expect(result).toEqual(expect.objectContaining({ status: 'success', amount: 500_000, factoryId: 'factory-1' }));
@@ -1822,7 +1827,8 @@ describe('ManagementService wallet top-up via payment gateway', () => {
     expect(prisma.notification.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ userId: 'owner-1', type: 'SUCCESS' }),
     }));
-    expect(sms.sendText).toHaveBeenCalledWith('09121112233', expect.stringContaining('شارژ شد'));
+    expect(sms.sendTemplate).toHaveBeenCalledWith('09121112233', 'WALLET_TOP_UP', expect.any(Array));
+    expect(sentSms(sms.sendTemplate.mock.calls[0])[1]).toContain('شارژ شد');
   });
 
   it('does not credit twice when a concurrent callback already claimed the top-up', async () => {

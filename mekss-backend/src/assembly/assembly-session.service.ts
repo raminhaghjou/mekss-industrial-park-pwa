@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   AssemblyAgendaResult,
   AssemblyAgendaStatus,
@@ -22,6 +22,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../core/prisma.service';
+import { SmsGateway } from '../core/sms.gateway';
 import { AssemblyAccessService, AssemblyContext, Db } from './assembly-access.service';
 import { AssemblyPortalService } from './assembly-portal.service';
 import { AssemblyVotingService } from './assembly-voting.service';
@@ -64,11 +65,14 @@ export const SUBJECT = {
  */
 @Injectable()
 export class AssemblySessionService {
+  private readonly logger = new Logger(AssemblySessionService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: AssemblyAccessService,
     private readonly portal: AssemblyPortalService,
     private readonly voting: AssemblyVotingService,
+    private readonly sms: SmsGateway,
   ) {}
 
   // ── admission ───────────────────────────────────────────────────────────────
@@ -83,8 +87,9 @@ export class AssemblySessionService {
     return seat;
   }
 
-  private proxyText(ctx: AssemblyContext, seat: { actorName: string; actorPhone: string }, code: string) {
-    return `تأیید نمایندگی در ${ctx.assembly.title}: ${seat.actorName} (${seat.actorPhone}) به نمایندگی شما پذیرش شده است. در صورت موافقت این کد را به اپراتور پذیرش اعلام کنید: ${code}`;
+  /** SMS asking the member to consent to a representative; the code is appended by issueCode. */
+  private proxyMessage(ctx: AssemblyContext, seat: { actorName: string; actorPhone: string }) {
+    return { key: 'ASSEMBLY_PROXY_CONFIRM' as const, args: [ctx.assembly.title, seat.actorName, seat.actorPhone] };
   }
 
   async admit(actor: AssemblyActor, assemblyId: string, body: AdmitDto) {
@@ -160,7 +165,7 @@ export class AssemblySessionService {
       return row;
     });
     if (!principal) {
-      await this.portal.issueCode(member.phoneNumber, AssemblyOtpPurpose.PROXY_CONFIRM, seat.id, (code) => this.proxyText(ctx, seat, code));
+      await this.portal.issueCode(member.phoneNumber, AssemblyOtpPurpose.PROXY_CONFIRM, seat.id, this.proxyMessage(ctx, seat));
     }
     return toWire(seat);
   }
@@ -171,7 +176,7 @@ export class AssemblySessionService {
     this.liveSession(ctx);
     const seat = await this.seat(ctx, attendanceId);
     if (seat.status !== AssemblyAttendanceStatus.AWAITING_MEMBER) throw new ConflictException('این نمایندگی در انتظار تأیید عضو نیست');
-    return this.portal.issueCode(seat.member.phoneNumber, AssemblyOtpPurpose.PROXY_CONFIRM, seat.id, (code) => this.proxyText(ctx, seat, code));
+    return this.portal.issueCode(seat.member.phoneNumber, AssemblyOtpPurpose.PROXY_CONFIRM, seat.id, this.proxyMessage(ctx, seat));
   }
 
   private async admitProxy(ctx: AssemblyContext, seatId: string, via: 'SMS_CODE' | 'MEMBER_PANEL') {
@@ -930,7 +935,7 @@ export class AssemblySessionService {
     if (!minutes) throw new ConflictException('پیش‌نویس صورتجلسه هنوز به تأیید هیئت‌رئیسه نرسیده است');
     const members = await this.prisma.assemblyMember.findMany({
       where: { parkId: ctx.assembly.parkId, isActive: true },
-      select: { userId: true, factory: { select: { managerId: true } } },
+      select: { userId: true, phoneNumber: true, factory: { select: { managerId: true } } },
     });
     const userIds = [...new Set(members.flatMap((member) => [member.userId, member.factory?.managerId]).filter((id): id is string => Boolean(id)))];
     await this.prisma.$transaction(async (tx) => {
@@ -943,7 +948,24 @@ export class AssemblySessionService {
       }
       await this.access.event(tx, ctx, 'RESOLUTIONS_PUBLISHED', { public: true });
     });
+    await this.notifyPublished(ctx, members.map((member) => member.phoneNumber));
     return { ok: true };
+  }
+
+  /**
+   * Every member hears of the publication by SMS at the phone in the registry, account or not; the
+   * results are then read by logging in to the assembly portal with that phone. Best effort: the
+   * publication stands whatever the SMS provider answers.
+   */
+  private async notifyPublished(ctx: AssemblyContext, phones: string[]) {
+    const unique = [...new Set(phones.filter(Boolean))];
+    if (!unique.length) return;
+    const profile = await this.prisma.assemblyCompanyProfile.findUnique({ where: { parkId: ctx.assembly.parkId }, select: { companyName: true } });
+    const park = profile ? null : await this.prisma.industrialPark.findUnique({ where: { id: ctx.assembly.parkId }, select: { name: true } });
+    const company = profile?.companyName || park?.name || '—';
+    const results = await Promise.allSettled(unique.map((phone) => this.sms.sendTemplate(phone, 'ASSEMBLY_RESULTS_PUBLISHED', [ctx.assembly.title, company])));
+    const failed = results.filter((result) => result.status === 'rejected').length;
+    if (failed) this.logger.warn(`ASSEMBLY_RESULTS_PUBLISHED: ${failed}/${unique.length} SMS not sent for assembly ${ctx.assembly.id}`);
   }
 
   async seatsHeldBy(ctx: AssemblyContext): Promise<AssemblyAttendance[]> {

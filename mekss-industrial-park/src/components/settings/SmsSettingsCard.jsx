@@ -29,7 +29,49 @@ const PROVIDERS = [
 
 const SOURCE_LABEL = { database: 'پنل مدیریت', env: 'فایل .env' };
 
-const Field = ({ label, hint, children }) => (
+/** Database-sourced codes only: a code inherited from .env shows as a placeholder, not as a value to save. */
+const panelPatterns = (m) =>
+  Object.fromEntries(
+    (m.patternKeys || []).map((key) => [key, m.patternSources?.[key] === 'database' ? m.patterns?.[key] || '' : '']),
+  );
+
+const PatternRow = ({ template, value, envValue, onChange, onTest, canTest, testing }) => {
+  const { showNotification } = useNotification();
+  const copy = () =>
+    navigator.clipboard?.writeText(template.text).then(
+      () => showNotification('متن الگو کپی شد', 'success'),
+      () => showNotification('کپی متن ناموفق بود', 'error'),
+    );
+  return (
+    <li className="flex flex-col gap-2 rounded-xl border border-default-200 p-3 dark:border-white/10" data-testid={`sms-pattern-${template.key}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold text-foreground">{template.title}</span>
+        <code className="text-[11px] text-foreground-500" dir="ltr">{template.key}</code>
+      </div>
+      <p className="whitespace-pre-wrap rounded-lg bg-default-100 p-2 text-sm leading-7 text-foreground-700 dark:bg-white/5">{template.text}</p>
+      <p className="text-xs text-foreground-500">
+        متغیرها: {template.variables.map((name, index) => `{${index}} ${name}`).join('، ')}
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="w-full sm:w-44">
+          <Input
+            aria-label={`کد الگو: ${template.title}`}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            dir="ltr"
+            inputMode="numeric"
+            placeholder={envValue ? `از .env: ${envValue}` : 'کد الگو (bodyId)'}
+            className="rounded-xl"
+          />
+        </div>
+        <Button type="button" size="sm" variant="tertiary" onPress={copy}>کپی متن</Button>
+        <Button type="button" size="sm" variant="secondary" isDisabled={!canTest || testing} onPress={onTest}>ارسال آزمایشی</Button>
+      </div>
+    </li>
+  );
+};
+
+const Field = ({ label, hint = null, children }) => (
   <div className="flex flex-col gap-1">
     <Label className="text-xs font-medium text-foreground-600">{label}</Label>
     {children}
@@ -40,13 +82,16 @@ const Field = ({ label, hint, children }) => (
 const SmsSettingsForm = ({ settings }) => {
   const { showNotification } = useNotification();
   const queryClient = useQueryClient();
-  const m = settings.melipayamak || {};
+  const templates = settings.templates || [];
+  const m = { ...(settings.melipayamak || {}), patternKeys: templates.filter((t) => t.key !== 'OTP').map((t) => t.key) };
+  const initialPatterns = panelPatterns(m);
   const [form, setForm] = useState({
     provider: settings.provider || 'melipayamak',
     username: m.username || '',
     password: '',
     sender: m.sender || '',
     otpBodyId: m.otpBodyId || '',
+    patterns: initialPatterns,
   });
   const [testPhone, setTestPhone] = useState('');
   const [testResult, setTestResult] = useState(null);
@@ -74,7 +119,7 @@ const SmsSettingsForm = ({ settings }) => {
     onError: (err) => showNotification(getErrorMessage(err, 'حذف کلید ناموفق بود'), 'error'),
   });
   const test = useMutation({
-    mutationFn: (kind) => smsApi.sendTest(toAsciiDigits(testPhone).trim(), kind).then((res) => res.data),
+    mutationFn: (/** @type {{ kind: 'text' | 'otp' | 'template', template?: string }} */ { kind, template }) => smsApi.sendTest(toAsciiDigits(testPhone).trim(), kind, template).then((res) => res.data),
     onSuccess: (result) => setTestResult(result),
     onError: (err) => setTestResult({ ok: false, message: getErrorMessage(err, 'ارسال آزمایشی ناموفق بود') }),
   });
@@ -90,7 +135,14 @@ const SmsSettingsForm = ({ settings }) => {
     || form.username !== (m.username || '')
     || form.sender !== (m.sender || '')
     || form.otpBodyId !== (m.otpBodyId || '')
+    || Object.keys(initialPatterns).some((key) => (form.patterns[key] || '') !== initialPatterns[key])
     || Boolean(form.password.trim());
+  const canTest = !dirty && isMobileNumber(testPhone);
+  const groups = templates.reduce((acc, template) => {
+    (acc[template.group] ||= []).push(template);
+    return acc;
+  }, {});
+  const registered = templates.filter((t) => (t.key === 'OTP' ? m.otpBodyId : m.patterns?.[t.key])).length;
 
   return (
     <form
@@ -151,13 +203,43 @@ const SmsSettingsForm = ({ settings }) => {
           <Field label="شماره خط فرستنده" hint="برای پیامک‌های متنی (اطلاع‌رسانی، رمز موقت و ...)">
             <Input value={form.sender} onChange={set('sender')} dir="ltr" inputMode="numeric" className="rounded-xl" />
           </Field>
-          <Field
-            label="کد پترن کد تایید (bodyId)"
-            hint="پترن تأییدشده در خط خدماتی با یک متغیر برای کد؛ به شماره‌های لیست سیاه مخابرات هم می‌رسد. خالی = ارسال متنی از خط فرستنده"
-          >
-            <Input value={form.otpBodyId} onChange={set('otpBodyId')} dir="ltr" inputMode="numeric" className="rounded-xl" />
-          </Field>
         </div>
+      )}
+
+      {isMeli && templates.length > 0 && (
+        <section className="flex flex-col gap-2" aria-labelledby="sms-patterns-title">
+          <h3 id="sms-patterns-title" className="text-sm font-bold text-foreground">
+            الگوهای پیامک (پترن خدماتی) — {registered.toLocaleString('fa-IR')} از {templates.length.toLocaleString('fa-IR')} ثبت شده
+          </h3>
+          <p className="text-xs leading-6 text-foreground-500">
+            هر متن را دقیقاً همان‌طور که نوشته شده در پنل ملی پیامک (بخش «وب‌سرویس خدماتی») به‌عنوان الگو ثبت کنید و {'{0}'}، {'{1}'} و ... را همان متغیرها بگذارید.
+            پس از تایید ملی پیامک، کد الگو (bodyId) را اینجا وارد و ذخیره کنید. پیامکی که کد الگو ندارد به‌صورت متنی از خط فرستنده ارسال می‌شود.
+          </p>
+          {Object.entries(groups).map(([group, items]) => (
+            <details key={group} className="rounded-xl border border-default-200 dark:border-white/10" open={group === 'حساب کاربری'}>
+              <summary className="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-foreground">
+                {group} ({items.length.toLocaleString('fa-IR')})
+              </summary>
+              <ul className="flex flex-col gap-2 px-3 pb-3">
+                {items.map((template) => (
+                  <PatternRow
+                    key={template.key}
+                    template={template}
+                    value={template.key === 'OTP' ? form.otpBodyId : form.patterns[template.key] || ''}
+                    envValue={template.key === 'OTP' ? '' : m.patternSources?.[template.key] === 'env' ? m.patterns?.[template.key] : ''}
+                    onChange={(value) =>
+                      setForm((f) => (template.key === 'OTP' ? { ...f, otpBodyId: value } : { ...f, patterns: { ...f.patterns, [template.key]: value } }))
+                    }
+                    canTest={canTest}
+                    testing={test.isPending}
+                    onTest={() => test.mutate(template.key === 'OTP' ? { kind: 'otp' } : { kind: 'template', template: template.key })}
+                  />
+                ))}
+              </ul>
+            </details>
+          ))}
+          {!canTest && <p className="text-xs text-foreground-500">برای ارسال آزمایشی هر الگو، شماره گیرنده را در بخش «آزمایش ارسال» وارد و تنظیمات را ذخیره کنید.</p>}
+        </section>
       )}
 
       {m.passwordUnreadable && isMeli && (
@@ -191,10 +273,10 @@ const SmsSettingsForm = ({ settings }) => {
               <Input value={testPhone} onChange={(e) => setTestPhone(e.target.value)} dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" className="rounded-xl" />
             </Field>
           </div>
-          <Button type="button" variant="secondary" isDisabled={test.isPending || dirty || !isMobileNumber(testPhone)} onPress={() => test.mutate('text')}>
+          <Button type="button" variant="secondary" isDisabled={test.isPending || !canTest} onPress={() => test.mutate({ kind: 'text' })}>
             پیام آزمایشی
           </Button>
-          <Button type="button" variant="secondary" isDisabled={test.isPending || dirty || !isMobileNumber(testPhone)} onPress={() => test.mutate('otp')}>
+          <Button type="button" variant="secondary" isDisabled={test.isPending || !canTest} onPress={() => test.mutate({ kind: 'otp' })}>
             کد تایید آزمایشی
           </Button>
           {isMeli && settings.provider === 'melipayamak' && (

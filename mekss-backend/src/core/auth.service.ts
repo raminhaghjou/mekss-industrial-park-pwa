@@ -187,11 +187,10 @@ export class AuthService {
         },
       });
       const factoryLabel = input.factoryName || input.name;
-      const sms = `کاربر گرامی مدیر شهرک صنعتی ${park?.name || parkName} واحد صنعتی ${factoryLabel} در حساب کاربری مکص شما ثبت نام نموده است لطفا نسبت به تایید کاربری ، بررسی لازم به را عمل آورید`;
       for (const manager of park?.managers || []) {
         if (manager.phoneNumber) {
           try {
-            await this.sms.sendText(manager.phoneNumber, sms);
+            await this.sms.sendTemplate(manager.phoneNumber, 'REGISTRATION_PENDING', [park?.name || parkName, factoryLabel]);
           } catch {
             /* non-blocking */
           }
@@ -360,10 +359,7 @@ export class AuthService {
       await tx.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
       await this.audit.record({ userId: user.id, action: 'PASSWORD_RESET_TEMP', entity: 'User', entityId: user.id }, tx);
       // Sent before commit: if the SMS fails the reset rolls back and the old password keeps working.
-      await this.sms.sendText(
-        phoneNumber,
-        `MEKSS بازیابی رمز: نام کاربری شما ${usernameLabel} و رمز موقت ${tempPassword} است. پس از ورود حتماً رمز دلخواه خود را از پنل تغییر دهید.`,
-      );
+      await this.sms.sendTemplate(phoneNumber, 'PASSWORD_RESET_TEMP', [usernameLabel, tempPassword]);
     }, { timeout: 20_000 });
     return { delivered: true };
   }

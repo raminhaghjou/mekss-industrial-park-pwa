@@ -71,12 +71,12 @@ describe('AuthService password flows', () => {
     const prisma = {
       $transaction: jest.fn(async (fn) => { const result = await fn(tx); committed = true; return result; }),
     } as any;
-    const sms = { sendText: jest.fn().mockRejectedValue(new ServiceUnavailableException('sms down')) } as any;
+    const sms = { sendTemplate: jest.fn().mockRejectedValue(new ServiceUnavailableException('sms down')) } as any;
     const service = new AuthService(prisma, { signAsync: jest.fn() } as any, config, sms, { record: jest.fn() } as any);
     jest.spyOn(service as any, 'consumeOtp').mockResolvedValue({ id: 'user-1' });
 
     await expect(service.resetPasswordWithGeneratedTemp('09120000000', '123456')).rejects.toBeInstanceOf(ServiceUnavailableException);
-    expect(sms.sendText).toHaveBeenCalledTimes(1);
+    expect(sms.sendTemplate).toHaveBeenCalledWith('09120000000', 'PASSWORD_RESET_TEMP', expect.any(Array));
     expect(committed).toBe(false);
   });
 });

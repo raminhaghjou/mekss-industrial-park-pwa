@@ -285,7 +285,7 @@ export class ManagementController {
   @Get('sms/health') @Roles(Role.SUPER_ADMIN) @ApiTags('SMS') smsHealth() { return this.smsConfig.health(); }
   @Get('sms/settings') @Roles(Role.SUPER_ADMIN) @ApiTags('SMS') smsSettings() { return this.smsConfig.view(); }
   @Put('sms/settings') @Roles(Role.SUPER_ADMIN) @ApiTags('SMS') updateSmsSettings(@Req() req: AuthenticatedRequest, @Body() body: UpdateSmsSettingsDto) { return this.smsConfig.update(currentUser(req).id, body); }
-  @Post('sms/test') @Roles(Role.SUPER_ADMIN) @ApiTags('SMS') testSms(@Body() body: SmsTestDto) { return this.sms.test(body.phoneNumber, body.kind); }
+  @Post('sms/test') @Roles(Role.SUPER_ADMIN) @ApiTags('SMS') testSms(@Body() body: SmsTestDto) { return this.sms.test(body.phoneNumber, body.kind, body.template); }
   @Get('sms/credit') @Roles(Role.SUPER_ADMIN) @ApiTags('SMS') smsCredit() { return this.sms.credit(); }
 
   @Get('emergency') @Roles(Role.SUPER_ADMIN, Role.PARK_MANAGER, Role.FACTORY_OWNER, Role.SECURITY_GUARD, Role.GOVERNMENT_OFFICIAL, Role.EMPLOYEE) @ApiTags('Emergency') emergencies(@Req() req: AuthenticatedRequest) { return this.management.emergencies(currentUser(req)); }

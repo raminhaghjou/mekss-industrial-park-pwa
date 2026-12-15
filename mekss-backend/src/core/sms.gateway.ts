@@ -2,6 +2,7 @@ import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nest
 import { ConfigService } from '@nestjs/config';
 import { MelipayamakClient, MelipayamakResult, MelipayamakTransportError } from './sms/melipayamak.client';
 import { EffectiveSmsSettings, SmsSettingsService } from './sms/sms-settings.service';
+import { SMS_TEMPLATES, SmsTemplateKey, renderSmsTemplate, smsArgs } from './sms/sms-templates';
 
 export interface SmsTestResult {
   ok: boolean;
@@ -13,9 +14,10 @@ export interface SmsTestResult {
 
 /**
  * Outbound SMS. The provider and its credentials come from {@link SmsSettingsService} (admin panel,
- * falling back to `.env`); Melipayamak is the default. OTPs go through an approved Melipayamak pattern
- * when one is configured, because shared service lines also reach numbers on the operators'
- * advertising blacklist; everything else is sent as plain text from the dedicated sender line.
+ * falling back to `.env`); Melipayamak is the default. Every message is one of the fixed templates
+ * in `sms-templates.ts`: a template whose Melipayamak pattern code is configured goes through the
+ * shared service line (which also reaches numbers on the operators' advertising blacklist); the
+ * others are rendered and sent as plain text from the dedicated sender line.
  */
 @Injectable()
 export class SmsGateway {
@@ -37,10 +39,31 @@ export class SmsGateway {
     }
     if (settings.provider === 'kavenegar') return this.kavenegarOtp(phoneNumber, code);
 
-    const result = await this.melipayamakOtp(settings, phoneNumber, code);
+    const result = await this.melipayamakTemplate(settings, phoneNumber, 'OTP', [code]);
     if (!result.ok) {
       this.logger.error(`Melipayamak rejected OTP delivery to ${this.mask(phoneNumber)}: ${result.code} ${result.message}`);
       throw new ServiceUnavailableException(`ارسال کد تایید ناموفق بود: ${result.message}`);
+    }
+  }
+
+  /**
+   * Sends one of the platform's fixed messages. Throws when the provider refuses, like sendText;
+   * callers that only inform (not authenticate) catch and log.
+   */
+  async sendTemplate(phoneNumber: string, key: SmsTemplateKey, args: ReadonlyArray<string | number | null | undefined>): Promise<void> {
+    if (key === 'OTP') return this.sendOtp(phoneNumber, String(args[0] ?? ''));
+    const settings = await this.resolve();
+    if (settings.provider === 'mock' || this.devFallback(settings)) {
+      this.logger.log(`Mock SMS ${key} to ${this.mask(phoneNumber)}.`);
+      if (this.config.get<string>('NODE_ENV') !== 'production') this.logger.debug(`Mock SMS text: ${renderSmsTemplate(key, args)}`);
+      return;
+    }
+    if (settings.provider === 'kavenegar') return this.kavenegarText(phoneNumber, renderSmsTemplate(key, args));
+
+    const result = await this.melipayamakTemplate(settings, phoneNumber, key, args);
+    if (!result.ok) {
+      this.logger.error(`Melipayamak rejected SMS ${key} to ${this.mask(phoneNumber)}: ${result.code} ${result.message}`);
+      throw new ServiceUnavailableException(`ارسال پیامک ناموفق بود: ${result.message}`);
     }
   }
 
@@ -61,7 +84,8 @@ export class SmsGateway {
   }
 
   /** Admin "send test" button: reports the provider's answer instead of throwing. */
-  async test(phoneNumber: string, kind: 'text' | 'otp'): Promise<SmsTestResult> {
+  async test(phoneNumber: string, kind: 'text' | 'otp' | 'template', template?: SmsTemplateKey): Promise<SmsTestResult> {
+    if (kind === 'template') return this.testTemplate(phoneNumber, template ?? 'OTP');
     const settings = await this.resolve();
     const provider = settings.provider;
     if (provider === 'mock') {
@@ -86,6 +110,26 @@ export class SmsGateway {
     return { ok: result.ok, provider, method: usePattern ? 'pattern' : 'text', recId: result.recId, message: result.message };
   }
 
+  /** Sends a template with its sample values, so each registered pattern can be checked from the panel. */
+  private async testTemplate(phoneNumber: string, key: SmsTemplateKey): Promise<SmsTestResult> {
+    const settings = await this.resolve();
+    const provider = settings.provider;
+    const sample = SMS_TEMPLATES[key].sample;
+    if (provider === 'mock') return { ok: true, provider, method: 'mock', recId: null, message: renderSmsTemplate(key, sample) };
+    if (!this.settings?.isConfigured(settings)) return { ok: false, provider, method: 'text', recId: null, message: 'تنظیمات سامانه پیامک کامل نیست' };
+    if (provider === 'kavenegar') {
+      try {
+        await this.sendTemplate(phoneNumber, key, sample);
+        return { ok: true, provider, method: 'text', recId: null, message: 'ارسال شد' };
+      } catch (error) {
+        return { ok: false, provider, method: 'text', recId: null, message: error instanceof Error ? error.message : 'ارسال ناموفق' };
+      }
+    }
+    const usePattern = Boolean(this.bodyIdFor(settings, key));
+    const result = await this.melipayamakTemplate(settings, phoneNumber, key, sample);
+    return { ok: result.ok, provider, method: usePattern ? 'pattern' : 'text', recId: result.recId, message: result.message };
+  }
+
   async credit(): Promise<{ provider: string; ok: boolean; credit: number | null; message: string }> {
     const settings = await this.resolve();
     if (settings.provider !== 'melipayamak') {
@@ -106,7 +150,7 @@ export class SmsGateway {
     return {
       provider: provider === 'kavenegar' || provider === 'melipayamak' ? provider : 'mock',
       providerSource: 'env',
-      melipayamak: { username: '', password: '', sender: '', otpBodyId: '', passwordSource: null, passwordUnreadable: false },
+      melipayamak: { username: '', password: '', sender: '', otpBodyId: '', patterns: {}, patternSources: {}, passwordSource: null, passwordUnreadable: false },
       kavenegarConfigured: Boolean(this.config.get<string>('KAVEH_NEGAR_API_KEY')),
     };
   }
@@ -128,10 +172,19 @@ export class SmsGateway {
     return new MelipayamakClient({ username: settings.melipayamak.username, password: settings.melipayamak.password }, this.fetchImpl);
   }
 
+  private bodyIdFor(settings: EffectiveSmsSettings, key: SmsTemplateKey): string {
+    return key === 'OTP' ? settings.melipayamak.otpBodyId : settings.melipayamak.patterns[key] || '';
+  }
+
+  /** Pattern (service line) when the template has an approved code, plain text otherwise. */
+  private async melipayamakTemplate(settings: EffectiveSmsSettings, phoneNumber: string, key: SmsTemplateKey, args: ReadonlyArray<string | number | null | undefined>): Promise<MelipayamakResult> {
+    const bodyId = this.bodyIdFor(settings, key);
+    if (bodyId) return this.guard(() => this.client(settings).sendPattern(phoneNumber, bodyId, smsArgs(key, args)));
+    return this.melipayamakText(settings, phoneNumber, renderSmsTemplate(key, args));
+  }
+
   private async melipayamakOtp(settings: EffectiveSmsSettings, phoneNumber: string, code: string): Promise<MelipayamakResult> {
-    const { otpBodyId } = settings.melipayamak;
-    if (otpBodyId) return this.guard(() => this.client(settings).sendPattern(phoneNumber, otpBodyId, [code]));
-    return this.melipayamakText(settings, phoneNumber, `کد تایید MEKSS: ${code}`);
+    return this.melipayamakTemplate(settings, phoneNumber, 'OTP', [code]);
   }
 
   private async melipayamakText(settings: EffectiveSmsSettings, phoneNumber: string, message: string): Promise<MelipayamakResult> {
@@ -159,7 +212,7 @@ export class SmsGateway {
       : `https://api.kavenegar.com/v1/${apiKey}/sms/send.json`;
     const payload = template
       ? { receptor: phoneNumber, token: code, template }
-      : { receptor: phoneNumber, message: `کد تایید MEKSS: ${code}`, sender: this.config.get<string>('SMS_SENDER') };
+      : { receptor: phoneNumber, message: renderSmsTemplate('OTP', [code]), sender: this.config.get<string>('SMS_SENDER') };
 
     const response = await this.fetchImpl(endpoint, {
       method: 'POST',

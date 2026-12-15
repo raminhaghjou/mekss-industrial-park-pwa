@@ -5,6 +5,7 @@ import { Role } from '@prisma/client';
 import * as request from 'supertest';
 import { PrismaService } from '../src/core/prisma.service';
 import { requestContextMiddleware } from '../src/core/request-context';
+import { SmsTemplateKey } from '../src/core/sms/sms-templates';
 import { SmsGateway } from '../src/core/sms.gateway';
 
 // The module is feature-gated: switch it on before AppModule is evaluated.
@@ -42,6 +43,7 @@ describe('General assemblies (e2e)', () => {
   let prisma: PrismaService;
   let server: ReturnType<INestApplication['getHttpServer']>;
   const codes = new Map<string, string>();
+  const templates: Array<{ phone: string; key: SmsTemplateKey; args: string[] }> = [];
   const tokens: Record<string, string> = {};
   const ids: Record<string, string> = {};
 
@@ -69,9 +71,11 @@ describe('General assemblies (e2e)', () => {
     jest.spyOn(sms, 'sendOtp').mockImplementation(async (phone: string, code: string) => {
       codes.set(phone, code);
     });
-    jest.spyOn(sms, 'sendText').mockImplementation(async (phone: string, text: string) => {
-      const match = text.match(/(\d{6})\s*$/);
-      if (match) codes.set(phone, match[1]);
+    // A confirmation code is always the last value of its template.
+    jest.spyOn(sms, 'sendTemplate').mockImplementation(async (phone: string, key: SmsTemplateKey, args: string[]) => {
+      templates.push({ phone, key, args });
+      const last = args[args.length - 1];
+      if (/^\d{6}$/.test(last)) codes.set(phone, last);
     });
 
     const park = (code: string) => ({ code, name: `${code} park`, province: 'Tehran', city: 'Tehran', address: 'Assembly test address', phoneNumber: '02112345678', guardPhone: '02187654321' });
@@ -348,8 +352,24 @@ describe('General assemblies (e2e)', () => {
     expect(JSON.stringify(results)).not.toContain('req-');
     expect(await prisma.notification.count({ where: { userId: ids.absentUser } })).toBe(1);
 
-    // Board members' temporary access ends with publication.
+    // Every member hears by SMS at the registry phone, account or not, once.
+    const published = templates.filter((sent) => sent.key === 'ASSEMBLY_RESULTS_PUBLISHED');
+    expect(published.map((sent) => sent.phone).sort()).toEqual([PHONES.m1, PHONES.m2, PHONES.m3, PHONES.m4, PHONES.m5]);
+    expect(published[0].args[0]).toBe(results.assembly.title);
+
+    // A member without an account signs in with that phone and reads the results only.
+    codes.delete(PHONES.m4);
+    await portalLogin('m4');
+    const portalResults = expectOk(await api().get(`/api/v1/assemblies/${ids.assembly}`).set(auth('m4')));
+    expect(portalResults.view).toBe('RESULTS');
+    expect(portalResults.attendance).toBeUndefined();
+    expect((await api().get(`/api/v1/assemblies/${ids.assembly}/roster`).set(auth('m4'))).status).toBe(403);
+
+    // Board members' temporary access ends with publication, and a board phone that is no member gets no new code.
     expect((await api().get(`/api/v1/assemblies/${ids.assembly}`).set(auth('secretary'))).status).toBe(401);
+    codes.delete(PHONES.secretary);
+    expectOk(await api().post('/api/v1/assembly-portal/request').send({ phone: PHONES.secretary }));
+    expect(codes.get(PHONES.secretary)).toBeUndefined();
 
     // A correction after publication is a new version with its signed PDF; version 1 is kept as it was.
     const correction = expectOk(await api().post(`/api/v1/assemblies/${ids.assembly}/minutes`).set(auth('managerA')).send({}), 201);

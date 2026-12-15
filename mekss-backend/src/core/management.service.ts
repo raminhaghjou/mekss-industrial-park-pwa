@@ -26,6 +26,7 @@ import { buildImportTemplate, ImportTarget, parseImportWorkbook } from './invoic
 import { PrismaService } from './prisma.service';
 import { currentCorrelationId } from './request-context';
 import { SmsGateway } from './sms.gateway';
+import { SmsTemplateKey } from './sms/sms-templates';
 import { GatePassEvents } from './gate-pass-events';
 import { buildSemanticContainsOr } from '../shared/utils/semantic-search.util';
 import { canonicalPlateOrRaw, normalizePlate } from '../anpr/plate-grammar';
@@ -251,7 +252,7 @@ export class ManagementService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
-    private readonly sms: SmsGateway = { sendOtp: async () => undefined, sendText: async () => undefined } as unknown as SmsGateway,
+    private readonly sms: SmsGateway = { sendOtp: async () => undefined, sendText: async () => undefined, sendTemplate: async () => undefined } as unknown as SmsGateway,
     private readonly gatePassEvents: GatePassEvents = new GatePassEvents(),
   ) {}
 
@@ -889,7 +890,7 @@ export class ManagementService {
       guards?: boolean;
       superAdmins?: boolean;
       extraUserIds?: Array<string | null | undefined>;
-      sms?: string;
+      sms?: { key: SmsTemplateKey; args: ReadonlyArray<string | number | null | undefined> };
       /** Extra numbers (e.g. the park gate phone) that receive the same SMS, de-duplicated. */
       extraPhones?: Array<string | null | undefined>;
     },
@@ -922,7 +923,7 @@ export class ManagementService {
           [...recipients.map((recipient) => recipient.phoneNumber), ...(options.extraPhones || [])]
             .filter((phone): phone is string => Boolean(phone)),
         );
-        await Promise.all([...phones].map((phone) => this.safeSendSms(phone, options.sms as string)));
+        await Promise.all([...phones].map((phone) => this.safeSendSms(phone, options.sms!.key, options.sms!.args)));
       }
     } catch (error) {
       this.logger.warn(`Park staff notification failed: ${error instanceof Error ? error.message : 'unknown error'}`);
@@ -1091,10 +1092,8 @@ export class ManagementService {
     );
     const managerPhone = item.manager?.phoneNumber;
     if (managerPhone) {
-      const message = approved
-        ? `MEKSS: درخواست واحد صنعتی «${item.name}» تایید شد.`
-        : `MEKSS: درخواست واحد صنعتی «${item.name}» رد شد.${rejectionReason ? ` دلیل: ${rejectionReason}` : ''}`;
-      await this.safeSendSms(managerPhone, message);
+      if (approved) await this.safeSendSms(managerPhone, 'FACTORY_APPROVED', [item.name]);
+      else await this.safeSendSms(managerPhone, 'FACTORY_REJECTED', [item.name, rejectionReason || 'اعلام نشده']);
     }
     return item;
   }
@@ -1417,16 +1416,15 @@ export class ManagementService {
 
     // Stage 1: the pass waits for the park manager; the guard is only alerted after approval.
     const passSummary = `واحد «${factory.name}» · راننده ${input.driverName} · پلاک ${input.licensePlate} · تاریخ خروج ${formatJalaliDate(new Date(input.exitDate))}`;
-    const smsText = `MEKSS: برگ خروج برای واحد «${factory.name}» ثبت شد و در انتظار تایید مدیر شهرک است. راننده ${input.driverName}، پلاک ${input.licensePlate}.`;
     const phones = new Set<string>();
     if (factory.phoneNumber) phones.add(factory.phoneNumber);
     if (factory.phoneNumber2) phones.add(factory.phoneNumber2);
     if (factory.manager?.phoneNumber) phones.add(factory.manager.phoneNumber);
-    await Promise.all([...phones].map((phone) => this.safeSendSms(phone, smsText)));
+    await Promise.all([...phones].map((phone) => this.safeSendSms(phone, 'GATE_PASS_SUBMITTED', [factory.name, input.driverName, input.licensePlate])));
 
     await this.notifyParkStaff(
       factory.parkId,
-      { sms: `MEKSS: برگ خروج جدید در انتظار تایید شما. ${passSummary}` },
+      { sms: { key: 'GATE_PASS_AWAITING_APPROVAL', args: [factory.name, input.driverName, input.licensePlate, formatJalaliDate(new Date(input.exitDate))] } },
       'برگ خروج در انتظار تایید شما',
       `${passSummary} · ثبت‌کننده: ${pass.createdBy?.name || 'کاربر واحد'}. لطفاً از بخش برگ‌های خروج تایید یا رد کنید.`,
       'WARNING',
@@ -1511,7 +1509,7 @@ export class ManagementService {
       const summary = `واحد «${existing.factory?.name || ''}» · راننده ${updated.driverName} · پلاک ${updated.licensePlate}`;
       await this.notifyParkStaff(
         existing.factory?.parkId,
-        { sms: `MEKSS: برگ خروج اصلاح‌شده در انتظار تایید شما. ${summary}` },
+        { sms: { key: 'GATE_PASS_RESUBMITTED', args: [existing.factory?.name, updated.driverName, updated.licensePlate] } },
         'برگ خروج اصلاح‌شده در انتظار تایید',
         `${summary} پس از اصلاح دوباره ارسال شد. لطفاً بررسی و تایید یا رد کنید.`,
         'WARNING',
@@ -1602,26 +1600,26 @@ export class ManagementService {
         {
           parkManagers: false,
           guards: true,
-          sms: `MEKSS: برگ خروج تاییدشده آماده بررسی نگهبانی. ${summary}`,
+          sms: { key: 'GATE_PASS_READY_FOR_GUARD', args: [pass.factory?.name, pass.driverName, pass.licensePlate] },
           extraPhones: [pass.factory?.park?.guardPhone],
         },
         'برگ خروج آماده خروج — بررسی نگهبانی',
         `${summary} توسط مدیر شهرک تایید شد (${at}). لطفاً هنگام خروج، مشخصات را تطبیق و خروج را تایید یا رد کنید.`,
         'WARNING',
       );
-      if (ownerPhone) await this.safeSendSms(ownerPhone, `MEKSS: برگ خروج ${summary} توسط مدیر شهرک تایید شد و برای نگهبانی ارسال گردید.`);
+      if (ownerPhone) await this.safeSendSms(ownerPhone, 'GATE_PASS_APPROVED', [pass.factory?.name, pass.driverName, pass.licensePlate]);
       if (ownerId) await this.notifyUser(ownerId, 'تایید برگ خروج توسط مدیر شهرک', `${summary} تایید شد و برای نگهبانی ارسال گردید (${at}).`, 'SUCCESS');
     } else if (action === 'reject') {
-      if (ownerPhone) await this.safeSendSms(ownerPhone, `MEKSS: برگ خروج ${summary} توسط مدیر شهرک رد شد. دلیل: ${cleanReason}`);
+      if (ownerPhone) await this.safeSendSms(ownerPhone, 'GATE_PASS_REJECTED', [pass.factory?.name, pass.driverName, pass.licensePlate, cleanReason]);
       if (ownerId) await this.notifyUser(ownerId, 'رد برگ خروج توسط مدیر شهرک', `${summary} رد شد (${at}). دلیل: ${cleanReason}. می‌توانید برگ را اصلاح و دوباره ارسال کنید.`, 'WARNING');
     } else if (action === 'verify') {
       const text = `خروج تایید شد · ${summary} · ${at}`;
-      if (ownerPhone) await this.safeSendSms(ownerPhone, `MEKSS: ${text}`);
+      if (ownerPhone) await this.safeSendSms(ownerPhone, 'GATE_PASS_EXIT_VERIFIED', [pass.factory?.name, pass.driverName, pass.licensePlate, at]);
       if (ownerId) await this.notifyUser(ownerId, 'تایید خروج نگهبانی', text, 'SUCCESS');
       await this.notifyParkStaff(parkId, {}, 'تایید خروج نگهبانی', text, 'SUCCESS');
     } else {
       const text = `${summary} در نگهبانی رد شد (${at}). دلیل: ${cleanReason}`;
-      if (ownerPhone) await this.safeSendSms(ownerPhone, `MEKSS: خروج ${text}`);
+      if (ownerPhone) await this.safeSendSms(ownerPhone, 'GATE_PASS_EXIT_REJECTED', [pass.factory?.name, pass.driverName, pass.licensePlate, at, cleanReason]);
       if (ownerId) await this.notifyUser(ownerId, 'رد خروج در نگهبانی', text, 'WARNING');
       await this.notifyParkStaff(parkId, {}, 'رد خروج در نگهبانی', text, 'WARNING');
     }
@@ -1689,7 +1687,7 @@ export class ManagementService {
         pass.factory?.parkId,
         {
           guards: true,
-          sms: `MEKSS: برگ خروج لغو شد؛ اجازه خروج ندهید. ${summary}`,
+          sms: { key: 'GATE_PASS_CANCELLED_GUARD', args: [pass.factory?.name, pass.driverName, pass.licensePlate] },
           extraPhones: [pass.factory?.park?.guardPhone],
         },
         'لغو برگ خروج تاییدشده',
@@ -1702,7 +1700,9 @@ export class ManagementService {
     const ownerId = pass.factory?.managerId;
     if (ownerId && ownerId !== actor.id) {
       await this.notifyUser(ownerId, 'لغو برگ خروج', text, 'WARNING');
-      if (pass.factory?.manager?.phoneNumber) await this.safeSendSms(pass.factory.manager.phoneNumber, `MEKSS: برگ خروج ${text}`);
+      if (pass.factory?.manager?.phoneNumber) {
+        await this.safeSendSms(pass.factory.manager.phoneNumber, 'GATE_PASS_CANCELLED', [pass.factory?.name, pass.driverName, pass.licensePlate, formatJalaliDateTime(new Date()), cleanReason || 'اعلام نشده']);
+      }
     }
     return updated;
   }
@@ -2175,10 +2175,12 @@ export class ManagementService {
     const itemsNote = items?.length ? ` (${itemsSummaryFa(items)})` : '';
     await Promise.all(recipients.map(async (recipient) => {
       if (recipient.phoneNumber) {
-        await this.safeSendSms(
-          recipient.phoneNumber,
-          `MEKSS: صورتحساب جدید برای ${subject} به مبلغ ${total} ریال ثبت شد.${dueNote}${penaltyNote}`,
-        );
+        await this.safeSendSms(recipient.phoneNumber, 'INVOICE_ISSUED', [
+          subject,
+          total,
+          formatJalaliDate(invoice.dueDate),
+          perDay > 0 ? `${formatRial(perDay)} ریال` : 'ندارد',
+        ]);
       }
       await this.notifyUser(
         recipient.userId,
@@ -3028,10 +3030,14 @@ export class ManagementService {
     if (request.creator?.phoneNumber) {
       const approver = await this.prisma.user.findUnique({ where: { id: actor.id }, select: { name: true } });
       const verb = action === 'approve' ? 'تایید' : 'رد';
-      await this.safeSendSms(
-        request.creator.phoneNumber,
-        `کاربر گرامی ${request.creator.name}، درخواست «${request.title}» (${REQUEST_TYPE_FA[request.type] || request.type}) برای واحد ${request.factory?.name || ''} توسط ${approver?.name || 'تاییدکننده'} ${verb} شد.`,
-      );
+      await this.safeSendSms(request.creator.phoneNumber, 'REQUEST_DECIDED', [
+        request.creator.name,
+        request.title,
+        REQUEST_TYPE_FA[request.type] || request.type,
+        request.factory?.name,
+        approver?.name || 'تاییدکننده',
+        verb,
+      ]);
     }
     return updated;
   }
@@ -3770,16 +3776,15 @@ export class ManagementService {
     const locationPart = location?.latitude != null && location?.longitude != null
       ? `موقعیت: ${location.latitude},${location.longitude}`
       : (location?.address?.trim() || '');
-    const smsMessage = `MEKSS اضطراری [${item.park?.name || 'شهرک'}]: ${title}`;
-    await Promise.all(recipients.phones.map((phone) => this.safeSendSms(phone, smsMessage)));
+    await Promise.all(recipients.phones.map((phone) => this.safeSendSms(phone, 'EMERGENCY_ALERT', [item.park?.name || 'شهرک', title])));
     if (item.park?.guardPhone) {
-      const guardDetail = [
-        `MEKSS امداد/حریق [${item.park.name}]: ${title}`,
-        description.slice(0, 240),
-        managerPhone ? `تماس مدیر واحد: ${managerPhone}` : '',
-        locationPart,
-      ].filter(Boolean).join(' · ');
-      await this.safeSendSms(item.park.guardPhone, guardDetail);
+      await this.safeSendSms(item.park.guardPhone, 'EMERGENCY_GUARD_DETAIL', [
+        item.park.name,
+        title,
+        description.slice(0, 160),
+        managerPhone || 'نامشخص',
+        locationPart || 'نامشخص',
+      ]);
     }
 
     return item;
@@ -4404,10 +4409,11 @@ export class ManagementService {
     // Do not create a parallel in-app Notification here — the Message inbox is the source of truth.
     if (receiver.phoneNumber) {
       const sender = await this.prisma.user.findUnique({ where: { id: actor.id }, select: { name: true } });
-      const smsText = actor.role === Role.PARK_MANAGER && receiver.role === Role.FACTORY_OWNER
-        ? `کاربر گرامی مدیر واحد صنعتی ${receiver.name}، یک پیام از مدیر شهرک صنعتی ${sender?.name || 'مدیر شهرک'} در سامانه کاربری مکص شما ارسال گردیده است. لطفاً آن را بررسی بفرمایید.`
-        : `MEKSS: پیام جدید با موضوع «${input.subject}» در سامانه مکص برای شما ارسال شد.`;
-      await this.safeSendSms(receiver.phoneNumber, smsText);
+      if (actor.role === Role.PARK_MANAGER && receiver.role === Role.FACTORY_OWNER) {
+        await this.safeSendSms(receiver.phoneNumber, 'MESSAGE_FROM_PARK_MANAGER', [receiver.name, sender?.name || 'مدیر شهرک']);
+      } else {
+        await this.safeSendSms(receiver.phoneNumber, 'MESSAGE_RECEIVED', [input.subject]);
+      }
     }
     return message;
   }
@@ -4435,7 +4441,7 @@ export class ManagementService {
       changes: { recipientCount: created.length },
     });
     await Promise.all(validRecipients.map(async (recipient) => {
-      if (recipient.phoneNumber) await this.safeSendSms(recipient.phoneNumber, `MEKSS پیام جدید: ${subject}`);
+      if (recipient.phoneNumber) await this.safeSendSms(recipient.phoneNumber, 'MESSAGE_RECEIVED', [subject]);
     }));
     return { sentCount: created.length, excludedCount };
   }
@@ -5330,7 +5336,9 @@ export class ManagementService {
     });
     const message = `کیف پول واحد «${topUp.factory.name}» به مبلغ ${this.formatRial(amount)} ریال شارژ شد. کد پیگیری: ${referenceId} — موجودی: ${this.formatRial(credited)} ریال.`;
     if (topUp.initiatedById) await this.notifyUser(topUp.initiatedById, 'شارژ موفق کیف پول', message, 'SUCCESS');
-    if (topUp.initiatedBy?.phoneNumber) await this.safeSendSms(topUp.initiatedBy.phoneNumber, `MEKSS: ${message}`);
+    if (topUp.initiatedBy?.phoneNumber) {
+      await this.safeSendSms(topUp.initiatedBy.phoneNumber, 'WALLET_TOP_UP', [topUp.factory.name, this.formatRial(amount), referenceId, this.formatRial(credited)]);
+    }
     return { ...base, status: 'success' as const, referenceId };
   }
 
@@ -5984,7 +5992,10 @@ export class ManagementService {
       ? `حساب واحد «${factory.name}» مسدود شد. دلیل: ${cleanReason}. پرداخت قبوض همچنان امکان‌پذیر است.`
       : `مسدودی حساب واحد «${factory.name}» برداشته شد.`;
     if (factory.managerId) await this.notifyUser(factory.managerId, suspended ? 'مسدودسازی واحد' : 'رفع مسدودی واحد', message, suspended ? 'WARNING' : 'SUCCESS');
-    if (factory.manager?.phoneNumber) await this.safeSendSms(factory.manager.phoneNumber, `MEKSS: ${message}`);
+    if (factory.manager?.phoneNumber) {
+      if (suspended) await this.safeSendSms(factory.manager.phoneNumber, 'FACTORY_SUSPENDED', [factory.name, cleanReason]);
+      else await this.safeSendSms(factory.manager.phoneNumber, 'FACTORY_UNSUSPENDED', [factory.name]);
+    }
     return updated;
   }
 
@@ -6072,8 +6083,9 @@ export class ManagementService {
     const text = `مدیریت واحد «${current.name}» از «${current.manager?.name || '—'}» به «${item.manager?.name || '—'}» منتقل شد.`;
     if (current.managerId) await this.notifyUser(current.managerId, 'انتقال مدیریت واحد', text, 'WARNING');
     await this.notifyUser(managerId, 'انتقال مدیریت واحد', `${text} اکنون می‌توانید این واحد را مدیریت کنید.`, 'SUCCESS');
-    if (current.manager?.phoneNumber) await this.safeSendSms(current.manager.phoneNumber, `MEKSS: ${text}`);
-    if (item.manager?.phoneNumber) await this.safeSendSms(item.manager.phoneNumber, `MEKSS: ${text}`);
+    const transfer = [current.name, current.manager?.name || '—', item.manager?.name || '—'];
+    if (current.manager?.phoneNumber) await this.safeSendSms(current.manager.phoneNumber, 'FACTORY_MANAGER_TRANSFERRED', transfer);
+    if (item.manager?.phoneNumber) await this.safeSendSms(item.manager.phoneNumber, 'FACTORY_MANAGER_TRANSFERRED', transfer);
     return item;
   }
 
@@ -6354,22 +6366,14 @@ export class ManagementService {
     organization: string | null,
     kind: 'created' | 'password-reset' = 'created',
   ) {
-    const frontendUrl = (this.config.get<string>('FRONTEND_URL') || '').trim().replace(/\/+$/, '');
-    const loginHint = frontendUrl && !/localhost|127\.0\.0\.1/.test(frontendUrl) ? ` ورود: ${frontendUrl}/login` : '';
     const username = staff.username || staff.phoneNumber;
-    const where = organization ? ` در ${organization}` : '';
-    const intro = kind === 'created'
-      ? `اطلاعات کاربری شما${where} در سامانه MEKSS ثبت شد.`
-      : `رمز عبور شما${where} در سامانه MEKSS بازنشانی شد.`;
-    await this.safeSendSms(
-      staff.phoneNumber,
-      `${intro} نام کاربری: ${username} — رمز عبور را از مدیر خود دریافت کنید یا در صفحه ورود از «فراموشی رمز عبور» رمز موقت بگیرید و پس از ورود آن را تغییر دهید.${loginHint}`,
-    );
+    await this.safeSendSms(staff.phoneNumber, kind === 'created' ? 'STAFF_ACCOUNT_CREATED' : 'STAFF_PASSWORD_RESET', [organization || 'سامانه مکص', username]);
   }
 
-  private async safeSendSms(phoneNumber: string, message: string) {
+  /** Informational SMS: a delivery failure is logged and never breaks the action that triggered it. */
+  private async safeSendSms(phoneNumber: string, key: SmsTemplateKey, args: ReadonlyArray<string | number | null | undefined>) {
     try {
-      await this.sms.sendText(phoneNumber, message);
+      await this.sms.sendTemplate(phoneNumber, key, args);
     } catch (error) {
       this.logger.warn(`SMS delivery failed for ${phoneNumber.slice(0, 4)}***: ${error instanceof Error ? error.message : 'unknown error'}`);
     }
@@ -6593,10 +6597,7 @@ export class ManagementService {
       await this.audit.record({ userId: actor.id, action: 'REGISTRATION_APPROVED', entity: 'User', entityId: userId });
       await this.notifyUser(userId, 'تایید ثبت‌نام', 'حساب کاربری شما تایید شد و می‌توانید وارد سامانه شوید.', 'SUCCESS');
       if (target.phoneNumber) {
-        await this.safeSendSms(
-          target.phoneNumber,
-          `کاربر گرامی مدیر واحد صنعتی ${target.name} کاربری شما در مکص توسط مدیر شهرک صنعتی مربوطه تایید گردید`,
-        );
+        await this.safeSendSms(target.phoneNumber, 'REGISTRATION_APPROVED', [target.name]);
       }
       return updated;
     }
@@ -6625,10 +6626,7 @@ export class ManagementService {
       changes: { reason: reason?.trim() },
     });
     if (target.phoneNumber) {
-      await this.safeSendSms(
-        target.phoneNumber,
-        `کاربر گرامی مدیر واحد صنعتی ${target.name} کاربری شما در مکص توسط مدیر شهرک صنعتی مربوطه عدم تایید گردید`,
-      );
+      await this.safeSendSms(target.phoneNumber, 'REGISTRATION_REJECTED', [target.name]);
     }
     return { id: userId, rejected: true };
   }
@@ -6937,7 +6935,7 @@ export class ManagementService {
   ) {
     const typeLabel = REQUEST_TYPE_FA[request.type] || request.type;
     const creator = await this.prisma.user.findUnique({ where: { id: actor.id }, select: { name: true } });
-    const smsLine = `کاربر گرامی، یک درخواست ${typeLabel} توسط ${creator?.name || 'کاربر'} در سامانه مکص برای واحد صنعتی ${factory.name} ثبت گردیده است.`;
+    const smsArgs = [typeLabel, creator?.name || 'کاربر', factory.name];
     const phones = new Set<string>();
 
     if (request.isToParkManager) {
@@ -6988,7 +6986,7 @@ export class ManagementService {
       }
     }
 
-    await Promise.all([...phones].map((phone) => this.safeSendSms(phone, smsLine)));
+    await Promise.all([...phones].map((phone) => this.safeSendSms(phone, 'REQUEST_CREATED', smsArgs)));
   }
 
   private async createPublicSmsGatePassRequest(input: PublicSmsRequestDto, code: string) {
@@ -7016,10 +7014,7 @@ export class ManagementService {
         this.prisma.gatePass.count({ where: { factoryId, status: GatePassStatus.PENDING } }),
         this.prisma.gatePass.count({ where: { factoryId, status: GatePassStatus.APPROVED } }),
       ]);
-      await this.safeSendSms(
-        input.phoneNumber,
-        `MEKSS برگ خروج: ${pending} در انتظار تایید، ${approved} آماده خروج. برای صدور جدید کد 91 را ارسال کنید.`,
-      );
+      await this.safeSendSms(input.phoneNumber, 'SMS_GATE_PASS_STATUS', [pending, approved]);
       return { ok: true, kind: 'gate_pass_query', pending, approved };
     }
 
@@ -7027,7 +7022,7 @@ export class ManagementService {
     try {
       this.assertFactoryNotSuspended(factoryState);
     } catch (error) {
-      await this.safeSendSms(input.phoneNumber, 'MEKSS: این واحد صنعتی مسدود است و امکان ثبت درخواست برگ خروج وجود ندارد.');
+      await this.safeSendSms(input.phoneNumber, 'SMS_GATE_PASS_BLOCKED', [factory?.name || 'شما']);
       throw error;
     }
 
@@ -7050,10 +7045,7 @@ export class ManagementService {
     const factoryName = factory?.name || 'واحد صنعتی';
     if (user.role === Role.FACTORY_OWNER && user.managedFactories[0]) {
       const managerPhone = input.phoneNumber;
-      await this.safeSendSms(
-        managerPhone,
-        `MEKSS: درخواست برگ خروج برای ${factoryName} ثبت شد. برای تکمیل جزئیات از اپلیکیشن استفاده کنید.`,
-      );
+      await this.safeSendSms(managerPhone, 'SMS_GATE_PASS_REQUESTED', [factoryName]);
     }
     return { ok: true, requestId: request.id, kind: 'gate_pass_issue' };
   }

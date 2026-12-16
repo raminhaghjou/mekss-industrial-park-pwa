@@ -13,7 +13,7 @@ const adminForms = [
 const printFormGuide = (form) => printHtml({
   title: form.title,
   css: 'body{line-height:2}',
-  bodyHtml: `<div class="header"><div><h1>${escapeHtml(form.title)}</h1><div class="muted">${escapeHtml(form.note)}</div></div><div class="brand">MEKSS</div></div>
+  bodyHtml: `<div class="header"><div><h1>${escapeHtml(form.title)}</h1><div class="muted">${escapeHtml(form.note)}</div></div><div class="brand">کاروم</div></div>
     <p>این نسخه راهنماست. فرم رسمی را از مدیر شهرک دریافت و پس از تکمیل در «ثبت درخواست» بارگذاری کنید.</p>`,
 });
 

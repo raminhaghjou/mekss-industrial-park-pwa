@@ -68,7 +68,7 @@ export const RequestsPage = () => {
     const opened = await printHtml({
       title: `درخواست ${typeLabel} - ${req.title || ''}`,
       css: 'td{white-space:pre-wrap}',
-      bodyHtml: `<div class="header"><div><h1>درخواست ${escapeHtml(typeLabel)}</h1><div class="muted">${escapeHtml(formatFaDateTime(req.createdAt))}</div></div><div class="brand">MEKSS</div></div>
+      bodyHtml: `<div class="header"><div><h1>درخواست ${escapeHtml(typeLabel)}</h1><div class="muted">${escapeHtml(formatFaDateTime(req.createdAt))}</div></div><div class="brand">کاروم</div></div>
         <table>
           ${row('موضوع', req.title || '—')}
           ${row('واحد', req.factory?.name || '—')}

@@ -50,7 +50,7 @@ async function main() {
     ? process.env.SEED_ADMIN_PASSWORD || randomBytes(18).toString('base64url')
     : requireEnv('SEED_ADMIN_PASSWORD');
   const adminPhone = development ? process.env.SEED_ADMIN_PHONE || '09120000000' : requireEnv('SEED_ADMIN_PHONE');
-  const adminName = development ? process.env.SEED_ADMIN_NAME || 'مدیر سامانه MEKSS' : requireEnv('SEED_ADMIN_NAME');
+  const adminName = development ? process.env.SEED_ADMIN_NAME || 'مدیر سامانه کاروم' : requireEnv('SEED_ADMIN_NAME');
 
   const existingAdmin = await prisma.user.findUnique({ where: { phoneNumber: adminPhone } });
   const superAdmin = await ensureUser({
@@ -107,7 +107,7 @@ async function main() {
     update: { managers: { connect: { id: parkManager.id } } },
     create: {
       code: 'MEKSS-DEMO',
-      name: 'شهرک صنعتی نمونه MEKSS',
+      name: 'شهرک صنعتی نمونه کاروم',
       province: 'تهران',
       city: 'تهران',
       address: 'آدرس نمونه برای محیط توسعه',
@@ -121,7 +121,7 @@ async function main() {
     where: { licenseNumber: 'MEKSS-DEMO-LICENSE' },
     update: { managerId: factoryOwner.id, parkId: park.id, status: FactoryStatus.ACTIVE, isApproved: true },
     create: {
-      name: 'کارخانه نمونه MEKSS',
+      name: 'کارخانه نمونه کاروم',
       licenseNumber: 'MEKSS-DEMO-LICENSE',
       nationalId: '14000000000',
       activityType: 'تولید نمونه',

@@ -331,7 +331,7 @@ export class AssemblyMinutesService {
   async docx(actor: AssemblyActor, assemblyId: string, minutesId: string): Promise<{ buffer: Buffer; fileName: string }> {
     const { row, content } = await this.content(actor, assemblyId, minutesId);
     const document = new Document({
-      creator: 'MEKSS',
+      creator: 'Karoum',
       title: content.header.title,
       styles: { default: { document: { run: { font: 'Tahoma', size: 22, rightToLeft: true } } } },
       sections: [{ properties: {}, children: minutesBody(content, row) }],

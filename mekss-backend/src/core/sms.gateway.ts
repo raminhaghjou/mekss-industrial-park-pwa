@@ -97,7 +97,7 @@ export class SmsGateway {
     if (provider === 'kavenegar') {
       try {
         if (kind === 'otp') await this.kavenegarOtp(phoneNumber, '123456');
-        else await this.kavenegarText(phoneNumber, 'پیام آزمایشی سامانه MEKSS');
+        else await this.kavenegarText(phoneNumber, 'پیام آزمایشی سامانه کاروم');
         return { ok: true, provider, method: 'text', recId: null, message: 'ارسال شد' };
       } catch (error) {
         return { ok: false, provider, method: 'text', recId: null, message: error instanceof Error ? error.message : 'ارسال ناموفق' };
@@ -106,7 +106,7 @@ export class SmsGateway {
     const usePattern = kind === 'otp' && Boolean(settings.melipayamak.otpBodyId);
     const result = kind === 'otp'
       ? await this.melipayamakOtp(settings, phoneNumber, String(100000 + Math.floor(Math.random() * 900000)))
-      : await this.melipayamakText(settings, phoneNumber, 'پیام آزمایشی سامانه MEKSS');
+      : await this.melipayamakText(settings, phoneNumber, 'پیام آزمایشی سامانه کاروم');
     return { ok: result.ok, provider, method: usePattern ? 'pattern' : 'text', recId: result.recId, message: result.message };
   }
 

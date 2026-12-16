@@ -1,5 +1,5 @@
 /**
- * Persian-aware conceptual (semantic) search for MEKSS lists.
+ * Persian-aware conceptual (semantic) search for Karoum lists.
  * Normalizes Arabic/Persian variants, expands domain synonyms, and matches
  * every query token against searchable text (AND across tokens).
  */

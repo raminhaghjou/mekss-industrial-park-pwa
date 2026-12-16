@@ -1,6 +1,6 @@
-# MEKSS Industrial Park Management System
+# Karoum Industrial Park Management System
 
-سامانه مدیریت پارک صنعتی MEKSS شامل یک بک‌اند NestJS (`mekss-backend`) و یک PWA فرانت‌اند React (`mekss-industrial-park`) است. این فایل نحوه‌ی اجرای کامل پروژه (فرانت + بک با هم) روی سیستم شما و اطلاعات ورود حساب‌های نمونه را توضیح می‌دهد.
+سامانه مدیریت پارک صنعتی کاروم شامل یک بک‌اند NestJS (`mekss-backend`) و یک PWA فرانت‌اند React (`mekss-industrial-park`) است. این فایل نحوه‌ی اجرای کامل پروژه (فرانت + بک با هم) روی سیستم شما و اطلاعات ورود حساب‌های نمونه را توضیح می‌دهد.
 
 ## پیش‌نیازها
 
@@ -53,7 +53,7 @@ docker compose down
 
 ```powershell
 cd mekss-backend
-docker compose run --rm -e SEED_ADMIN_PASSWORD=MekssLocalDemo!2026 migrate npx prisma db seed
+docker compose run --rm -e SEED_ADMIN_PASSWORD=KaroumLocalDemo!2026 migrate npx prisma db seed
 ```
 
 اگر `SEED_ADMIN_PASSWORD` را ست نکنید، یک پسورد تصادفی ساخته و در خروجی همان دستور چاپ می‌شود؛ آن را همان‌جا کپی کنید چون فقط یک‌بار نمایش داده می‌شود.
@@ -117,21 +117,21 @@ npm run build            # بیلد production
 
 ```powershell
 cd mekss-backend
-$env:MEKSS_SMOKE_PASSWORD='MekssLocalDemo!2026'
+$env:MEKSS_SMOKE_PASSWORD='KaroumLocalDemo!2026'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\scripts\smoke-rbac-crud.ps1"
 ```
 
 ## اطلاعات ورود (حساب‌های نمونه توسعه)
 
-بعد از اجرای seed با `SEED_ADMIN_PASSWORD=MekssLocalDemo!2026` (همان مقداری که در بالا استفاده شد)، حساب‌های زیر در دسترس هستند. ورود از صفحه‌ی اصلی فرانت‌اند (`http://localhost:5173`) با «شماره موبایل» و «رمز عبور» انجام می‌شود:
+بعد از اجرای seed با `SEED_ADMIN_PASSWORD=KaroumLocalDemo!2026` (همان مقداری که در بالا استفاده شد)، حساب‌های زیر در دسترس هستند. ورود از صفحه‌ی اصلی فرانت‌اند (`http://localhost:5173`) با «شماره موبایل» و «رمز عبور» انجام می‌شود:
 
 | نقش | شماره موبایل (نام کاربری) | رمز عبور |
 |---|---|---|
-| مدیر کل سامانه (SUPER_ADMIN) | `09120000000` | `MekssLocalDemo!2026` |
-| مدیر پارک (PARK_MANAGER) | `09120000001` | `MekssLocalDemo!2026` |
-| مالک کارخانه (FACTORY_OWNER) | `09120000002` | `MekssLocalDemo!2026` |
-| نگهبان (SECURITY_GUARD) | `09120000003` | `MekssLocalDemo!2026` |
-| ناظر دولتی (GOVERNMENT_OFFICIAL) | `09120000004` | `MekssLocalDemo!2026` |
+| مدیر کل سامانه (SUPER_ADMIN) | `09120000000` | `KaroumLocalDemo!2026` |
+| مدیر پارک (PARK_MANAGER) | `09120000001` | `KaroumLocalDemo!2026` |
+| مالک کارخانه (FACTORY_OWNER) | `09120000002` | `KaroumLocalDemo!2026` |
+| نگهبان (SECURITY_GUARD) | `09120000003` | `KaroumLocalDemo!2026` |
+| ناظر دولتی (GOVERNMENT_OFFICIAL) | `09120000004` | `KaroumLocalDemo!2026` |
 
 > این پسورد فقط برای محیط توسعه/دمو است. مدیر کل هنگام اولین ورود به دلیل `mustChangePassword=true` ملزم به تغییر رمز می‌شود. **هرگز این پسورد را در محیط production استفاده نکنید** — در production مقدار `SEED_ADMIN_PASSWORD` باید یک رمز قوی و محرمانه‌ی جدید باشد که فقط از طریق متغیر محیطی/secret تنظیم می‌شود.
 
@@ -146,9 +146,9 @@ scripts/                 اسکریپت‌های کمکی سطح ریشه
 
 برای جزئیات معماری، مسیرهای API فعال، و قراردادهای دقیق، به `.kiro/specs/admin-panel-production-readiness/` مراجعه کنید.
 
-# MEKSS Industrial Park Management System - Complete Package
+# Karoum Industrial Park Management System - Complete Package
 
-🎉 **Congratulations!** You now have the complete, production-ready MEKSS Industrial Park Management System!
+🎉 **Congratulations!** You now have the complete, production-ready Karoum Industrial Park Management System!
 
 ## 📦 Package Contents
 
@@ -522,6 +522,6 @@ This complete package gives you everything needed to deploy a **production-ready
 
 ---
 
-**MEKSS Industrial Park Management System** - Empowering industrial parks with modern technology.
+**Karoum Industrial Park Management System** - Empowering industrial parks with modern technology.
 
 For support and questions, refer to the individual README files in each directory.

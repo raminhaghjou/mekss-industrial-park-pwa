@@ -1,4 +1,4 @@
-# 📦 MEKSS Industrial Park Management System - Package Overview
+# 📦 Karoum Industrial Park Management System - Package Overview
 
 ## 🎯 **Project Summary**
 
@@ -346,6 +346,6 @@ You now have a **complete, production-ready industrial park management system** 
 
 ---
 
-**MEKSS Industrial Park Management System** - Empowering industrial parks with modern technology.
+**Karoum Industrial Park Management System** - Empowering industrial parks with modern technology.
 
 **Happy coding!** 🚀🎊

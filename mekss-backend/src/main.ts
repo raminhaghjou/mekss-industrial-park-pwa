@@ -36,7 +36,7 @@ async function bootstrap(): Promise<void> {
 
   if (environment !== 'production' || config.get<string>('SWAGGER_ENABLED') === 'true') {
     const document = SwaggerModule.createDocument(app, new DocumentBuilder()
-      .setTitle('MEKSS Industrial Park API')
+      .setTitle('Karoum Industrial Park API')
       .setVersion('1.0')
       .addBearerAuth()
       .build());
@@ -45,11 +45,11 @@ async function bootstrap(): Promise<void> {
 
   const port = Number(config.get<string>('PORT', '3000'));
   await app.listen(port, '0.0.0.0');
-  logger.log(`MEKSS API listening on port ${port} (${environment})`);
+  logger.log(`Karoum API listening on port ${port} (${environment})`);
 }
 
 bootstrap().catch((error: unknown) => {
   // Nest may not yet have initialized its logger on boot failure.
-  console.error('Unable to start MEKSS API', error);
+  console.error('Unable to start Karoum API', error);
   process.exit(1);
 });

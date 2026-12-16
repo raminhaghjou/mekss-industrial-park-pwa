@@ -1,4 +1,4 @@
-"""MEKSS ANPR inference service (internal; only NestJS talks to it)."""
+"""Karoum ANPR inference service (internal; only NestJS talks to it)."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
                 logger.exception("ANPR engine failed to start")
         yield
 
-    app = FastAPI(title="MEKSS ANPR", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app = FastAPI(title="Karoum ANPR", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None)
     gate = InferenceGate(settings.max_concurrency, settings.max_queue)
 
     @app.get("/health")

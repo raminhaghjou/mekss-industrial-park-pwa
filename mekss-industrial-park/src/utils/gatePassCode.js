@@ -1,18 +1,19 @@
 import { normalizeText } from './semanticSearch';
 import { gatePassNumber } from './gatePassPrint';
 
-const MEKSS_TOKEN = /MEKSS-[A-Za-z0-9]+/i;
+/** New passes carry KAROUM-…; passes printed before the rename keep their MEKSS-… code. */
+const PASS_TOKEN = /(?:KAROUM|MEKSS)-[A-Za-z0-9]+/i;
 const SAFE = /[^A-Za-z0-9_-]/g;
 
 /**
  * Turn whatever a QR scanner or a guard typed into the token the by-qr endpoint accepts:
- * the raw `MEKSS-…` code, a URL / JSON payload containing it, or a (partial) gate-pass number.
+ * the raw `KAROUM-…` (or older `MEKSS-…`) code, a URL / JSON payload containing it, or a (partial) gate-pass number.
  */
 export function extractGatePassCode(value) {
   const text = normalizeText(value).replace(/\s+/g, '');
   if (!text) return '';
-  const token = String(value).match(MEKSS_TOKEN) || text.match(MEKSS_TOKEN);
-  if (token) return token[0].replace(/^mekss-/i, 'MEKSS-');
+  const token = String(value).match(PASS_TOKEN) || text.match(PASS_TOKEN);
+  if (token) return token[0].replace(/^(karoum|mekss)-/i, (prefix) => prefix.toUpperCase());
   if (text.startsWith('{')) {
     try {
       const data = JSON.parse(String(value));

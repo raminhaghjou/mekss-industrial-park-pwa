@@ -75,5 +75,5 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=12 \
 ENTRYPOINT ["dumb-init", "--"]
 CMD ["node", "dist/main"]
 
-LABEL org.opencontainers.image.title="MEKSS backend" \
-      org.opencontainers.image.description="MEKSS Industrial Park NestJS API"
+LABEL org.opencontainers.image.title="Karoum backend" \
+      org.opencontainers.image.description="Karoum Industrial Park NestJS API"

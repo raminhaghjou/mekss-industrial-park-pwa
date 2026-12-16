@@ -109,7 +109,7 @@ export class AuthService {
     }
 
     // Send welcome SMS
-    const message = `به سامانه مدیریت پارک صنعتی مکص خوش آمدید. حساب شما در حال بررسی است.`;
+    const message = `به سامانه مدیریت پارک صنعتی کاروم خوش آمدید. حساب شما در حال بررسی است.`;
     await this.smsService.sendSms({
       phoneNumber,
       message,

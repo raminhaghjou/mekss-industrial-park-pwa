@@ -1,4 +1,4 @@
-# 🎉 MEKSS Industrial Park Management System - Complete Delivery
+# 🎉 Karoum Industrial Park Management System - Complete Delivery
 
 ## 📦 **Your Complete System is Ready!**
 
@@ -482,7 +482,7 @@ This system represents **months of development work** and includes:
 
 **🎉 Happy Coding! 🎉**
 
-**MEKSS Industrial Park Management System** - Empowering industrial parks with modern technology.
+**Karoum Industrial Park Management System** - Empowering industrial parks with modern technology.
 
 ---
 

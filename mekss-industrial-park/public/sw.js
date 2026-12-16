@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mekss-static-v7';
+const CACHE_NAME = 'karoum-static-v8';
 /** Large, rarely changing OCR runtime + models: runtime-cached on first use, kept across app releases. */
 const MODEL_CACHE = 'mekss-ocr-models-v1';
 const APP_SHELL = [
@@ -107,7 +107,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   const data = event.data?.json() || {};
   event.waitUntil(
-    self.registration.showNotification(data.title || 'MEKSS', {
+    self.registration.showNotification(data.title || 'کاروم', {
       body: data.body || 'اعلان جدید دارید.',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-96.png',

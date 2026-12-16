@@ -1,4 +1,4 @@
-# MEKSS Industrial Park Management System - Frontend
+# Karoum Industrial Park Management System - Frontend
 
 A complete React PWA (Progressive Web App) for managing industrial parks, built with React 18, TypeScript, and Material-UI.
 
@@ -339,7 +339,7 @@ CMD ["nginx", "-g", "daemon off;"]
 ```env
 VITE_API_URL=http://localhost:3000/api/v1
 VITE_WS_URL=ws://localhost:3000
-VITE_APP_NAME=MEKSS Industrial Park
+VITE_APP_NAME=Karoum Industrial Park
 VITE_APP_VERSION=1.0.0
 ```
 
@@ -412,6 +412,6 @@ For support and questions:
 
 ---
 
-**MEKSS Industrial Park Management System** - Empowering industrial parks with modern technology.
+**Karoum Industrial Park Management System** - Empowering industrial parks with modern technology.
 
 For detailed setup instructions, refer to the main project documentation.

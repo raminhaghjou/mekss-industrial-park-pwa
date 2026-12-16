@@ -28,11 +28,9 @@ const formatBadge = (count) => (count > 9 ? '۹+' : count.toLocaleString('fa-IR'
 
 const BrandMark = () => (
   <div className="flex items-center gap-2">
-    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--color-brand)] text-lg font-black text-white shadow-[0_6px_14px_-8px_var(--color-brand)]">
-      M
-    </div>
+    <img src="/icons/icon.svg" alt="" className="h-10 w-10 rounded-2xl shadow-[0_6px_14px_-8px_var(--color-brand)]" />
     <div className="flex flex-col leading-tight">
-      <span className="text-sm font-black tracking-wide text-foreground">MEKSS</span>
+      <span className="text-sm font-black text-foreground">کاروم</span>
       <span className="text-[11px] text-foreground-500">سامانه شهرک صنعتی</span>
     </div>
   </div>

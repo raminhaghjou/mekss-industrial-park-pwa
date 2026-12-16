@@ -1,4 +1,4 @@
-# MEKSS Industrial Park Management System - Backend
+# Karoum Industrial Park Management System - Backend
 
 A comprehensive, production-ready backend API for managing industrial parks, built with NestJS, PostgreSQL, and Prisma.
 
@@ -480,4 +480,4 @@ For support and questions:
 
 ---
 
-**MEKSS Industrial Park Management System** - Empowering industrial parks with modern technology.
+**Karoum Industrial Park Management System** - Empowering industrial parks with modern technology.

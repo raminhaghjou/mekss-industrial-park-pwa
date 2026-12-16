@@ -78,7 +78,7 @@ function downloadHtmlFallback(html, title) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `${String(title || 'mekss-print').replace(/[\\/:*?"<>|]+/g, '-')}.html`;
+  anchor.download = `${String(title || 'karoum-print').replace(/[\\/:*?"<>|]+/g, '-')}.html`;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();

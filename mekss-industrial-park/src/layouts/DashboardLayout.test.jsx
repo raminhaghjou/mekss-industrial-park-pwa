@@ -90,7 +90,7 @@ describe('DashboardLayout mobile shell', () => {
     expect(document.querySelector('aside')).toBeNull();
     expect(document.querySelector('[aria-label="باز کردن منو"]')).toBeNull();
     expect(document.querySelector('[data-testid="back-button"]')).toBeNull();
-    expect(document.body.textContent).toContain('MEKSS');
+    expect(document.body.textContent).toContain('کاروم');
   });
 
   it('titles inner pages and offers a way back', async () => {

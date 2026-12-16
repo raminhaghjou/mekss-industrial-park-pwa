@@ -1,5 +1,5 @@
 export const APP_CONSTANTS = {
-  APP_NAME: 'MEKSS Industrial Park Management',
+  APP_NAME: 'Karoum Industrial Park Management',
   APP_VERSION: '1.0.0',
   API_PREFIX: 'api/v1',
   DEFAULT_PAGE_SIZE: 10,
@@ -149,7 +149,7 @@ export const SMS_TEMPLATES = {
 export const NOTIFICATION_TEMPLATES = {
   WELCOME: {
     title: 'خوش آمدید',
-    message: 'به سیستم مدیریت مجتمع صنعتی MEKSS خوش آمدید.',
+    message: 'به سیستم مدیریت مجتمع صنعتی کاروم خوش آمدید.',
   },
   GATE_PASS_CREATED: {
     title: 'مجوز تردد ایجاد شد',

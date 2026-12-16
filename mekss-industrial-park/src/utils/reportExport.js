@@ -174,7 +174,7 @@ export function exportReportPdf(data) {
   const bodyHtml = `
   <div class="hero">
     <div>
-      <div class="brand">MEKSS Industrial Park</div>
+      <div class="brand">کاروم | KAROUM</div>
       <h1>${escapeHtml(title)}</h1>
     </div>
     <div class="meta">${stamp()}</div>
@@ -191,7 +191,7 @@ export function exportReportPdf(data) {
 export function exportReportExcel(data) {
   const wb = XLSX.utils.book_new();
   const summary = XLSX.utils.aoa_to_sheet([
-    ['گزارش MEKSS', reportTitle(data)],
+    ['گزارش کاروم', reportTitle(data)],
     ...summaryRows(data),
   ]);
   XLSX.utils.book_append_sheet(wb, summary, 'خلاصه');
@@ -213,7 +213,7 @@ export function exportReportExcel(data) {
   const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   saveBlob(
     new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-    `mekss-report-${data.type}-${stamp()}.xlsx`,
+    `karoum-report-${data.type}-${stamp()}.xlsx`,
   );
 }
 

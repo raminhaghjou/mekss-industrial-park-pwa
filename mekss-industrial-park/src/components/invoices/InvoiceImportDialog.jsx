@@ -65,7 +65,7 @@ export const InvoiceImportDialog = ({ open, onClose, isSuperAdmin = false }) => 
     setBusy('template');
     try {
       const response = await invoiceApi.downloadImportTemplate({ target });
-      saveResponseBlob(response, `mekss-invoices-${target.toLowerCase()}-template.xlsx`);
+      saveResponseBlob(response, `karoum-invoices-${target.toLowerCase()}-template.xlsx`);
     } catch (err) {
       showNotification(getErrorMessage(err, 'دریافت قالب اکسل ناموفق بود'), 'error');
     } finally {

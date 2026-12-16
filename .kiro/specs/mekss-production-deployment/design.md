@@ -1,8 +1,8 @@
-# Design Document: MEKSS Production Deployment
+# Design Document: Karoum Production Deployment
 
 ## Overview
 
-MEKSS Production Deployment turns the repository into a reproducible, production-oriented delivery system for the React PWA and NestJS API. It defines a Compose-first topology that runs locally with safe mock integrations and deploys unchanged in structure to an authorized Ubuntu VPS. Nginx is the only public container and terminates TLS for `makss.ghaaar.ir`, `admin_makss.ghaaar.ir`, and `api_makss.ghaaar.ir`; PostgreSQL, Redis, and MinIO remain private to an internal Docker network.
+Karoum Production Deployment turns the repository into a reproducible, production-oriented delivery system for the React PWA and NestJS API. It defines a Compose-first topology that runs locally with safe mock integrations and deploys unchanged in structure to an authorized Ubuntu VPS. Nginx is the only public container and terminates TLS for `makss.ghaaar.ir`, `admin_makss.ghaaar.ir`, and `api_makss.ghaaar.ir`; PostgreSQL, Redis, and MinIO remain private to an internal Docker network.
 
 The design intentionally separates **repository-deliverable artifacts** from **operator-authorized actions**. Compose files, Dockerfiles, validation scripts, Nginx templates, an environment schema/example, migration/seed jobs, CI checks, backup/restore scripts, and runbooks can be created and validated locally. DNS delegation, public firewall changes, certificate issuance/renewal against the live names, VPS deployment, off-VPS credential provisioning, and live Kavenegar/ZarinPal transactions require explicit Ubuntu VPS, DNS, storage, and provider authorization and will be reported as unexecuted until supplied.
 

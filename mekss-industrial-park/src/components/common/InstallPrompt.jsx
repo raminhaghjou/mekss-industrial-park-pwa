@@ -94,7 +94,7 @@ export const InstallPrompt = () => {
       ) : (
         <div className="flex items-center gap-3">
           <p className="min-w-0 flex-1 text-sm leading-6 text-foreground-600">
-            MEKSS را نصب کنید تا مثل اپ موبایل اجرا شود.
+            کاروم را نصب کنید تا مثل اپ موبایل اجرا شود.
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             <button

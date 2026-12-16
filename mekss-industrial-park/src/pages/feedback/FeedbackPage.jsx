@@ -38,7 +38,7 @@ export const FeedbackPage = () => {
         </div>
         <div>
           <h1 className="text-xl font-bold sm:text-2xl">انتقادات و پیشنهادات</h1>
-          <p className="text-sm text-foreground-500">نظر شما برای بهبود سامانه مکص ثبت می‌شود.</p>
+          <p className="text-sm text-foreground-500">نظر شما برای بهبود سامانه کاروم ثبت می‌شود.</p>
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-# Implementation Plan: MEKSS Production Deployment
+# Implementation Plan: Karoum Production Deployment
 
 ## Overview
 

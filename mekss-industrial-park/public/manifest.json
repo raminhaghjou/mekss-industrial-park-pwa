@@ -1,6 +1,6 @@
 {
-  "name": "سامانه مدیریت شهرک صنعتی MEKSS",
-  "short_name": "MEKSS",
+  "name": "کاروم — سامانه مدیریت شهرک صنعتی",
+  "short_name": "کاروم",
   "description": "مدیریت یکپارچه شهرک صنعتی",
   "lang": "fa",
   "dir": "rtl",
@@ -10,7 +10,7 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "theme_color": "#0f4c81",
+  "theme_color": "#21aa58",
   "background_color": "#f6f8fb",
   "categories": ["business", "productivity"],
   "prefer_related_applications": false,
@@ -25,6 +25,7 @@
     { "src": "/icons/icon-384.png", "sizes": "384x384", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
   ]
 }

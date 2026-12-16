@@ -200,12 +200,12 @@ Implement the approved administration bugfix through an exploratory, preservatio
     - _Requirements: 1.8-1.10, 1.15, 2.8-2.10, 2.15, 3.2, 3.6, 3.11-3.12, 3.15-3.16_
 
   - [ ] 3.19 [Required] Implement the premium Persian RTL visual system and professional authentication background
-    - Replace scattered styling with semantic light/dark tokens for MEKSS canvas/surfaces, restrained depth, hierarchy, brand blue/accent, typography, spacing, radii, borders, focus, status colors, shadows, and subtle nonessential motion.
+    - Replace scattered styling with semantic light/dark tokens for Karoum canvas/surfaces, restrained depth, hierarchy, brand blue/accent, typography, spacing, radii, borders, focus, status colors, shadows, and subtle nonessential motion.
     - Use a packaged/local Persian-capable font fallback strategy that remains polished offline; standardize page headers, summary cards, filters, data containers, dialogs, forms, status chips, and feedback.
-    - Create a professional responsive authentication background and auth-card treatment that retains MEKSS identity, supports light/dark mode and RTL, avoids distracting motion/contrast loss, and does not imitate protected platform assets.
+    - Create a professional responsive authentication background and auth-card treatment that retains Karoum identity, supports light/dark mode and RTL, avoids distracting motion/contrast loss, and does not imitate protected platform assets.
     - Add token/component tests plus visual, contrast, reduced-motion, forced zoom/reflow, offline-font, and auth-state snapshots at representative mobile/tablet/desktop sizes.
     - _Bug_Condition: `isBugCondition(input)` where the visual system is generic/inconsistent, auth presentation is unprofessional, or theme states reduce legibility/accessibility._
-    - _Expected_Behavior: `expectedBehavior(input, result)` where all surfaces use one cohesive premium MEKSS Persian RTL system in light/dark and accessibility modes._
+    - _Expected_Behavior: `expectedBehavior(input, result)` where all surfaces use one cohesive premium Karoum Persian RTL system in light/dark and accessibility modes._
     - _Preservation: Route behavior, authentication semantics, stored theme preference, business data, and user-entered content remain unchanged._
     - _Requirements: 1.10-1.12, 1.15, 2.10-2.12, 2.15, 3.6, 3.11-3.12, 3.16_
 

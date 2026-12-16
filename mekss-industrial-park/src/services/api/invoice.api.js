@@ -37,7 +37,7 @@ export const printInvoicePayload = (invoice) => {
   const tax = Number(invoice?.taxAmount || 0);
   const bodyHtml = `
     <div class="header">
-      <div><div class="brand">MEKSS Industrial Park</div><h1>صورتحساب ${escapeHtml(invoice?.invoiceNumber || '')}</h1></div>
+      <div><div class="brand">کاروم | KAROUM</div><h1>صورتحساب ${escapeHtml(invoice?.invoiceNumber || '')}</h1></div>
       <div class="muted">${escapeHtml(formatFaDate(new Date()))}</div>
     </div>
     ${row('واحد / شهرک', escapeHtml(recipient))}

@@ -1389,7 +1389,7 @@ export class ManagementService {
           licensePlatePhoto: input.licensePlatePhoto || null,
           exitDate: new Date(input.exitDate),
           createdById: actor.id,
-          qrCode: `MEKSS-${randomBytes(18).toString('hex')}`,
+          qrCode: `KAROUM-${randomBytes(18).toString('hex')}`,
           notes: feeNote,
         },
         include: {
@@ -6367,7 +6367,7 @@ export class ManagementService {
     kind: 'created' | 'password-reset' = 'created',
   ) {
     const username = staff.username || staff.phoneNumber;
-    await this.safeSendSms(staff.phoneNumber, kind === 'created' ? 'STAFF_ACCOUNT_CREATED' : 'STAFF_PASSWORD_RESET', [organization || 'سامانه مکص', username]);
+    await this.safeSendSms(staff.phoneNumber, kind === 'created' ? 'STAFF_ACCOUNT_CREATED' : 'STAFF_PASSWORD_RESET', [organization || 'سامانه کاروم', username]);
   }
 
   /** Informational SMS: a delivery failure is logged and never breaks the action that triggered it. */
@@ -6650,7 +6650,7 @@ export class ManagementService {
         const res = await fetch(url, {
           headers: {
             Accept: 'application/json',
-            'User-Agent': 'MEKSS-MarketRates/1.0',
+            'User-Agent': 'Karoum-MarketRates/1.0',
           },
         });
         if (!res.ok) continue;

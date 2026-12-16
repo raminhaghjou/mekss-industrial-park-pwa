@@ -40,5 +40,5 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=6 \
 ENTRYPOINT ["dumb-init", "--"]
 CMD ["python", "scripts/entrypoint.py"]
 
-LABEL org.opencontainers.image.title="MEKSS ANPR" \
+LABEL org.opencontainers.image.title="Karoum ANPR" \
       org.opencontainers.image.description="Iranian licence plate recognition service (OpenCV + ONNX Runtime)"

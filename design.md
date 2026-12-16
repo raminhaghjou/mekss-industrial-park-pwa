@@ -1,6 +1,6 @@
-# MEKSS Design System
+# Karoum Design System
 
-Design tokens and public-surface patterns for **MEKSS** (مدیریت یکپارچه شهرک صنعتی), adapted from an extraction of [snapp.ir](https://snapp.ir/) on 2026-09-13.
+Design tokens and public-surface patterns for **Karoum** (مدیریت یکپارچه شهرک صنعتی), adapted from an extraction of [snapp.ir](https://snapp.ir/) on 2026-09-13.
 
 Source files:
 
@@ -17,7 +17,7 @@ Source files:
 2. **Super-app clarity** — one brand, many services, shown as a scannable icon grid.
 3. **Brand green as action** — primary actions use brand green; ink stays near-black navy.
 4. **Light surfaces** — white / soft lilac-white backgrounds, soft grey borders, low elevation shadows.
-5. **Project content, borrowed rhythm** — keep Snapp’s spacing, radius, and service-grid rhythm; replace services and copy with MEKSS domains.
+5. **Project content, borrowed rhythm** — keep Snapp’s spacing, radius, and service-grid rhythm; replace services and copy with Karoum domains.
 
 ---
 
@@ -52,7 +52,7 @@ Dashboard and authenticated shells may keep the existing blue primary (`#0f4c81`
 | Caption | 14px | 400–500 | ~1.7 |
 | Label | 12px | 500 | 1.4 |
 
-Snapp detected **IRANSansXFaNum**. MEKSS continues to ship **Vazirmatn** (`@fontsource/vazirmatn`) as the licensed equivalent. Do not hotlink Snapp font files.
+Snapp detected **IRANSansXFaNum**. Karoum continues to ship **Vazirmatn** (`@fontsource/vazirmatn`) as the licensed equivalent. Do not hotlink Snapp font files.
 
 ---
 
@@ -103,7 +103,7 @@ Fill `#e9f6ee`, text `#248a4a`, 8px radius.
 
 ### Service tile
 
-Interactive link (not decorative card chrome): icon in a soft rounded square, short label under it, white/soft surface, optional `shadow-card` on hover. One job per tile — navigate to a MEKSS capability.
+Interactive link (not decorative card chrome): icon in a soft rounded square, short label under it, white/soft surface, optional `shadow-card` on hover. One job per tile — navigate to a Karoum capability.
 
 ---
 
@@ -111,14 +111,14 @@ Interactive link (not decorative card chrome): icon in a soft rounded square, sh
 
 Mirror Snapp’s public homepage **structure**, not its product copy:
 
-1. **Sticky header** — MEKSS mark + compact nav + primary CTA (ثبت‌نام / ورود)
+1. **Sticky header** — Karoum mark + compact nav + primary CTA (ثبت‌نام / ورود)
 2. **Hero (first viewport)** — brand name as hero signal, one headline, one supporting sentence, one CTA group, one full-bleed industrial image
-3. **Services grid** — “یک سامانه برای تمام نیازهای شهرک” with MEKSS services
-4. **Value section** — why factories / guards / managers use MEKSS
+3. **Services grid** — “یک سامانه برای تمام نیازهای شهرک” with Karoum services
+4. **Value section** — why factories / guards / managers use Karoum
 5. **Join CTA** — register / login strip
 6. **Footer** — brand + short tagline + public links
 
-### MEKSS service map (replaces Snapp’s taxi/food grid)
+### Karoum service map (replaces Snapp’s taxi/food grid)
 
 | Service | Route / intent |
 |---|---|

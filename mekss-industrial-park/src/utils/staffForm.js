@@ -2,7 +2,7 @@ import { digitsOnly } from './digits';
 
 /** Mirrors the backend `strongPassword` rule (10-128 chars with at least one Latin letter and one digit). */
 export const STAFF_PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{10,128}$/;
-export const STAFF_PASSWORD_HINT = 'حداقل ۱۰ کاراکتر، شامل حروف انگلیسی و عدد (مثلاً Mekss14051)';
+export const STAFF_PASSWORD_HINT = 'حداقل ۱۰ کاراکتر، شامل حروف انگلیسی و عدد (مثلاً Karoum14051)';
 
 /** Persian/Arabic digits → ASCII, `+98`/`0098` prefix → `0`, capped at 11 digits (Iranian mobile). */
 export const normalizeStaffPhone = (value) => {

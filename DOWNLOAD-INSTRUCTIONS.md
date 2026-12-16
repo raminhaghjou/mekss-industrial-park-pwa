@@ -1,8 +1,8 @@
-# 📦 MEKSS Industrial Park Management System - Download Instructions
+# 📦 Karoum Industrial Park Management System - Download Instructions
 
 ## 🎉 Your Complete Package is Ready!
 
-You now have access to the **complete, production-ready MEKSS Industrial Park Management System** with both frontend and backend components.
+You now have access to the **complete, production-ready Karoum Industrial Park Management System** with both frontend and backend components.
 
 ## 📥 Available Downloads
 
@@ -317,7 +317,7 @@ Choose your preferred package and start building your industrial park management
 
 ---
 
-**MEKSS Industrial Park Management System** - Empowering industrial parks with modern technology.
+**Karoum Industrial Park Management System** - Empowering industrial parks with modern technology.
 
 For detailed setup instructions, refer to the README files in each directory.
 

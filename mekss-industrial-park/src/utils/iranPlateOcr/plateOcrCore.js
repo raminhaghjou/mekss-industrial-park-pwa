@@ -1,5 +1,5 @@
 /**
- * Iranian plate OCR utilities — normalize Platrix CRNN output to MEKSS canonical form.
+ * Iranian plate OCR utilities — normalize Platrix CRNN output to the canonical plate form.
  * Canonical: `12ب34567` (2 digits + letter + 3 digits + 2 region digits).
  */
 import { prepCrnnGray, rgbToGray } from './crnnPrep.js';
@@ -74,7 +74,7 @@ export function ctcGreedyDecode(logits, timeSteps, classCount, labels) {
 }
 
 /**
- * Parse OCR raw string into MEKSS plate parts when possible.
+ * Parse OCR raw string into canonical plate parts when possible.
  * Accepts outputs like `12ب34567`, `۱۲ ب ۳۴۵ ۶۷`, `81و63813`.
  */
 export function normalizeIranPlateOcr(raw = '') {

@@ -68,7 +68,7 @@ export const buildGatePassPrintBody = (pass, qrDataUrl) => {
     ? `<div class="qr"><img src="${escapeHtml(qrDataUrl)}" alt="QR" /><span class="muted ltr">${escapeHtml(gatePassNumber(pass))}</span></div>`
     : '<p class="muted">کد QR برای این برگ ثبت نشده است؛ نگهبان می‌تواند با پلاک یا شماره برگ جستجو کند.</p>';
   return `<div class="pass">
-    <div class="header"><div><h1>برگ خروج کالا</h1><div class="muted">${escapeHtml(pass?.factory?.name || '')}</div></div><div class="brand">MEKSS</div></div>
+    <div class="header"><div><h1>برگ خروج کالا</h1><div class="muted">${escapeHtml(pass?.factory?.name || '')}</div></div><div class="brand">کاروم</div></div>
     ${qr}
     <table>${rows}</table>
     <div class="footer">این برگ را هنگام خروج به نگهبان ارائه دهید تا کد QR آن اسکن شود.</div>

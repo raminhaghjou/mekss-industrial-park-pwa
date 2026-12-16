@@ -30,9 +30,9 @@ const settings = {
     patternSources: { FACTORY_APPROVED: 'database', WALLET_TOP_UP: 'env' },
   },
   templates: [
-    { key: 'OTP', group: 'حساب کاربری', title: 'کد تایید', text: 'کد تایید سامانه مکص: {0}', variables: ['کد ۶ رقمی'], sample: ['123456'] },
-    { key: 'FACTORY_APPROVED', group: 'واحدهای صنعتی', title: 'تایید واحد', text: 'مکص: درخواست واحد صنعتی «{0}» تایید شد.', variables: ['نام واحد'], sample: ['نمونه'] },
-    { key: 'WALLET_TOP_UP', group: 'مالی', title: 'شارژ کیف پول', text: 'مکص: کیف پول واحد «{0}» شارژ شد.', variables: ['نام واحد'], sample: ['نمونه'] },
+    { key: 'OTP', group: 'حساب کاربری', title: 'کد تایید', text: 'کد تایید سامانه کاروم: {0}', variables: ['کد ۶ رقمی'], sample: ['123456'] },
+    { key: 'FACTORY_APPROVED', group: 'واحدهای صنعتی', title: 'تایید واحد', text: 'کاروم: درخواست واحد صنعتی «{0}» تایید شد.', variables: ['نام واحد'], sample: ['نمونه'] },
+    { key: 'WALLET_TOP_UP', group: 'مالی', title: 'شارژ کیف پول', text: 'کاروم: کیف پول واحد «{0}» شارژ شد.', variables: ['نام واحد'], sample: ['نمونه'] },
   ],
   kavenegar: { configured: false },
   encryptionKeySource: 'SETTINGS_ENCRYPTION_KEY',
@@ -120,7 +120,7 @@ describe('SmsSettingsCard', () => {
       );
     });
     await waitFor(() => expect(container.querySelector('[data-testid="sms-pattern-FACTORY_APPROVED"]')).not.toBeNull());
-    expect(container.textContent).toContain('مکص: درخواست واحد صنعتی «{0}» تایید شد.');
+    expect(container.textContent).toContain('کاروم: درخواست واحد صنعتی «{0}» تایید شد.');
     expect(container.textContent).toContain('۳ از ۳ ثبت شده');
     const row = (key) => container.querySelector(`[data-testid="sms-pattern-${key}"]`);
     expect(row('FACTORY_APPROVED').querySelector('input').value).toBe('7788');

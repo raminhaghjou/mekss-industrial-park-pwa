@@ -1,8 +1,8 @@
 {
   "name": "mekss-backend",
   "version": "1.0.0",
-  "description": "Mekss Industrial Park Management System Backend",
-  "author": "Mekss Team",
+  "description": "Karoum Industrial Park Management System Backend",
+  "author": "Karoum Team",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {

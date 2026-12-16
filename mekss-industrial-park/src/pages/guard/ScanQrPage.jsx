@@ -366,7 +366,7 @@ export const ScanQrPage = () => {
                   dir="ltr"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  placeholder="شماره برگ (مثلاً ۳ رقم اول)، MEKSS-... یا پلاک / نام راننده"
+                  placeholder="شماره برگ (مثلاً ۳ رقم اول)، KAROUM-... یا پلاک / نام راننده"
                   className="rounded-xl pe-10 font-mono"
                   autoComplete="off"
                 />

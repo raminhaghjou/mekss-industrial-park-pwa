@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { extractGatePassCode, matchesGatePassNumber } from './gatePassCode';
 
 describe('extractGatePassCode', () => {
-  it('keeps a raw MEKSS token', () => {
+  it('keeps a raw KAROUM token and upper-cases its prefix', () => {
+    expect(extractGatePassCode('  karoum-0123abcd  ')).toBe('KAROUM-0123abcd');
+    expect(extractGatePassCode('https://app.example/verify?code=KAROUM-ff00')).toBe('KAROUM-ff00');
+  });
+
+  it('still reads a pass printed before the rename (MEKSS token)', () => {
     expect(extractGatePassCode('  MEKSS-0123abcd  ')).toBe('MEKSS-0123abcd');
   });
 

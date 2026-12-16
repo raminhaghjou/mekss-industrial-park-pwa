@@ -83,10 +83,8 @@ export const LandingPage = () => {
     <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link to="/welcome" className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-brand)] text-sm font-bold text-[var(--color-on-brand)]">
-            M
-          </span>
-          <span className="text-sm font-bold tracking-[0.16em] text-[var(--color-ink)]">MEKSS</span>
+          <img src="/icons/icon.svg" alt="" className="h-9 w-9 rounded-[var(--radius-sm)]" />
+          <span className="text-sm font-bold text-[var(--color-ink)]">کاروم <span className="text-[11px] font-semibold tracking-[0.18em] text-[var(--color-muted)]">KAROUM</span></span>
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">
@@ -140,8 +138,9 @@ export const LandingPage = () => {
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[var(--color-ink)] via-[var(--color-ink)]/40 to-transparent" />
 
       <div className="relative z-10 mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-6xl flex-col justify-end px-4 pb-16 pt-24 sm:justify-center sm:px-6 sm:pb-24 sm:pt-12">
-        <p className="mb-4 text-4xl font-bold tracking-[0.2em] text-white sm:text-5xl animate-slide-up">
-          MEKSS
+        <p className="mb-4 flex items-baseline gap-3 text-4xl font-bold text-white sm:text-5xl animate-slide-up">
+          کاروم
+          <span className="text-base font-semibold tracking-[0.3em] text-white/70 sm:text-lg">KAROUM</span>
         </p>
         <h1
           className="max-w-2xl text-2xl font-bold leading-10 text-white sm:text-[2rem] sm:leading-[1.4] animate-slide-up"
@@ -219,7 +218,7 @@ export const LandingPage = () => {
       <div className="mx-auto max-w-6xl">
         <div className="mx-auto mb-10 max-w-2xl text-center animate-slide-up">
           <h2 className="text-[var(--text-title)] font-bold text-[var(--color-ink)] sm:text-[1.75rem]">
-            سرویس‌های MEKSS
+            سرویس‌های کاروم
           </h2>
           <p className="mt-3 text-base leading-8 text-[var(--color-muted)]">
             یک سامانه برای تمام نیازهای شهرک صنعتی
@@ -253,7 +252,7 @@ export const LandingPage = () => {
       <div className="mx-auto max-w-6xl">
         <div className="mb-10 max-w-2xl animate-slide-up">
           <h2 className="text-[var(--text-title)] font-bold text-[var(--color-ink)] sm:text-[1.75rem]">
-            چرا واحدها به MEKSS می‌آیند؟
+            چرا واحدها به کاروم می‌آیند؟
           </h2>
           <p className="mt-3 text-base leading-8 text-[var(--color-muted)]">
             فرآیندهای شهرک را دیجیتال کنید؛ از مجوز عبور تا قبض و ارتباط با مدیریت.
@@ -314,10 +313,8 @@ export const LandingPage = () => {
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-start md:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-brand)] text-sm font-bold text-white">
-              M
-            </span>
-            <span className="text-sm font-bold tracking-[0.16em]">MEKSS</span>
+            <img src="/icons/icon.svg" alt="" className="h-9 w-9 rounded-[var(--radius-sm)]" />
+            <span className="text-sm font-bold">کاروم <span className="text-[11px] font-semibold tracking-[0.18em] text-[var(--color-muted)]">KAROUM</span></span>
           </div>
           <p className="mt-3 max-w-sm text-sm leading-7 text-[var(--color-muted)]">
             سامانه مدیریت هوشمند شهرک صنعتی — مجوز عبور، قبض، درخواست و ارتباط با مدیریت در یک پلتفرم.

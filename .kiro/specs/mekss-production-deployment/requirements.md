@@ -2,16 +2,16 @@
 
 ## Introduction
 
-The MEKSS Production Deployment feature makes the existing MEKSS full-stack application reproducibly runnable for local development and Docker Compose deployment on Ubuntu behind Nginx, with a documented later migration to Coolify. The feature covers the React Progressive Web App, NestJS API, PostgreSQL, Redis, S3-compatible object storage, SMS and payment integration boundaries, operational safeguards, and repeatable acceptance evidence.
+The Karoum Production Deployment feature makes the existing Karoum full-stack application reproducibly runnable for local development and Docker Compose deployment on Ubuntu behind Nginx, with a documented later migration to Coolify. The feature covers the React Progressive Web App, NestJS API, PostgreSQL, Redis, S3-compatible object storage, SMS and payment integration boundaries, operational safeguards, and repeatable acceptance evidence.
 
 The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir`, and `api_makss.ghaaar.ir`. This feature delivers configurations, validation procedures, and operator runbooks for those names. Remote VPS deployment, public DNS changes, live TLS certificate issuance, and live SMS or payment transactions remain outside this feature until authorized server and provider access is supplied; acceptance evidence must identify those operations as unexecuted when that access is absent.
 
 ## Glossary
 
-- **MEKSS_Deployment_System**: The repository configuration, Frontend_Application, Backend_API, containers, and documented operating procedures that run MEKSS.
-- **Frontend_Application**: The MEKSS React Progressive_Web_App served to browser users.
-- **Backend_API**: The MEKSS NestJS HTTP API that enforces authentication, authorization, Tenant_Scope, and business rules.
-- **Database**: The PostgreSQL datastore for persistent MEKSS business, authentication, payment, and audit records.
+- **MEKSS_Deployment_System**: The repository configuration, Frontend_Application, Backend_API, containers, and documented operating procedures that run Karoum.
+- **Frontend_Application**: The Karoum React Progressive_Web_App served to browser users.
+- **Backend_API**: The Karoum NestJS HTTP API that enforces authentication, authorization, Tenant_Scope, and business rules.
+- **Database**: The PostgreSQL datastore for persistent Karoum business, authentication, payment, and audit records.
 - **Migration**: A versioned, ordered Database schema change committed to the repository and applied by the Prisma migration tool.
 - **Development_Seed**: Idempotent non-production sample data used only in local development and automated tests.
 - **Bootstrap_Super_Admin**: The first privileged administrator created only from explicitly supplied production Environment_Configuration values.
@@ -27,7 +27,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 - **Tenant_Scope**: The park and factory ownership boundary that limits records and actions available to an authenticated user.
 - **Role**: An explicitly assigned authorization category used by the Backend_API to permit actions.
 - **Audit_Record**: An append-only record of a privileged or business-state-changing action, actor, timestamp, target, and result.
-- **Object_Storage**: The S3-compatible private file storage service used for approved MEKSS uploads.
+- **Object_Storage**: The S3-compatible private file storage service used for approved Karoum uploads.
 - **Time_Limited_URL**: A signed Object_Storage URL that expires after 15 minutes.
 - **Job_Queue**: The Redis-backed queue used for retriable asynchronous notifications.
 - **Readiness_Check**: A Backend_API endpoint result that reports whether required runtime dependencies are usable.
@@ -47,7 +47,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 1: Reproducible Local System Baseline
 
-**User Story:** As a developer, I want a verified local execution path, so that I can develop and diagnose MEKSS without undeclared machine state.
+**User Story:** As a developer, I want a verified local execution path, so that I can develop and diagnose Karoum without undeclared machine state.
 
 #### Acceptance Criteria
 
@@ -59,11 +59,11 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 2: Canonical Data Model and Migrations
 
-**User Story:** As an operator, I want repeatable schema deployment, so that MEKSS data is created consistently in every environment.
+**User Story:** As an operator, I want repeatable schema deployment, so that Karoum data is created consistently in every environment.
 
 #### Acceptance Criteria
 
-1. WHEN a Database contains no MEKSS schema, THE MEKSS_Deployment_System SHALL apply every committed Migration in repository order and record every applied Migration in the Prisma migration history.
+1. WHEN a Database contains no Karoum schema, THE MEKSS_Deployment_System SHALL apply every committed Migration in repository order and record every applied Migration in the Prisma migration history.
 2. WHEN committed Migrations are applied to a Database whose Prisma migration history contains every committed Migration, THE MEKSS_Deployment_System SHALL exit with status zero without modifying the Database schema or migration history.
 3. IF a Migration fails, THEN THE MEKSS_Deployment_System SHALL exit with a non-zero status, report the failed Migration identifier, and prevent the Backend_API from accepting application traffic.
 4. THE MEKSS_Deployment_System SHALL use one canonical set of persisted Role values, identifiers, relations, and Tenant_Scope fields across the Backend_API and Database schema.
@@ -86,7 +86,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 4: Authentication and Authorization
 
-**User Story:** As a MEKSS user, I want secure authentication and role enforcement, so that I can access only authorized capabilities.
+**User Story:** As a Karoum user, I want secure authentication and role enforcement, so that I can access only authorized capabilities.
 
 #### Acceptance Criteria
 
@@ -102,7 +102,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 5: Privileged User Management
 
-**User Story:** As a Bootstrap_Super_Admin, I want to manage users and assignments, so that MEKSS access remains controlled and traceable.
+**User Story:** As a Bootstrap_Super_Admin, I want to manage users and assignments, so that Karoum access remains controlled and traceable.
 
 #### Acceptance Criteria
 
@@ -114,7 +114,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 6: Business API Contract Alignment
 
-**User Story:** As a Frontend_Application developer, I want consistent business APIs, so that each MEKSS role can complete supported workflows against one verified contract.
+**User Story:** As a Frontend_Application developer, I want consistent business APIs, so that each Karoum role can complete supported workflows against one verified contract.
 
 #### Acceptance Criteria
 
@@ -141,7 +141,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 8: Kavenegar and Notification Processing
 
-**User Story:** As a MEKSS user, I want reliable SMS and in-application notifications, so that important authentication and business events reach me predictably.
+**User Story:** As a Karoum user, I want reliable SMS and in-application notifications, so that important authentication and business events reach me predictably.
 
 #### Acceptance Criteria
 
@@ -155,7 +155,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 9: Private File Storage
 
-**User Story:** As an authorized MEKSS user, I want secure document upload and access, so that files remain available only to approved tenants.
+**User Story:** As an authorized Karoum user, I want secure document upload and access, so that files remain available only to approved tenants.
 
 #### Acceptance Criteria
 
@@ -167,7 +167,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 10: Role-Aware Responsive Frontend
 
-**User Story:** As a MEKSS user, I want a clear, responsive interface for my role, so that I can use verified business functions on mobile and desktop devices.
+**User Story:** As a Karoum user, I want a clear, responsive interface for my role, so that I can use verified business functions on mobile and desktop devices.
 
 #### Acceptance Criteria
 
@@ -181,7 +181,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 11: Android and iOS Progressive Web App
 
-**User Story:** As a mobile MEKSS user, I want an installable and safe Progressive_Web_App, so that I can access the application reliably from Android and iOS devices.
+**User Story:** As a mobile Karoum user, I want an installable and safe Progressive_Web_App, so that I can access the application reliably from Android and iOS devices.
 
 #### Acceptance Criteria
 
@@ -207,7 +207,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 13: Secure Container Stack
 
-**User Story:** As an operator, I want reproducible and hardened containers, so that MEKSS can run consistently on Ubuntu without exposing internal services.
+**User Story:** As an operator, I want reproducible and hardened containers, so that Karoum can run consistently on Ubuntu without exposing internal services.
 
 #### Acceptance Criteria
 
@@ -221,7 +221,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 14: Production Host Routing and HTTPS
 
-**User Story:** As an internet user, I want MEKSS host names to route safely, so that public, administrative, and API experiences are isolated and protected.
+**User Story:** As an internet user, I want Karoum host names to route safely, so that public, administrative, and API experiences are isolated and protected.
 
 #### Acceptance Criteria
 
@@ -248,7 +248,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 16: Encrypted Backup and Restoration
 
-**User Story:** As an operator, I want verified off-host backups, so that MEKSS can recover from data loss or server failure.
+**User Story:** As an operator, I want verified off-host backups, so that Karoum can recover from data loss or server failure.
 
 #### Acceptance Criteria
 
@@ -261,7 +261,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 17: Deployment and Recovery Operations
 
-**User Story:** As an operator, I want documented Ubuntu and Coolify procedures, so that I can deploy, update, recover, and later migrate MEKSS without data loss.
+**User Story:** As an operator, I want documented Ubuntu and Coolify procedures, so that I can deploy, update, recover, and later migrate Karoum without data loss.
 
 #### Acceptance Criteria
 
@@ -273,7 +273,7 @@ The required production host names are `makss.ghaaar.ir`, `admin_makss.ghaaar.ir
 
 ### Requirement 18: Acceptance Evidence and Continuous Verification
 
-**User Story:** As a release owner, I want repeatable acceptance checks, so that MEKSS changes are verified before deployment.
+**User Story:** As a release owner, I want repeatable acceptance checks, so that Karoum changes are verified before deployment.
 
 #### Acceptance Criteria
 

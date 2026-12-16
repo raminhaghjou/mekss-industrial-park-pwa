@@ -57,7 +57,7 @@ export function importColumns(category: InvoiceCategory, target: ImportTarget): 
 
 export async function buildImportTemplate(category: InvoiceCategory, target: ImportTarget): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'MEKSS';
+  workbook.creator = 'Karoum';
   const sheet = workbook.addWorksheet('قبوض', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
   const columns = importColumns(category, target);
   sheet.columns = columns.map((column) => ({ header: column.header, width: column.width }));

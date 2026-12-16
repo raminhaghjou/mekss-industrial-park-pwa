@@ -258,13 +258,13 @@ export const LoginPage = () => {
 
         <div className="mt-4 text-center text-sm">
           <Link to="/welcome" className="text-slate-500 hover:text-[var(--color-brand)]">
-            بازگشت به صفحه معرفی MEKSS
+            بازگشت به صفحه معرفی کاروم
           </Link>
         </div>
 
         <p className="mt-8 flex items-center justify-center gap-2 text-center text-xs text-slate-500">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
-          سامانه مدیریت هوشمند و ایمن شهرک صنعتی MEKSS
+          سامانه مدیریت هوشمند و ایمن شهرک صنعتی کاروم
         </p>
       </AuthPanel>
     </AuthSurface>

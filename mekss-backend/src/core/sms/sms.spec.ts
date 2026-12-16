@@ -163,7 +163,7 @@ describe('SMS templates', () => {
   });
 
   it('renders values cleaned for the wire and refuses a wrong number of values', () => {
-    expect(renderSmsTemplate('FACTORY_REJECTED', ['  فولاد \n آزمون ', ''])).toBe('مکص: درخواست واحد صنعتی «فولاد آزمون» رد شد. دلیل: —');
+    expect(renderSmsTemplate('FACTORY_REJECTED', ['  فولاد \n آزمون ', ''])).toBe('کاروم: درخواست واحد صنعتی «فولاد آزمون» رد شد. دلیل: —');
     expect(smsArgs('OTP', ['x'.repeat(500)])[0]).toHaveLength(200);
     expect(() => smsArgs('FACTORY_REJECTED', ['only one'])).toThrow();
   });
@@ -193,7 +193,7 @@ describe('SmsGateway templates', () => {
   it('falls back to the full text from the sender line when no pattern is registered', async () => {
     const { sms, fetchImpl } = await gateway(configured);
     await sms.sendTemplate('09121234567', 'FACTORY_APPROVED', ['فولاد آزمون']);
-    expect(sent(fetchImpl)).toMatchObject({ url: expect.stringMatching(/SendSMS$/), body: { text: 'مکص: درخواست واحد صنعتی «فولاد آزمون» تایید شد.', from: '30001' } });
+    expect(sent(fetchImpl)).toMatchObject({ url: expect.stringMatching(/SendSMS$/), body: { text: 'کاروم: درخواست واحد صنعتی «فولاد آزمون» تایید شد.', from: '30001' } });
   });
 
   it('reads pattern ids from .env, lets the panel override and clear them, and lists every template', async () => {

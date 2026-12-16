@@ -31,7 +31,8 @@ export const AuthBrand = ({ title, subtitle }) => (
       alt=""
       className="mx-auto mb-4 h-12 w-12 rounded-[14px] shadow-sm sm:h-14 sm:w-14"
     />
-    <p className="text-2xl font-bold leading-none tracking-[0.18em] text-[var(--color-brand)] sm:text-[28px]">MEKSS</p>
+    <p className="text-2xl font-bold leading-none text-[var(--color-brand)] sm:text-[28px]">کاروم</p>
+    <p className="mt-1 text-[11px] font-semibold tracking-[0.3em] text-slate-500">KAROUM</p>
     <h1 className="mt-3 text-base font-semibold text-slate-900 sm:mt-4 sm:text-lg">{title}</h1>
     <p className="mt-1.5 text-sm leading-6 text-slate-600">{subtitle}</p>
   </header>

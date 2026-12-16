@@ -1,4 +1,4 @@
-# MEKSS ANPR service
+# Karoum ANPR service
 
 Internal Iranian licence-plate recognition service (engine A for the guard panel's live scanner).
 Only the NestJS backend talks to it; it is not exposed publicly.

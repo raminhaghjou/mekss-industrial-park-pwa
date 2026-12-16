@@ -61,7 +61,7 @@ export class SmsService {
   }
 
   async sendOtp(phoneNumber: string, code: string): Promise<boolean> {
-    const message = `کد تایید شما در سامانه مکص: ${code} \n این کد تا 5 دقیقه معتبر است.`;
+    const message = `کد تایید شما در سامانه کاروم: ${code} \n این کد تا 5 دقیقه معتبر است.`;
     return this.sendSms({
       receptor: phoneNumber,
       message,

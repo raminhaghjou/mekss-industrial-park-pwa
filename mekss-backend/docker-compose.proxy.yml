@@ -1,0 +1,31 @@
+# Deployment behind a reverse proxy that already owns ports 80/443 on the server (for example the
+# Caddy of another site). The frontend takes no public port; it joins the proxy's Docker network
+# under the name `karoum-frontend`, and the proxy serves the domain with its certificate:
+#
+#   karoum.ir {
+#     tls /data/karoum/origin.pem /data/karoum/origin.key
+#     reverse_proxy karoum-frontend:80
+#   }
+#
+#   docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d --build
+#
+# In .env: MEKSS_PROXY_NETWORK=<the proxy's network>, MEKSS_PUBLIC_URL=https://your-domain and,
+# so nothing is exposed past the proxy, MEKSS_LOCAL_FRONTEND_PORT=127.0.0.1:5173 and
+# MEKSS_LOCAL_BACKEND_PORT=127.0.0.1:3000. See docs/DEPLOY-HTTPS.md.
+services:
+  frontend:
+    networks:
+      default: {}
+      edge:
+        aliases:
+          - karoum-frontend
+
+  backend:
+    environment:
+      FRONTEND_URL: ${MEKSS_PUBLIC_URL:-https://karoum.ir}
+      CORS_ORIGINS: ${MEKSS_PUBLIC_URL:-https://karoum.ir}
+
+networks:
+  edge:
+    external: true
+    name: ${MEKSS_PROXY_NETWORK:?set MEKSS_PROXY_NETWORK in .env to the reverse proxy network}

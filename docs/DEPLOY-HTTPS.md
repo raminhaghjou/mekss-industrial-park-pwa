@@ -68,6 +68,49 @@ docker compose -f docker-compose.yml -f docker-compose.ssl.yml logs --tail=50 fr
 
 سپس `https://karoum.ir` را در مرورگر باز کنید.
 
+## وقتی سایت دیگری روی سرور پورت 80 و 443 را دارد (مثلاً Caddy)
+
+اگر `docker compose ... up` با خطای `Bind for :::80 failed: port is already allocated` متوقف شد، یعنی
+وب‌سرور یک سایت دیگر روی سرور این پورت‌ها را گرفته است. آن را متوقف نکنید. در این حالت همان وب‌سرور
+دامنه کاروم را هم سرو می‌کند و کانتینر frontend کاروم به شبکه Docker آن وصل می‌شود
+(`docker-compose.proxy.yml`)؛ فایل `docker-compose.ssl.yml` استفاده نمی‌شود. مثال برای Caddy:
+
+```bash
+docker ps --format 'table {{.Names}}\t{{.Ports}}' | grep -E ':(80|443)->'          # نام کانتینر، مثلاً my_caddy
+docker inspect my_caddy --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{"\n"}}{{end}}'   # نام شبکه
+docker inspect my_caddy --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{"\n"}}{{end}}'      # محل Caddyfile
+```
+
+1. گواهی را به Caddy بدهید (پوشه `/data` در Caddy یک volume است و با ری‌استارت حفظ می‌شود):
+   ```bash
+   docker exec my_caddy mkdir -p /data/karoum
+   docker cp /etc/ssl/karoum/origin.pem my_caddy:/data/karoum/origin.pem
+   docker cp /etc/ssl/karoum/origin.key my_caddy:/data/karoum/origin.key
+   ```
+2. به انتهای Caddyfile (فایلی روی سرور که به `/etc/caddy/Caddyfile` وصل است) اضافه کنید:
+   ```
+   karoum.ir, www.karoum.ir {
+   	tls /data/karoum/origin.pem /data/karoum/origin.key
+   	reverse_proxy karoum-frontend:80
+   }
+   ```
+3. در `mekss-backend/.env`:
+   ```
+   MEKSS_PROXY_NETWORK=<نام شبکه Caddy>
+   MEKSS_PUBLIC_URL=https://karoum.ir
+   MEKSS_LOCAL_FRONTEND_PORT=127.0.0.1:5173
+   MEKSS_LOCAL_BACKEND_PORT=127.0.0.1:3000
+   ```
+4. اجرا و بارگذاری دوباره Caddy (اگر پیکربندی خطا داشته باشد، Caddy با همان پیکربندی قبلی می‌ماند):
+   ```bash
+   cd mekss-backend && docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d
+   docker exec my_caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   docker exec my_caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+   ```
+5. بررسی: `docker exec my_caddy wget -qO- http://karoum-frontend/healthz` باید `ok` بدهد و
+   `curl -k --resolve karoum.ir:443:127.0.0.1 https://karoum.ir/healthz` هم `ok`. سپس Cloudflare را روی
+   **Full (strict)** بگذارید. برای به‌روزرسانی‌های بعدی هم از همین دو فایل compose استفاده کنید.
+
 ## راه موقت (بدون گواهی)
 
 اگر فوری به سایت نیاز دارید و گواهی هنوز آماده نیست، در Cloudflare حالت SSL را روی **Flexible**

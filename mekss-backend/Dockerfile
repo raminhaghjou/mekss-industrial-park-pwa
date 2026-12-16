@@ -22,7 +22,7 @@ RUN npm config set registry https://registry.npmmirror.com/ \
 ENV NODE_OPTIONS="--max-old-space-size=1536"
 
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm \
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     npm ci --include=dev --no-audit --no-fund \
     && echo "Checking Prisma installation..." \
     && npm ls prisma \
@@ -55,8 +55,10 @@ RUN npm config set registry https://registry.npmmirror.com/ \
  && npm config set maxsockets 4
 
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm \
-    npm ci --omit=dev && npm cache clean --force
+# The npm cache lives in a BuildKit cache mount, outside the image, so there is nothing to clean;
+# `npm cache clean` on the mount fails (ENOTEMPTY) while the parallel builder stage still uses it.
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+    npm ci --omit=dev --no-audit --no-fund
 
 COPY --from=builder --chown=mekss:mekss /app/dist ./dist
 COPY --from=builder --chown=mekss:mekss /app/prisma ./prisma

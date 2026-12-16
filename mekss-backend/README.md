@@ -164,7 +164,7 @@ src/
    ```bash
    npx prisma generate
    npx prisma migrate dev
-   npx prisma db seed
+   npx prisma db seed   # create-only: admin 09120000000 + demo data once; safe to re-run
    ```
 
 5. **Run the application**
@@ -251,6 +251,8 @@ npm run test:cov
 | `ASSEMBLIES_ENABLED` | Switches the general-assemblies module (سامانه مجامع) on or off; off = routes 404 and UI hidden. See `docs/ASSEMBLIES.md` | `false` |
 | `MELIPAYAMAK_PATTERN_<KEY>` | Optional Melipayamak pattern code (bodyId) per message; the admin panel (Settings → SMS) takes precedence. Texts and keys: `docs/SMS-TEMPLATES.md` | empty (text from the sender line) |
 | `ASSEMBLY_PORTAL_TTL_HOURS` | Maximum lifetime of an assembly SMS sign-in (also ends with the session) | `12` |
+| `MEKSS_ADMIN_PHONE` / `MEKSS_ADMIN_PASSWORD` / `MEKSS_ADMIN_NAME` / `MEKSS_ADMIN_EMAIL` | First-run super admin, created by `prisma/bootstrap.ts` (run by the compose `migrate` service) only while no active super admin exists; empty password = one-time temporary password in the `migrate` log. Reset: `prisma/bootstrap.ts admin` | empty (no admin created) |
+| `MEKSS_SEED_DEMO` / `MEKSS_SEED_DEMO_PASSWORD` | Create the demo park, factory and users once (marker in `AppSetting` `bootstrap`); never re-seeded | `false` / generated |
 
 ## API Endpoints
 

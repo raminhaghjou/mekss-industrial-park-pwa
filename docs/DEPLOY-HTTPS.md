@@ -111,6 +111,20 @@ docker inspect my_caddy --format '{{range .Mounts}}{{.Source}} -> {{.Destination
    `curl -k --resolve karoum.ir:443:127.0.0.1 https://karoum.ir/healthz` هم `ok`. سپس Cloudflare را روی
    **Full (strict)** بگذارید. برای به‌روزرسانی‌های بعدی هم از همین دو فایل compose استفاده کنید.
 
+## اولین ورود: ساخت سوپر ادمین
+
+سرویس `migrate` بعد از migrationها `prisma/bootstrap.ts` را اجرا می‌کند که فقط در اولین اجرا سوپر ادمین
+(و در صورت `MEKSS_SEED_DEMO=true` داده‌های دمو) را می‌سازد و در به‌روزرسانی‌های بعدی به دیتا دست نمی‌زند.
+در `mekss-backend/.env` بگذارید:
+
+```bash
+MEKSS_ADMIN_PHONE=09121234567
+MEKSS_ADMIN_PASSWORD=YourStrongPass2026
+```
+
+سپس دستور همیشگی `up -d --build` را بزنید و نتیجه را در `docker compose -f docker-compose.yml -f docker-compose.proxy.yml logs migrate`
+ببینید. برای ریست پسورد یا وقتی ادمین قبلاً وجود دارد، بخش «ساخت یا ریست دستی سوپر ادمین» در `README.md` ریشه را ببینید.
+
 ## راه موقت (بدون گواهی)
 
 اگر فوری به سایت نیاز دارید و گواهی هنوز آماده نیست، در Cloudflare حالت SSL را روی **Flexible**

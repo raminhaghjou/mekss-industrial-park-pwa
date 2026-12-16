@@ -77,10 +77,18 @@ services:
       dockerfile: Dockerfile
       target: builder
       network: host
-    command: npx prisma migrate deploy
+    # Migrations, then the create-only first-run setup (prisma/bootstrap.ts): the super admin when
+    # none exists and, if asked, the demo data once. Later deploys leave existing data untouched.
+    command: sh -c "npx prisma migrate deploy && npx ts-node --transpile-only prisma/bootstrap.ts"
     environment:
       NODE_ENV: development
       DATABASE_URL: postgresql://${MEKSS_LOCAL_POSTGRES_USER:-mekss}:${MEKSS_LOCAL_POSTGRES_PASSWORD:-mekss_local_password}@postgres:5432/${MEKSS_LOCAL_POSTGRES_DB:-mekss}
+      MEKSS_ADMIN_PHONE: ${MEKSS_ADMIN_PHONE:-}
+      MEKSS_ADMIN_NAME: ${MEKSS_ADMIN_NAME:-}
+      MEKSS_ADMIN_PASSWORD: ${MEKSS_ADMIN_PASSWORD:-}
+      MEKSS_ADMIN_EMAIL: ${MEKSS_ADMIN_EMAIL:-}
+      MEKSS_SEED_DEMO: ${MEKSS_SEED_DEMO:-false}
+      MEKSS_SEED_DEMO_PASSWORD: ${MEKSS_SEED_DEMO_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy

@@ -47,16 +47,65 @@ docker compose down
 
 > توجه: دیتای PostgreSQL/Redis/MinIO در volume های Docker (`postgres-data`, `redis-data`, `minio-data`) نگه داشته می‌شود؛ با `docker compose down` این volumeها حذف نمی‌شوند. برای حذف کامل دیتا از `docker compose down -v` استفاده کنید (این عملیات غیرقابل بازگشت است).
 
-### داده‌های نمونه (Seed)
+### راه‌اندازی اولیه خودکار: سوپر ادمین و داده‌های نمونه
 
-سرویس `migrate` در Compose فقط migrationها را اجرا می‌کند. برای ساخت حساب‌های نمونه (سوپر ادمین + سایر نقش‌ها)، seed را یک‌بار با همان image بیلد `migrate` اجرا کنید (کانتینر `backend` فقط dependencyهای production را دارد و `ts-node` در آن موجود نیست):
+سرویس `migrate` هر بار که استک بالا می‌آید (`up -d --build`) این دو کار را انجام می‌کند:
 
-```powershell
-cd mekss-backend
-docker compose run --rm -e SEED_ADMIN_PASSWORD=KaroumLocalDemo!2026 migrate npx prisma db seed
+1. `prisma migrate deploy` — فقط migrationهای جدید را اعمال می‌کند و به دیتای موجود دست نمی‌زند.
+2. `prisma/bootstrap.ts` — راه‌اندازی اولیه **فقط‌ساختنی (create-only)**:
+   - اگر هیچ سوپر ادمین فعالی وجود نداشته باشد و `MEKSS_ADMIN_PHONE` در `.env` ست شده باشد، حساب سوپر ادمین را می‌سازد.
+   - اگر سوپر ادمین از قبل وجود داشته باشد، **هیچ کاری نمی‌کند** (پسورد، نقش و اطلاعات را تغییر نمی‌دهد).
+   - داده‌های دمو فقط وقتی `MEKSS_SEED_DEMO=true` باشد و فقط **یک بار** ساخته می‌شوند (یک نشانگر در جدول `AppSetting` با کلید `bootstrap` ثبت می‌شود)؛ آپدیت‌های بعدی آن‌ها را دوباره نمی‌سازند و ویرایش‌های شما را بازنویسی نمی‌کنند.
+   - اگر این مرحله خطا بدهد، فقط در لاگ نوشته می‌شود و جلوی بالا آمدن سایت را نمی‌گیرد.
+
+پس با هر `git pull` و بیلد مجدد، دیتای واقعی شما امن می‌ماند.
+
+متغیرهای مربوط در `mekss-backend/.env`:
+
+| متغیر | توضیح |
+|---|---|
+| `MEKSS_ADMIN_PHONE` | شماره موبایل سوپر ادمین (مثلاً `09121234567`). بدون آن، ادمین ساخته نمی‌شود. |
+| `MEKSS_ADMIN_PASSWORD` | پسورد اولیه (حداقل ۱۰ کاراکتر، شامل حرف و عدد). اگر خالی باشد پسورد موقت تصادفی ساخته و **یک بار** در لاگ `migrate` چاپ می‌شود و بعد از ورود باید عوض شود. |
+| `MEKSS_ADMIN_NAME` | نام نمایشی (پیش‌فرض: «مدیر سامانه کاروم»). |
+| `MEKSS_ADMIN_EMAIL` | ایمیل (اختیاری). |
+| `MEKSS_SEED_DEMO` | `true` = ساخت یک‌باره‌ی داده‌ها و حساب‌های دمو (پیش‌فرض `false`؛ روی سرور واقعی توصیه نمی‌شود). |
+| `MEKSS_SEED_DEMO_PASSWORD` | پسورد حساب‌های دمو؛ اگر خالی باشد تصادفی ساخته و در لاگ چاپ می‌شود. |
+
+دیدن نتیجه (و پسورد موقت در صورت تولید):
+
+```bash
+docker compose logs migrate
 ```
 
-اگر `SEED_ADMIN_PASSWORD` را ست نکنید، یک پسورد تصادفی ساخته و در خروجی همان دستور چاپ می‌شود؛ آن را همان‌جا کپی کنید چون فقط یک‌بار نمایش داده می‌شود.
+#### ساخت یا ریست دستی سوپر ادمین (فراموشی پسورد)
+
+این دستور اگر سوپر ادمینی با این شماره نباشد آن را می‌سازد، و اگر باشد پسوردش را عوض می‌کند، حسابش را فعال می‌کند و همه‌ی نشست‌های قبلی‌اش را خارج می‌کند. روی شماره‌ای که متعلق به نقش دیگری است کار نمی‌کند:
+
+```bash
+docker compose run --rm -e MEKSS_ADMIN_PHONE=09121234567 -e MEKSS_ADMIN_PASSWORD='YourStrongPass2026' migrate npx ts-node --transpile-only prisma/bootstrap.ts admin
+```
+
+> روی سرور با پراکسی، به جای `docker compose` از `docker compose -f docker-compose.yml -f docker-compose.proxy.yml` استفاده کنید (جزئیات در [`docs/DEPLOY-HTTPS.md`](docs/DEPLOY-HTTPS.md)).
+
+#### نام کاربری و پسورد دیتابیس و کلیدهای امنیتی
+
+PostgreSQL فقط داخل شبکه‌ی Docker در دسترس است. مقادیر پیش‌فرض (`mekss` / `mekss_local_password`) فقط برای توسعه‌اند. روی سرور در `mekss-backend/.env`:
+
+```bash
+MEKSS_LOCAL_POSTGRES_PASSWORD=...   # پسورد قوی
+MEKSS_LOCAL_JWT_SECRET=...          # openssl rand -base64 48
+MEKSS_LOCAL_SESSION_SECRET=...      # openssl rand -base64 48
+MEKSS_SETTINGS_ENCRYPTION_KEY=...   # openssl rand -base64 48
+```
+
+- Postgres پسورد را **فقط بار اول** که volume ساخته می‌شود از `.env` می‌خواند. اگر دیتابیس از قبل وجود دارد، اول پسورد را داخل خود دیتابیس عوض کنید و بعد همان را در `.env` بگذارید و استک را دوباره بالا بیاورید:
+
+  ```bash
+  docker compose exec postgres psql -U mekss -d mekss -c "ALTER USER mekss WITH PASSWORD 'NewStrongDbPass2026';"
+  ```
+
+- تغییر `JWT_SECRET` همه‌ی کاربران را از حساب خارج می‌کند.
+- کلید پیامک ذخیره‌شده در پنل با `SETTINGS_ENCRYPTION_KEY` (یا در نبودش با `JWT_SECRET`) رمز می‌شود؛ اگر این کلیدها را عوض کنید، کلید پیامک را دوباره در تنظیمات پنل وارد کنید.
 
 ## روش دوم: اجرای دستی بدون Docker (توسعه جداگانه)
 
@@ -71,7 +120,7 @@ Copy-Item .env.example .env
 # مقادیر DATABASE_URL/REDIS_HOST/JWT_SECRET و... را در .env متناسب با محیط خود تنظیم کنید
 # (PostgreSQL و Redis باید از قبل روی سیستم یا در Docker جداگانه در حال اجرا باشند)
 npx prisma migrate deploy
-npx prisma db seed
+npx prisma db seed   # سوپر ادمین 09120000000 و داده‌های دمو، فقط یک بار؛ اجرای مجدد چیزی را تغییر نمی‌دهد
 npm run start:dev
 ```
 
@@ -117,23 +166,24 @@ npm run build            # بیلد production
 
 ```powershell
 cd mekss-backend
+# همان مقدار MEKSS_SEED_DEMO_PASSWORD که حساب‌های دمو با آن ساخته شده‌اند
 $env:MEKSS_SMOKE_PASSWORD='KaroumLocalDemo!2026'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\scripts\smoke-rbac-crud.ps1"
 ```
 
 ## اطلاعات ورود (حساب‌های نمونه توسعه)
 
-بعد از اجرای seed با `SEED_ADMIN_PASSWORD=KaroumLocalDemo!2026` (همان مقداری که در بالا استفاده شد)، حساب‌های زیر در دسترس هستند. ورود از صفحه‌ی اصلی فرانت‌اند (`http://localhost:5173`) با «شماره موبایل» و «رمز عبور» انجام می‌شود:
+ورود از صفحه‌ی اصلی فرانت‌اند با «شماره موبایل» (یا نام کاربری) و «رمز عبور» انجام می‌شود. با `MEKSS_SEED_DEMO=true` (یا اجرای دستی `npx prisma db seed` در توسعه) این حساب‌ها یک بار ساخته می‌شوند؛ پسوردشان همان `MEKSS_SEED_DEMO_PASSWORD` است یا در لاگ چاپ می‌شود:
 
-| نقش | شماره موبایل (نام کاربری) | رمز عبور |
-|---|---|---|
-| مدیر کل سامانه (SUPER_ADMIN) | `09120000000` | `KaroumLocalDemo!2026` |
-| مدیر پارک (PARK_MANAGER) | `09120000001` | `KaroumLocalDemo!2026` |
-| مالک کارخانه (FACTORY_OWNER) | `09120000002` | `KaroumLocalDemo!2026` |
-| نگهبان (SECURITY_GUARD) | `09120000003` | `KaroumLocalDemo!2026` |
-| ناظر دولتی (GOVERNMENT_OFFICIAL) | `09120000004` | `KaroumLocalDemo!2026` |
+| نقش | شماره موبایل |
+|---|---|
+| مدیر کل سامانه (SUPER_ADMIN) | مقدار `MEKSS_ADMIN_PHONE` (در `npx prisma db seed` توسعه: `09120000000`) |
+| مدیر پارک (PARK_MANAGER) | `09120000001` |
+| مالک کارخانه (FACTORY_OWNER) | `09120000002` |
+| نگهبان (SECURITY_GUARD) | `09120000003` |
+| ناظر دولتی (GOVERNMENT_OFFICIAL) | `09120000004` |
 
-> این پسورد فقط برای محیط توسعه/دمو است. مدیر کل هنگام اولین ورود به دلیل `mustChangePassword=true` ملزم به تغییر رمز می‌شود. **هرگز این پسورد را در محیط production استفاده نکنید** — در production مقدار `SEED_ADMIN_PASSWORD` باید یک رمز قوی و محرمانه‌ی جدید باشد که فقط از طریق متغیر محیطی/secret تنظیم می‌شود.
+> حساب‌های دمو را روی سرور واقعی نسازید. پسورد موقت سوپر ادمین بعد از اولین ورود باید تغییر کند (`mustChangePassword`).
 
 ## ساختار مخزن
 

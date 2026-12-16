@@ -1,0 +1,22 @@
+# Public deployment behind Cloudflare with HTTPS to the server ("Full (strict)").
+#
+#   docker compose -f docker-compose.yml -f docker-compose.ssl.yml up -d --build
+#
+# Before the first run, on the server:
+#   - put the Cloudflare Origin Certificate in ${MEKSS_SSL_CERT_DIR:-/etc/ssl/karoum} as origin.pem
+#     and its private key as origin.key
+#   - in .env: MEKSS_LOCAL_FRONTEND_PORT=80 and MEKSS_PUBLIC_URL=https://your-domain
+# See docs/DEPLOY-HTTPS.md.
+services:
+  frontend:
+    ports:
+      - "443:443"
+    volumes:
+      - ./deploy/nginx-ssl.conf:/etc/nginx/karoum.d/ssl.conf:ro
+      - ${MEKSS_SSL_CERT_DIR:-/etc/ssl/karoum}:/etc/nginx/certs:ro
+
+  backend:
+    environment:
+      # Links back to the site (e.g. after a wallet payment) and allowed browser origins use the public address.
+      FRONTEND_URL: ${MEKSS_PUBLIC_URL:-https://karoum.ir}
+      CORS_ORIGINS: ${MEKSS_PUBLIC_URL:-https://karoum.ir}

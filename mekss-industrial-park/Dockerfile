@@ -23,6 +23,8 @@ RUN ./node_modules/.bin/vite build
 FROM nginx:1.27-alpine AS runtime
 
 COPY nginx.conf /etc/nginx/nginx.conf
+COPY nginx-site.conf /etc/nginx/karoum-site.conf
+RUN mkdir -p /etc/nginx/karoum.d /etc/nginx/certs
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 80

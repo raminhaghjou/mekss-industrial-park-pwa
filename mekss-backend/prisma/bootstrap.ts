@@ -258,7 +258,27 @@ export async function seedDemo(prisma: PrismaClient, env: Env, log: Log): Promis
   return 'seeded';
 }
 
+/**
+ * Default names the pre-Karoum seed wrote, renamed once to the new brand. Only exact matches of
+ * those built-in defaults change; a name anyone typed is never touched.
+ */
+const LEGACY_NAMES = {
+  user: [['مدیر سامانه MEKSS', 'مدیر سامانه کاروم']],
+  park: [['شهرک صنعتی نمونه MEKSS', 'شهرک صنعتی نمونه کاروم']],
+  factory: [['کارخانه نمونه MEKSS', 'کارخانه نمونه کاروم']],
+} as const;
+
+export async function renameLegacyDefaults(prisma: PrismaClient, log: Log): Promise<number> {
+  let renamed = 0;
+  for (const [from, to] of LEGACY_NAMES.user) renamed += (await prisma.user.updateMany({ where: { name: from }, data: { name: to } })).count;
+  for (const [from, to] of LEGACY_NAMES.park) renamed += (await prisma.industrialPark.updateMany({ where: { name: from }, data: { name: to } })).count;
+  for (const [from, to] of LEGACY_NAMES.factory) renamed += (await prisma.factory.updateMany({ where: { name: from }, data: { name: to } })).count;
+  if (renamed) log(`${renamed} نام پیش‌فرض قدیمی (MEKSS) به کاروم تغییر کرد.`);
+  return renamed;
+}
+
 export async function bootstrap(prisma: PrismaClient, env: Env, log: Log) {
+  await renameLegacyDefaults(prisma, log);
   return { superAdmin: await ensureSuperAdmin(prisma, env, log), demo: await seedDemo(prisma, env, log) };
 }
 

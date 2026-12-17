@@ -8,45 +8,8 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { ResponsiveTable } from '../../components/common/ResponsiveTable';
 import { useAssemblyAction } from './AssemblyContext';
 import { CheckField, Field, IssueList, KeyValue, Notice, Section, SelectField } from './components/ui';
+import { RulesEditor } from './components/RulesEditor';
 import { faDateTime, faInteger } from './assemblyLabels';
-
-const RATIO_FIELDS = [
-  ['quorum.ordinaryFirst', 'حد نصاب نوبت اول مجمع عادی (سهام حاضر از کل)'],
-  ['quorum.extraordinaryFirst', 'حد نصاب نوبت اول مجمع فوق‌العاده'],
-  ['quorum.extraordinarySecond', 'حد نصاب نوبت دوم مجمع فوق‌العاده'],
-  ['approval.ordinary', 'حد تصویب مصوبات عادی (از آرای حاضر)'],
-  ['approval.extraordinary', 'حد تصویب مصوبات فوق‌العاده (از آرای حاضر)'],
-];
-
-const getPath = (object, path) => path.split('.').reduce((value, key) => value?.[key], object);
-const setPath = (object, path, value) => {
-  const keys = path.split('.');
-  const next = structuredClone(object);
-  let cursor = next;
-  keys.slice(0, -1).forEach((key) => { cursor[key] = cursor[key] ?? {}; cursor = cursor[key]; });
-  cursor[keys[keys.length - 1]] = value;
-  return next;
-};
-const toInt = (value) => {
-  const parsed = Number(String(value).replace(/[^\d]/g, ''));
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
-/** Every threshold explicit: «بیش از» (strict) or «حداقل» (inclusive) of a fraction. */
-const RatioEditor = ({ label, ratio, onChange }) => (
-  <div className="flex flex-col gap-1 rounded-xl border border-default-200 p-3 dark:border-white/10">
-    <span className="text-xs font-medium">{label}</span>
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      <select className="h-9 rounded-lg bg-default-50 px-2 ring-1 ring-default-200 dark:bg-white/5" value={ratio?.strict ? 'strict' : 'inclusive'} onChange={(event) => onChange({ ...ratio, strict: event.target.value === 'strict' })}>
-        <option value="strict">بیش از</option>
-        <option value="inclusive">حداقل</option>
-      </select>
-      <input aria-label="صورت" className="h-9 w-16 rounded-lg bg-default-50 px-2 text-center ring-1 ring-default-200 dark:bg-white/5" dir="ltr" value={ratio?.num ?? ''} onChange={(event) => onChange({ ...ratio, num: toInt(event.target.value) })} />
-      <span>از</span>
-      <input aria-label="مخرج" className="h-9 w-16 rounded-lg bg-default-50 px-2 text-center ring-1 ring-default-200 dark:bg-white/5" dir="ltr" value={ratio?.den ?? ''} onChange={(event) => onChange({ ...ratio, den: toInt(event.target.value) })} />
-    </div>
-  </div>
-);
 
 const CompanyProfile = ({ parkId, data }) => {
   const { run, pending } = useAssemblyAction();
@@ -60,12 +23,11 @@ const CompanyProfile = ({ parkId, data }) => {
       noQuorumReportAuthority: profile?.noQuorumReportAuthority || '',
       secondCallAuthority: profile?.secondCallAuthority || '',
       scheduleAuthority: profile?.scheduleAuthority || '',
-      rules: profile?.rules || data?.statutoryDefaults,
+      rules: profile?.rules || data?.defaultRules || data?.statutoryDefaults,
     });
   }, [data]);
   if (!form) return null;
   const set = (key) => (value) => setForm((previous) => ({ ...previous, [key]: value }));
-  const setRule = (path, value) => setForm((previous) => ({ ...previous, rules: setPath(previous.rules, path, value) }));
   const profile = data?.profile;
 
   const save = () => run(() => assemblyRegistryApi.saveCompany(parkId, {
@@ -97,20 +59,7 @@ const CompanyProfile = ({ parkId, data }) => {
         <Field id="cp-sch" label="مرجع تعیین زمان و مکان" value={form.scheduleAuthority} onChange={set('scheduleAuthority')} />
       </div>
       <Notice>اگر آستانه، مخرج یا واحد محاسبه در پروفایل روشن نباشد، سامانه نتیجه رسمی پیش‌فرض اعلام نمی‌کند. مقادیر پیش‌فرض مطابق قانون تجارت پر شده‌اند.</Notice>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {RATIO_FIELDS.map(([path, label]) => (
-          <RatioEditor key={path} label={label} ratio={getPath(form.rules, path)} onChange={(value) => setRule(path, value)} />
-        ))}
-        <Field id="cp-q2" label="حداقل سهام حاضر در نوبت دوم مجمع عادی" value={String(getPath(form.rules, 'quorum.ordinarySecondMinShares') ?? '')} onChange={(value) => setRule('quorum.ordinarySecondMinShares', toInt(value))} dir="ltr" />
-        <Field id="cp-gmin" label="حداقل فاصله نوبت اول و دوم (روز)" value={String(getPath(form.rules, 'secondCallGapDays.min') ?? '')} onChange={(value) => setRule('secondCallGapDays.min', toInt(value))} dir="ltr" />
-        <Field id="cp-gmax" label="حداکثر فاصله نوبت اول و دوم (روز)" value={String(getPath(form.rules, 'secondCallGapDays.max') ?? '')} onChange={(value) => setRule('secondCallGapDays.max', toInt(value))} dir="ltr" />
-        <Field id="cp-proxy" label="سقف نمایندگی هر شخص (خالی = بدون سقف)" value={getPath(form.rules, 'proxies.maxPerPerson') == null ? '' : String(getPath(form.rules, 'proxies.maxPerPerson'))} onChange={(value) => setRule('proxies.maxPerPerson', value.trim() ? toInt(value) : null)} dir="ltr" />
-        <Field id="cp-recess" label="حداکثر مدت تنفس (روز)" value={String(getPath(form.rules, 'recess.maxDays') ?? '')} onChange={(value) => setRule('recess.maxDays', toInt(value))} dir="ltr" />
-        <div className="flex flex-col justify-center gap-2">
-          <CheckField label="رأی‌گیری تجمعی برای انتخاب مدیران" checked={getPath(form.rules, 'election.directorsCumulative')} onChange={(value) => setRule('election.directorsCumulative', value)} />
-          <CheckField label="رأی‌گیری تجمعی برای انتخاب بازرسان" checked={getPath(form.rules, 'election.inspectorsCumulative')} onChange={(value) => setRule('election.inspectorsCumulative', value)} />
-        </div>
-      </div>
+      <RulesEditor rules={form.rules} onChange={(rules) => setForm((previous) => ({ ...previous, rules }))} />
       <IssueList issues={data?.rulesErrors} />
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" isDisabled={pending} onPress={() => setForm((previous) => ({ ...previous, rules: data?.statutoryDefaults }))}>بازگشت به مقادیر قانونی</Button>

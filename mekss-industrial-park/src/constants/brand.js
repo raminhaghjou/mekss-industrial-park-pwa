@@ -1,5 +1,6 @@
 /**
- * Product name and contact channels shown on About / guest pages.
+ * Product name and built-in contact defaults. The super admin sets the real contact details in
+ * Settings → عمومی (served by GET /public/site-info); these values only fill gaps.
  * کاروم (Karoum) takes its name from the kārum, the merchant and craft quarter of ancient Kanesh,
  * remembered as one of the first trade-and-industry towns in history; the logo spells a K in
  * cuneiform wedges, the script of the clay tablets found there.

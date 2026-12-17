@@ -1,8 +1,31 @@
+import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader } from '@heroui/react';
-import { Mail, Phone, Globe, MapPin } from 'lucide-react';
+import { AtSign, Mail, Phone, Globe, MapPin, Send } from 'lucide-react';
 import { brand } from '../constants/brand';
+import { publicApi } from '../services/api/public.api';
+import { SiteCredit } from '../components/common/SiteCredit';
+
+/** Contact details as the super admin set them (Settings → عمومی); built-in values until then. */
+const useSiteContact = () => {
+  const { data } = useQuery({
+    queryKey: ['public', 'site-info'],
+    queryFn: () => publicApi.getSiteInfo().then((res) => res.data),
+    staleTime: 10 * 60_000,
+  });
+  const contact = data?.contact || {};
+  return {
+    phone: contact.phone || '',
+    mobile: contact.mobile || '',
+    email: contact.email || brand.email,
+    address: contact.address || '',
+    instagram: contact.instagram || '',
+    telegram: contact.telegram || '',
+  };
+};
 
 export const AboutPage = () => {
+  const contact = useSiteContact();
+  const phones = [contact.phone, contact.mobile].filter(Boolean);
   return (
     <div className="mx-auto max-w-2xl animate-fade-in">
       <h1 className="mb-6 text-2xl font-bold text-foreground">درباره سامانه</h1>
@@ -30,29 +53,49 @@ export const AboutPage = () => {
           <section className="rounded-xl border border-default-200 p-4">
             <h3 className="mb-3 text-sm font-bold text-foreground">راه‌های ارتباط با کاروم</h3>
             <ul className="flex flex-col gap-2 text-sm">
-              <li className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-primary" />
-                <span dir="ltr">{brand.phone}</span>
-                <span className="text-foreground-400">|</span>
-                <span dir="ltr">{brand.mobile}</span>
-              </li>
+              {phones.length > 0 && (
+                <li className="flex items-center gap-2">
+                  <Phone className="h-4 w-4 text-primary" />
+                  {phones.map((phone, index) => (
+                    <span key={phone} className="flex items-center gap-2">
+                      {index > 0 && <span className="text-foreground-400">|</span>}
+                      <a href={`tel:${phone}`} dir="ltr" className="hover:text-primary">{phone}</a>
+                    </span>
+                  ))}
+                </li>
+              )}
               <li className="flex items-center gap-2">
                 <Mail className="h-4 w-4 text-primary" />
-                <a href={`mailto:${brand.email}`} className="text-primary">{brand.email}</a>
+                <a href={`mailto:${contact.email}`} className="text-primary" dir="ltr">{contact.email}</a>
               </li>
               <li className="flex items-center gap-2">
                 <Globe className="h-4 w-4 text-primary" />
-                <a href={brand.website} target="_blank" rel="noreferrer" className="text-primary">{brand.website}</a>
+                <a href={brand.website} target="_blank" rel="noreferrer" className="text-primary" dir="ltr">{brand.website}</a>
               </li>
-              <li className="flex items-start gap-2">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <span>{brand.address}</span>
-              </li>
+              {contact.instagram && (
+                <li className="flex items-center gap-2">
+                  <AtSign className="h-4 w-4 text-primary" />
+                  <a href={contact.instagram} target="_blank" rel="noreferrer" className="text-primary" dir="ltr">{contact.instagram}</a>
+                </li>
+              )}
+              {contact.telegram && (
+                <li className="flex items-center gap-2">
+                  <Send className="h-4 w-4 text-primary" />
+                  <a href={contact.telegram} target="_blank" rel="noreferrer" className="text-primary" dir="ltr">{contact.telegram}</a>
+                </li>
+              )}
+              {contact.address && (
+                <li className="flex items-start gap-2">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <span>{contact.address}</span>
+                </li>
+              )}
             </ul>
           </section>
           <div className="mt-2 rounded-lg bg-primary-50 p-4 dark:bg-primary-950">
             <p className="text-sm text-primary-700 dark:text-primary-300">نسخه: 1.0.0</p>
           </div>
+          <SiteCredit className="!justify-start" />
         </CardContent>
       </Card>
     </div>

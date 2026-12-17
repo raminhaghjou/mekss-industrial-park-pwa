@@ -8,7 +8,8 @@ import { requestContextMiddleware } from '../src/core/request-context';
 import { SmsTemplateKey } from '../src/core/sms/sms-templates';
 import { SmsGateway } from '../src/core/sms.gateway';
 
-// The module is feature-gated: switch it on before AppModule is evaluated.
+// The module is switched on by default here; a value saved in the panel would override it, so the
+// test removes any stored assembly settings first.
 process.env.ASSEMBLIES_ENABLED = 'true';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { AppModule } = require('../src/app.module');
@@ -65,6 +66,7 @@ describe('General assemblies (e2e)', () => {
   beforeAll(async () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
+    await prisma.appSetting.deleteMany({ where: { key: 'assembly_settings' } });
     server = app.getHttpServer();
     const jwt = app.get(JwtService);
     const sms = app.get(SmsGateway);

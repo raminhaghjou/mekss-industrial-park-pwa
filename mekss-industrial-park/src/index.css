@@ -171,6 +171,12 @@
   }
 }
 
+/* Thin top bar while a page's code loads (PageLoader); RTL-agnostic since it sweeps both ways. */
+@keyframes page-progress {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(320%); }
+}
+
 @keyframes pulseSlow {
   0%, 100% { opacity: 0.6; transform: scale(1); }
   50% { opacity: 0.9; transform: scale(1.08); }

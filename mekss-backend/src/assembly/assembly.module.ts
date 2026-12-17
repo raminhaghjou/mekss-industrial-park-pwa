@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AssembliesEnabledGuard } from './assemblies-enabled.guard';
 import { CoreModule } from '../core/core.module';
 import { AssemblyAccessService } from './assembly-access.service';
 import { AssemblyActorGuard } from './assembly-actor.guard';
@@ -12,13 +13,14 @@ import { AssemblyVotingService } from './assembly-voting.service';
 import { AssembliesController, AssemblyCompaniesController, AssemblyPortalController } from './assembly.controller';
 
 /**
- * General assemblies of the service companies (سامانه مجامع). Loaded only when the
- * ASSEMBLIES_ENABLED switch is on (see app.module.ts); when off, none of these routes exist.
+ * General assemblies of the service companies (سامانه مجامع). Always loaded; while the super admin
+ * keeps the module off (Settings, default ASSEMBLIES_ENABLED) AssembliesEnabledGuard answers 404.
  */
 @Module({
   imports: [CoreModule],
   controllers: [AssemblyCompaniesController, AssembliesController, AssemblyPortalController],
   providers: [
+    AssembliesEnabledGuard,
     AssemblyAccessService,
     AssemblyPortalService,
     AssemblyActorGuard,

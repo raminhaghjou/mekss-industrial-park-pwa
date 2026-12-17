@@ -6,8 +6,12 @@ const NotificationContext = createContext(null);
 const ERROR_TIMEOUT_MS = 8000;
 const DEFAULT_TIMEOUT_MS = 5000;
 
-/** Toasts must stay above open modals (both use z-50; the modal portal would otherwise cover them). */
-const TOAST_REGION_STYLE = { zIndex: 1000 };
+/**
+ * Toasts must stay above open modals (both use z-50; the modal portal would otherwise cover them).
+ * A class, not a `style` prop: the provider's own inline style carries --toast-width and --gap, and
+ * passing `style` replaces it, which collapsed every toast to a narrow column.
+ */
+const TOAST_REGION_CLASS = 'z-[1000]';
 
 export const NotificationProvider = ({ children }) => {
   const showNotification = useCallback((message, severity = 'info') => {
@@ -25,7 +29,7 @@ export const NotificationProvider = ({ children }) => {
   return (
     <NotificationContext.Provider value={value}>
       {children}
-      <Toast.Provider placement="top" style={TOAST_REGION_STYLE} />
+      <Toast.Provider placement="top" className={TOAST_REGION_CLASS} />
     </NotificationContext.Provider>
   );
 };

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -19,6 +19,8 @@ import { roleLabels } from '../constants/persianLabels';
 import { pageTitleForPath, tabsForRole } from '../constants/appServices';
 import { AuthenticatedImage } from '../components/common/AuthenticatedImage';
 import { BackButton } from '../components/common/BackButton';
+import { PageLoader } from '../components/common/LoadingScreen';
+import { SiteCredit } from '../components/common/SiteCredit';
 
 const isPathActive = (pathname, path) => (
   pathname === path || (path !== '/dashboard' && pathname.startsWith(`${path}/`))
@@ -235,8 +237,13 @@ export const DashboardLayout = () => {
 
       <main className="flex-1 overflow-x-hidden p-3 pb-app sm:p-4 md:p-6 lg:p-8 lg:pb-8">
         <div className="mx-auto max-w-7xl animate-fade-in">
-          <Outlet />
+          <Suspense fallback={<PageLoader />}>
+            <Outlet />
+          </Suspense>
         </div>
+        <footer className="mx-auto mt-10 max-w-7xl border-t border-default-200/70 pt-4 dark:border-white/10">
+          <SiteCredit />
+        </footer>
       </main>
 
       <nav

@@ -26,6 +26,7 @@ import { buildImportTemplate, ImportTarget, parseImportWorkbook } from './invoic
 import { PrismaService } from './prisma.service';
 import { currentCorrelationId } from './request-context';
 import { SmsGateway } from './sms.gateway';
+import { EffectivePayment, PlatformSettingsService } from './platform-settings.service';
 import { SmsTemplateKey } from './sms/sms-templates';
 import { GatePassEvents } from './gate-pass-events';
 import { buildSemanticContainsOr } from '../shared/utils/semantic-search.util';
@@ -254,6 +255,7 @@ export class ManagementService {
     private readonly config: ConfigService,
     private readonly sms: SmsGateway = { sendOtp: async () => undefined, sendText: async () => undefined, sendTemplate: async () => undefined } as unknown as SmsGateway,
     private readonly gatePassEvents: GatePassEvents = new GatePassEvents(),
+    private readonly platform: PlatformSettingsService = new PlatformSettingsService(prisma, config),
   ) {}
 
   async users(query?: { page?: number; pageSize?: number; search?: string }) {
@@ -2745,9 +2747,11 @@ export class ManagementService {
 
     const key = idempotencyKey || `${invoiceId}:${actor.id}:${settlement.payableAmount}:${settlement.lateDays}`;
     const existing = await this.prisma.paymentTransaction.findUnique({ where: { idempotencyKey: key } });
+    const payment = await this.platform.payment();
     if (existing) {
+      const existingUrl = existing.provider === 'ZARINPAL' ? `${payment.zarinpal.baseUrl}/pg/StartPay/${existing.authority}` : undefined;
       return {
-        ...this.paymentResponse(existing.authority),
+        ...this.paymentResponse(payment, existing.authority, existingUrl),
         payableAmount: Number(existing.amount),
         lateDays: settlement.lateDays,
         latePenaltyAmount: this.money(Number(existing.amount) - settlement.baseTotal),
@@ -2756,18 +2760,17 @@ export class ManagementService {
     }
 
     const payableAmount = settlement.payableAmount;
-    const provider = this.config.get<string>('PAYMENT_PROVIDER', 'mock').toLowerCase();
+    const provider = payment.gateway;
+    if (!provider) throw new BadRequestException('پرداخت آنلاین در حال حاضر غیرفعال است');
     let authority = randomBytes(18).toString('hex');
     let paymentUrl: string | undefined;
     const gatewayDescription = settlement.latePenaltyAmount > 0
       ? `${invoice.description} | اصل: ${settlement.baseTotal} + جریمه تأخیر ${settlement.lateDays} روز: ${settlement.latePenaltyAmount}`
       : invoice.description;
     if (provider === 'zarinpal') {
-      const merchantId = this.config.get<string>('ZARINPAL_MERCHANT_ID');
-      const callbackUrl = this.config.get<string>('ZARINPAL_CALLBACK_URL');
-      if (!merchantId || !callbackUrl) throw new BadRequestException('ZarinPal is not configured');
-      const sandbox = this.config.get<string>('ZARINPAL_SANDBOX', 'true') === 'true';
-      const baseUrl = sandbox ? 'https://sandbox.zarinpal.com' : 'https://payment.zarinpal.com';
+      const merchantId = payment.zarinpal.merchantId;
+      const callbackUrl = payment.invoiceCallbackUrl;
+      const baseUrl = payment.zarinpal.baseUrl;
       const response = await fetch(`${baseUrl}/pg/v4/payment/request.json`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -2815,12 +2818,27 @@ export class ManagementService {
       },
     });
     return {
-      ...this.paymentResponse(authority, paymentUrl),
+      ...this.paymentResponse(payment, authority, paymentUrl),
       payableAmount,
       lateDays: settlement.lateDays,
       latePenaltyAmount: settlement.latePenaltyAmount,
       baseTotal: settlement.baseTotal,
     };
+  }
+
+  /** Where the payer's browser goes after the gateway: the invoices page, with the outcome. */
+  async handleInvoicePaymentCallback(authority: string, status: string): Promise<string> {
+    let result: { status: string; invoiceId?: string; referenceId?: string };
+    try {
+      result = authority ? await this.verifyPayment(authority, status) : { status: 'failed' };
+    } catch (error) {
+      this.logger.error(`Invoice payment verification failed for ${String(authority).slice(0, 8)}…: ${error instanceof Error ? error.message : 'unknown error'}`);
+      result = { status: 'failed' };
+    }
+    const params = new URLSearchParams({ payment: result.status === 'failed' ? 'failed' : 'success' });
+    if (result.invoiceId) params.set('invoiceId', result.invoiceId);
+    if (result.referenceId) params.set('ref', result.referenceId);
+    return `${(await this.platform.general()).siteUrl}/invoices?${params.toString()}`;
   }
 
   async verifyPayment(authority: string, status: string) {
@@ -2833,11 +2851,15 @@ export class ManagementService {
     }
     let referenceId = `MOCK-${Date.now()}`;
     let providerStatus: any = { mode: 'mock' };
+    if (transaction.provider === 'MOCK' && !(await this.platform.payment()).mock.allowed) {
+      await this.prisma.paymentTransaction.update({ where: { id: transaction.id }, data: { status: PaymentStatus.FAILED, failureReason: 'Mock payments are disabled' } });
+      return { status: 'failed', invoiceId: transaction.invoiceId };
+    }
     if (transaction.provider === 'ZARINPAL') {
-      const merchantId = this.config.get<string>('ZARINPAL_MERCHANT_ID');
+      const { zarinpal } = await this.platform.payment();
+      const merchantId = zarinpal.merchantId;
       if (!merchantId) throw new BadRequestException('ZarinPal is not configured');
-      const sandbox = this.config.get<string>('ZARINPAL_SANDBOX', 'true') === 'true';
-      const baseUrl = sandbox ? 'https://sandbox.zarinpal.com' : 'https://payment.zarinpal.com';
+      const baseUrl = zarinpal.baseUrl;
       const response = await fetch(`${baseUrl}/pg/v4/payment/verify.json`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ merchant_id: merchantId, amount: Number(transaction.amount), authority }) });
       const result: any = await response.json();
       if (!response.ok || ![100, 101].includes(result?.data?.code)) {
@@ -5118,7 +5140,7 @@ export class ManagementService {
       passesRemaining: fee > 0 ? Math.floor(balance / fee) : null,
       minTopUp: ManagementService.WALLET_TOP_UP_MIN,
       maxTopUp: ManagementService.WALLET_TOP_UP_MAX,
-      paymentProvider: this.paymentProvider(),
+      paymentProvider: (await this.platform.payment()).gateway,
       topUps: topUps.map((row) => ({
         ...row,
         amount: Number(row.amount),
@@ -5179,17 +5201,15 @@ export class ManagementService {
     const factory = await this.prisma.factory.findUnique({ where: { id: factoryId }, select: { id: true, name: true } });
     if (!factory) throw new NotFoundException('Factory not found');
 
-    const provider = this.paymentProvider();
-    if (provider === 'mock' && !this.mockPaymentsAllowed()) {
-      throw new BadRequestException('Online payment gateway is not configured');
-    }
-    const callbackUrl = this.walletCallbackUrl();
+    const payment = await this.platform.payment();
+    const provider = payment.gateway;
+    if (!provider) throw new BadRequestException('پرداخت آنلاین در حال حاضر غیرفعال است');
+    const callbackUrl = payment.walletCallbackUrl;
     let authority = randomBytes(18).toString('hex');
     let paymentUrl = `${callbackUrl}?Authority=${authority}&Status=OK`;
     if (provider === 'zarinpal') {
-      const merchantId = this.config.get<string>('ZARINPAL_MERCHANT_ID');
-      if (!merchantId) throw new BadRequestException('ZarinPal is not configured');
-      const baseUrl = this.zarinpalBaseUrl();
+      const merchantId = payment.zarinpal.merchantId;
+      const baseUrl = payment.zarinpal.baseUrl;
       const response = await fetch(`${baseUrl}/pg/v4/payment/request.json`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -5242,7 +5262,7 @@ export class ManagementService {
       this.logger.error(`Wallet top-up verification failed for ${String(authority).slice(0, 8)}…: ${error instanceof Error ? error.message : 'unknown error'}`);
       result = { status: 'failed' };
     }
-    const frontendUrl = (this.config.get<string>('FRONTEND_URL') || 'http://localhost:5173').trim().replace(/\/+$/, '');
+    const frontendUrl = (await this.platform.general()).siteUrl;
     const params = new URLSearchParams({ topup: result.status });
     if (result.amount) params.set('amount', String(result.amount));
     if (result.referenceId) params.set('ref', result.referenceId);
@@ -5277,7 +5297,8 @@ export class ManagementService {
       return { ...base, status: 'failed' as const };
     };
     if (status !== 'OK') return markFailed('Gateway cancelled payment');
-    if (topUp.provider === 'MOCK' && !this.mockPaymentsAllowed()) return markFailed('Mock payments are disabled');
+    const payment = await this.platform.payment();
+    if (topUp.provider === 'MOCK' && !payment.mock.allowed) return markFailed('Mock payments are disabled');
     if (Date.now() - topUp.createdAt.getTime() > ManagementService.WALLET_TOP_UP_EXPIRY_MS) {
       return markFailed('Payment session expired');
     }
@@ -5285,9 +5306,9 @@ export class ManagementService {
     let referenceId = `MOCK-${randomBytes(6).toString('hex').toUpperCase()}`;
     let providerStatus: Record<string, unknown> = { mode: 'mock' };
     if (topUp.provider === 'ZARINPAL') {
-      const merchantId = this.config.get<string>('ZARINPAL_MERCHANT_ID');
+      const merchantId = payment.zarinpal.merchantId;
       if (!merchantId) throw new BadRequestException('ZarinPal is not configured');
-      const response = await fetch(`${this.zarinpalBaseUrl()}/pg/v4/payment/verify.json`, {
+      const response = await fetch(`${payment.zarinpal.baseUrl}/pg/v4/payment/verify.json`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ merchant_id: merchantId, amount, authority }),
@@ -5340,33 +5361,6 @@ export class ManagementService {
       await this.safeSendSms(topUp.initiatedBy.phoneNumber, 'WALLET_TOP_UP', [topUp.factory.name, this.formatRial(amount), referenceId, this.formatRial(credited)]);
     }
     return { ...base, status: 'success' as const, referenceId };
-  }
-
-  private mockPaymentsAllowed() {
-    return this.config.get<string>('NODE_ENV') !== 'production' || this.config.get<string>('PAYMENT_ALLOW_MOCK') === 'true';
-  }
-
-  private paymentProvider(): 'mock' | 'zarinpal' {
-    return (this.config.get<string>('PAYMENT_PROVIDER', 'mock') || 'mock').toLowerCase() === 'zarinpal' ? 'zarinpal' : 'mock';
-  }
-
-  private zarinpalBaseUrl() {
-    return this.config.get<string>('ZARINPAL_SANDBOX', 'true') === 'true' ? 'https://sandbox.zarinpal.com' : 'https://payment.zarinpal.com';
-  }
-
-  private walletCallbackUrl() {
-    const explicit = this.config.get<string>('ZARINPAL_WALLET_CALLBACK_URL');
-    if (explicit) return explicit;
-    const invoiceCallback = this.config.get<string>('ZARINPAL_CALLBACK_URL');
-    let origin = 'http://localhost:3000';
-    if (invoiceCallback) {
-      try {
-        origin = new URL(invoiceCallback).origin;
-      } catch {
-        /* keep default */
-      }
-    }
-    return `${origin}/api/v1/wallet/payment/callback`;
   }
 
   private formatRial(value: number) {
@@ -6793,7 +6787,7 @@ export class ManagementService {
     return updated;
   }
 
-  private paymentResponse(authority: string, paymentUrl?: string) { const callback = this.config.get<string>('ZARINPAL_CALLBACK_URL') || 'http://localhost:3000/api/v1/invoices/payment/callback'; return { authority, paymentUrl: paymentUrl || `${callback}?Authority=${authority}&Status=OK` }; }
+  private paymentResponse(payment: EffectivePayment, authority: string, paymentUrl?: string) { return { authority, paymentUrl: paymentUrl || `${payment.invoiceCallbackUrl}?Authority=${authority}&Status=OK` }; }
   private text(value: unknown, field: string) { if (typeof value !== 'string' || !value.trim()) throw new BadRequestException(`${field} is required`); }
 
   /** Calendar days past dueDate (UTC date-only). Due day itself is not late. */

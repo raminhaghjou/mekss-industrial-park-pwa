@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit.service';
 import { PrismaService } from '../prisma.service';
 import { SecretBox } from '../secret-box';
-import { PATTERN_TEMPLATE_KEYS, SMS_TEMPLATES, SmsTemplateKey, patternEnvKey } from './sms-templates';
+import { PATTERN_TEMPLATE_KEYS, SMS_TEMPLATES, SMS_TEMPLATE_KEYS, SmsTemplateKey, patternEnvKey, smsTemplateTextProblem } from './sms-templates';
 
 export const SMS_PROVIDERS = ['melipayamak', 'kavenegar', 'mock'] as const;
 export type SmsProvider = (typeof SMS_PROVIDERS)[number];
@@ -22,6 +22,8 @@ interface StoredSmsSettings {
     /** Pattern code (bodyId) per message template; missing = plain text from the sender line. */
     patterns?: Partial<Record<SmsTemplateKey, string | null>>;
   };
+  /** Wording edited in the panel per template; missing = the built-in text. */
+  texts?: Partial<Record<SmsTemplateKey, string | null>>;
 }
 
 export interface EffectiveSmsSettings {
@@ -39,6 +41,8 @@ export interface EffectiveSmsSettings {
     passwordUnreadable: boolean;
   };
   kavenegarConfigured: boolean;
+  /** Panel-edited wording per template (only the ones that differ from the built-in text). */
+  texts: Partial<Record<SmsTemplateKey, string>>;
 }
 
 export interface SmsSettingsUpdate {
@@ -51,6 +55,8 @@ export interface SmsSettingsUpdate {
   melipayamakOtpBodyId?: string | null;
   /** Per-template pattern codes; a key set to null/empty clears it, a missing key keeps it. */
   melipayamakPatterns?: Partial<Record<SmsTemplateKey, string | null>>;
+  /** Per-template wording; null/empty restores the built-in text, a missing key keeps it. */
+  templateTexts?: Partial<Record<SmsTemplateKey, string | null>>;
 }
 
 /**
@@ -113,7 +119,10 @@ export class SmsSettingsService {
       kavenegar: { configured: settings.kavenegarConfigured },
       encryptionKeySource: this.keySource,
       // The exact wording to register in the Melipayamak panel for each pattern.
-      templates: Object.entries(SMS_TEMPLATES).map(([key, template]) => ({ key, ...template })),
+      templates: Object.entries(SMS_TEMPLATES).map(([key, template]) => {
+        const custom = settings.texts[key as SmsTemplateKey];
+        return { key, ...template, defaultText: template.text, text: custom || template.text, customized: Boolean(custom) };
+      }),
     };
   }
 
@@ -158,6 +167,7 @@ export class SmsSettingsService {
         otpBodyId: clean(input.melipayamakOtpBodyId, prev.otpBodyId),
         patterns: this.mergePatterns(prev.patterns, input.melipayamakPatterns),
       },
+      texts: this.mergeTexts(current.texts, input.templateTexts),
     };
     const value = next as unknown as Prisma.InputJsonValue;
     await this.prisma.appSetting.upsert({
@@ -178,6 +188,7 @@ export class SmsSettingsService {
         otpBodyId: next.melipayamak?.otpBodyId ?? null,
         patterns: next.melipayamak?.patterns ?? {},
         apiKeyChanged: Boolean(password) || Boolean(input.clearMelipayamakPassword),
+        customizedTexts: Object.keys(next.texts ?? {}),
       },
     });
     return this.view();
@@ -192,6 +203,22 @@ export class SmsSettingsService {
       const value = input && Object.prototype.hasOwnProperty.call(input, key) ? input[key] : previous?.[key];
       const clean = typeof value === 'string' ? value.trim() : '';
       if (clean) out[key] = clean;
+    }
+    return out;
+  }
+
+  private mergeTexts(
+    previous: Partial<Record<SmsTemplateKey, string | null>> | undefined,
+    input: Partial<Record<SmsTemplateKey, string | null>> | undefined,
+  ): Partial<Record<SmsTemplateKey, string>> {
+    const out: Partial<Record<SmsTemplateKey, string>> = {};
+    for (const key of SMS_TEMPLATE_KEYS) {
+      const value = input && Object.prototype.hasOwnProperty.call(input, key) ? input[key] : previous?.[key];
+      const clean = typeof value === 'string' ? value.trim() : '';
+      if (!clean || clean === SMS_TEMPLATES[key].text) continue;
+      const problem = smsTemplateTextProblem(key, clean);
+      if (problem) throw new BadRequestException(`${SMS_TEMPLATES[key].title}: ${problem}`);
+      out[key] = clean;
     }
     return out;
   }
@@ -260,6 +287,17 @@ export class SmsSettingsService {
         passwordUnreadable,
       },
       kavenegarConfigured: Boolean(env('KAVEH_NEGAR_API_KEY')),
+      texts: this.validTexts(stored.texts),
     };
+  }
+
+  /** A stored wording that no longer fits its template (e.g. after an upgrade) is ignored. */
+  private validTexts(texts: StoredSmsSettings['texts']): Partial<Record<SmsTemplateKey, string>> {
+    const out: Partial<Record<SmsTemplateKey, string>> = {};
+    for (const key of SMS_TEMPLATE_KEYS) {
+      const text = typeof texts?.[key] === 'string' ? (texts[key] as string).trim() : '';
+      if (text && !smsTemplateTextProblem(key, text)) out[key] = text;
+    }
+    return out;
   }
 }

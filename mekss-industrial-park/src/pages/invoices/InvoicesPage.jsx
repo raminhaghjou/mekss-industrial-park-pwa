@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Card, CardContent, Table, TableContent, TableHeader, TableColumn, TableBody, TableRow, TableCell,
   Chip, Skeleton, Alert, AlertContent, AlertTitle, AlertDescription, Button, Input, Label,
@@ -37,6 +37,24 @@ export const InvoicesPage = () => {
   const { user } = useAuth();
   const { showNotification } = useNotification();
   const canPay = canPayRoles.has(user?.role);
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Back from the payment gateway: say how it went once, then clean the address.
+  useEffect(() => {
+    const outcome = searchParams.get('payment');
+    if (outcome !== 'success' && outcome !== 'failed') return;
+    const ref = searchParams.get('ref');
+    if (outcome === 'success') {
+      showNotification(`پرداخت انجام شد${ref ? ` (کد پیگیری ${ref})` : ''} و پس از تایید مدیر شهرک، قبض پرداخت‌شده ثبت می‌شود.`, 'success');
+    } else {
+      showNotification('پرداخت انجام نشد یا لغو شد. در صورت کسر مبلغ، طی ۷۲ ساعت به حساب شما برمی‌گردد.', 'error');
+    }
+    queryClient.invalidateQueries({ queryKey: ['invoices'] });
+    const next = new URLSearchParams(searchParams);
+    ['payment', 'invoiceId', 'ref'].forEach((key) => next.delete(key));
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, showNotification, queryClient]);
   const [status, setStatus] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');

@@ -5,8 +5,8 @@ export const envFlag = (value: string | boolean | undefined | null): boolean =>
   typeof value === 'boolean' ? value : /^(1|true|yes|on)$/i.test(String(value ?? '').trim());
 
 /**
- * Optional product modules switched from .env. A disabled module is not even registered,
- * so its routes answer 404 and nothing of it runs.
+ * Optional product modules: the `.env` switch is the default, the super admin can override it in
+ * the panel (see PlatformSettingsService); a disabled module's routes answer 404.
  */
 export const FEATURE_FLAGS = {
   /** General assemblies of the service company (سامانه مجامع). */

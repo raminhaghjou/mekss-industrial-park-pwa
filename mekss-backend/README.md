@@ -248,7 +248,7 @@ npm run test:cov
 | `ANPR_MODEL_DIR` | ONNX models for engine B | `./models/iran-plate` |
 | `ANPR_AUDIT_IMAGES` | Store plate-read frames in MinIO | `true` |
 | `ANPR_AUDIT_RETENTION_DAYS` / `ANPR_AUDIT_ROW_RETENTION_DAYS` | Image / row retention | `90` / `365` |
-| `ASSEMBLIES_ENABLED` | Switches the general-assemblies module (سامانه مجامع) on or off; off = routes 404 and UI hidden. See `docs/ASSEMBLIES.md` | `false` |
+| `ASSEMBLIES_ENABLED` | Default for the general-assemblies switch (سامانه مجامع); the super admin overrides it in Settings without a restart; off = routes 404 and UI hidden. See `docs/ASSEMBLIES.md` | `false` |
 | `MELIPAYAMAK_PATTERN_<KEY>` | Optional Melipayamak pattern code (bodyId) per message; the admin panel (Settings → SMS) takes precedence. Texts and keys: `docs/SMS-TEMPLATES.md` | empty (text from the sender line) |
 | `ASSEMBLY_PORTAL_TTL_HOURS` | Maximum lifetime of an assembly SMS sign-in (also ends with the session) | `12` |
 | `MEKSS_ADMIN_PHONE` / `MEKSS_ADMIN_PASSWORD` / `MEKSS_ADMIN_NAME` / `MEKSS_ADMIN_EMAIL` | First-run super admin, created by `prisma/bootstrap.ts` (run by the compose `migrate` service) only while no active super admin exists; empty password = one-time temporary password in the `migrate` log. Reset: `prisma/bootstrap.ts admin` | empty (no admin created) |

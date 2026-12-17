@@ -169,8 +169,28 @@ export const smsArgs = (key: SmsTemplateKey, args: ReadonlyArray<string | number
   });
 };
 
-/** The plain-text form of a template (dedicated line, Kavenegar, logs). */
-export const renderSmsTemplate = (key: SmsTemplateKey, args: ReadonlyArray<string | number | null | undefined>): string => {
+/**
+ * The plain-text form of a template (dedicated line, Kavenegar, logs). `text` is the wording the
+ * super admin saved in the panel, when it differs from the built-in one.
+ */
+export const renderSmsTemplate = (key: SmsTemplateKey, args: ReadonlyArray<string | number | null | undefined>, text?: string | null): string => {
   const values = smsArgs(key, args);
-  return SMS_TEMPLATES[key].text.replace(/\{(\d+)\}/g, (_, index: string) => values[Number(index)] ?? '');
+  return (text || SMS_TEMPLATES[key].text).replace(/\{(\d+)\}/g, (_, index: string) => values[Number(index)] ?? '');
+};
+
+export const SMS_TEMPLATE_TEXT_MAX = 500;
+
+/**
+ * Why a panel-edited wording cannot replace a template, or null when it can: it must use every
+ * variable of the template ({0}..{n-1}) and no other, so no value is silently dropped or invented.
+ */
+export const smsTemplateTextProblem = (key: SmsTemplateKey, text: string): string | null => {
+  const clean = text.trim();
+  if (!clean) return 'متن پیامک نمی‌تواند خالی باشد';
+  if (clean.length > SMS_TEMPLATE_TEXT_MAX) return `متن پیامک حداکثر ${SMS_TEMPLATE_TEXT_MAX} نویسه است`;
+  const expected = SMS_TEMPLATES[key].variables.length;
+  const used = new Set([...clean.matchAll(/\{(\d+)\}/g)].map((m) => Number(m[1])));
+  for (const index of used) if (index >= expected) return `متغیر {${index}} در این پیامک وجود ندارد`;
+  for (let index = 0; index < expected; index += 1) if (!used.has(index)) return `متغیر {${index}} (${SMS_TEMPLATES[key].variables[index]}) در متن نیامده است`;
+  return null;
 };

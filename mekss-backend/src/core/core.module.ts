@@ -10,6 +10,7 @@ import { JwtAuthGuard, RolesGuard } from './auth.guard';
 import { PrismaService } from './prisma.service';
 import { SmsGateway } from './sms.gateway';
 import { SmsSettingsService } from './sms/sms-settings.service';
+import { PlatformSettingsService } from './platform-settings.service';
 import { ManagementController, PaymentCallbackController, WalletPaymentCallbackController } from './management.controller';
 import { ManagementService } from './management.service';
 import { ApiExceptionFilter } from './api-exception.filter';
@@ -42,6 +43,7 @@ import { FeaturesController } from './features.controller';
     AuditService,
     AuthService,
     SmsSettingsService,
+    PlatformSettingsService,
     SmsGateway,
     ManagementService,
     StorageService,
@@ -54,6 +56,6 @@ import { FeaturesController } from './features.controller';
     RolesGuard,
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
   ],
-  exports: [PrismaService, AuditService, JwtAuthGuard, RolesGuard, StorageService, FilesService, GatePassEvents, ManagementService, JwtModule, SmsGateway, RateLimitService],
+  exports: [PrismaService, AuditService, JwtAuthGuard, RolesGuard, StorageService, FilesService, GatePassEvents, ManagementService, JwtModule, SmsGateway, RateLimitService, PlatformSettingsService],
 })
 export class CoreModule {}

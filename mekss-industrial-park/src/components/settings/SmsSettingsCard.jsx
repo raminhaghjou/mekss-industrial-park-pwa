@@ -12,14 +12,15 @@ import {
   Label,
   Separator,
   Spinner,
+  TextArea,
 } from '@heroui/react';
-import { MessageSquareText } from 'lucide-react';
+import { MessageSquareText, PencilLine, RotateCcw } from 'lucide-react';
 import { smsApi } from '../../services/api/sms.api';
 import { PasswordInput } from '../common/PasswordInput';
 import { useNotification } from '../../providers/NotificationProvider';
 import { getErrorMessage } from '../../utils/apiError';
 import { toAsciiDigits } from '../../utils/digits';
-import { buildSmsSettingsPayload, isMobileNumber } from '../../utils/smsSettings';
+import { buildSmsSettingsPayload, buildTemplateTextsPayload, isMobileNumber, templateTextProblem } from '../../utils/smsSettings';
 
 const PROVIDERS = [
   { id: 'melipayamak', label: 'ملی پیامک' },
@@ -35,23 +36,59 @@ const panelPatterns = (m) =>
     (m.patternKeys || []).map((key) => [key, m.patternSources?.[key] === 'database' ? m.patterns?.[key] || '' : '']),
   );
 
-const PatternRow = ({ template, value, envValue, onChange, onTest, canTest, testing }) => {
+const PatternRow = ({ template, value, envValue, onChange, text, onTextChange, onTest, canTest, testing }) => {
   const { showNotification } = useNotification();
+  const [editing, setEditing] = useState(false);
+  const defaultText = template.defaultText ?? template.text;
+  const customized = text.trim() !== defaultText;
+  const problem = templateTextProblem(template, text);
   const copy = () =>
-    navigator.clipboard?.writeText(template.text).then(
+    navigator.clipboard?.writeText(text).then(
       () => showNotification('متن الگو کپی شد', 'success'),
       () => showNotification('کپی متن ناموفق بود', 'error'),
     );
   return (
     <li className="flex flex-col gap-2 rounded-xl border border-default-200 p-3 dark:border-white/10" data-testid={`sms-pattern-${template.key}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-foreground">{template.title}</span>
+        <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          {template.title}
+          {customized && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">متن سفارشی</span>}
+        </span>
         <code className="text-[11px] text-foreground-500" dir="ltr">{template.key}</code>
       </div>
-      <p className="whitespace-pre-wrap rounded-lg bg-default-100 p-2 text-sm leading-7 text-foreground-700 dark:bg-white/5">{template.text}</p>
+      {editing ? (
+        <div className="flex flex-col gap-2">
+          <TextArea
+            aria-label={`متن پیامک: ${template.title}`}
+            rows={3}
+            value={text}
+            onChange={(e) => onTextChange(e.target.value)}
+            className="rounded-xl text-sm leading-7"
+          />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-foreground-500">افزودن متغیر:</span>
+            {template.variables.map((name, index) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => onTextChange(`${text}{${index}}`)}
+                className="rounded-lg border border-default-300 px-2 py-0.5 text-xs text-foreground-600 transition hover:border-primary hover:text-primary"
+              >
+                {`{${index}}`} {name}
+              </button>
+            ))}
+          </div>
+          {problem && <p className="text-xs font-semibold text-danger-600">{problem}</p>}
+        </div>
+      ) : (
+        <p className="whitespace-pre-wrap rounded-lg bg-default-100 p-2 text-sm leading-7 text-foreground-700 dark:bg-white/5">{text}</p>
+      )}
       <p className="text-xs text-foreground-500">
         متغیرها: {template.variables.map((name, index) => `{${index}} ${name}`).join('، ')}
       </p>
+      {customized && value && (
+        <p className="text-xs text-warning-700">متن تغییر کرده است: الگوی جدید را با همین متن در ملی پیامک ثبت و کد تازه را اینجا وارد کنید؛ تا آن زمان ارسال با الگوی قبلی انجام می‌شود.</p>
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <div className="w-full sm:w-44">
           <Input
@@ -64,6 +101,14 @@ const PatternRow = ({ template, value, envValue, onChange, onTest, canTest, test
             className="rounded-xl"
           />
         </div>
+        <Button type="button" size="sm" variant="tertiary" onPress={() => setEditing((on) => !on)}>
+          <PencilLine className="h-3.5 w-3.5" /> {editing ? 'بستن ویرایش' : 'ویرایش متن'}
+        </Button>
+        {customized && (
+          <Button type="button" size="sm" variant="tertiary" onPress={() => onTextChange(defaultText)}>
+            <RotateCcw className="h-3.5 w-3.5" /> متن پیش‌فرض
+          </Button>
+        )}
         <Button type="button" size="sm" variant="tertiary" onPress={copy}>کپی متن</Button>
         <Button type="button" size="sm" variant="secondary" isDisabled={!canTest || testing} onPress={onTest}>ارسال آزمایشی</Button>
       </div>
@@ -85,6 +130,7 @@ const SmsSettingsForm = ({ settings }) => {
   const templates = settings.templates || [];
   const m = { ...(settings.melipayamak || {}), patternKeys: templates.filter((t) => t.key !== 'OTP').map((t) => t.key) };
   const initialPatterns = panelPatterns(m);
+  const initialTexts = Object.fromEntries(templates.map((t) => [t.key, t.text]));
   const [form, setForm] = useState({
     provider: settings.provider || 'melipayamak',
     username: m.username || '',
@@ -92,6 +138,7 @@ const SmsSettingsForm = ({ settings }) => {
     sender: m.sender || '',
     otpBodyId: m.otpBodyId || '',
     patterns: initialPatterns,
+    texts: initialTexts,
   });
   const [testPhone, setTestPhone] = useState('');
   const [testResult, setTestResult] = useState(null);
@@ -103,7 +150,7 @@ const SmsSettingsForm = ({ settings }) => {
     setForm((f) => ({ ...f, password: '' }));
   };
   const save = useMutation({
-    mutationFn: () => smsApi.updateSettings(buildSmsSettingsPayload(form)),
+    mutationFn: () => smsApi.updateSettings({ ...buildSmsSettingsPayload(form), templateTexts: buildTemplateTextsPayload(templates, form.texts) }),
     onSuccess: (res) => {
       onSaved(res);
       showNotification('تنظیمات سامانه پیامک ذخیره شد', 'success');
@@ -136,8 +183,10 @@ const SmsSettingsForm = ({ settings }) => {
     || form.sender !== (m.sender || '')
     || form.otpBodyId !== (m.otpBodyId || '')
     || Object.keys(initialPatterns).some((key) => (form.patterns[key] || '') !== initialPatterns[key])
+    || templates.some((t) => (form.texts[t.key] ?? '').trim() !== (initialTexts[t.key] ?? '').trim())
     || Boolean(form.password.trim());
   const canTest = !dirty && isMobileNumber(testPhone);
+  const textProblems = templates.filter((t) => templateTextProblem(t, form.texts[t.key] ?? ''));
   const groups = templates.reduce((acc, template) => {
     (acc[template.group] ||= []).push(template);
     return acc;
@@ -209,11 +258,12 @@ const SmsSettingsForm = ({ settings }) => {
       {isMeli && templates.length > 0 && (
         <section className="flex flex-col gap-2" aria-labelledby="sms-patterns-title">
           <h3 id="sms-patterns-title" className="text-sm font-bold text-foreground">
-            الگوهای پیامک (پترن خدماتی) — {registered.toLocaleString('fa-IR')} از {templates.length.toLocaleString('fa-IR')} ثبت شده
+            متن و الگوی پیامک‌ها (پترن خدماتی) — {registered.toLocaleString('fa-IR')} از {templates.length.toLocaleString('fa-IR')} ثبت شده
           </h3>
           <p className="text-xs leading-6 text-foreground-500">
             هر متن را دقیقاً همان‌طور که نوشته شده در پنل ملی پیامک (بخش «وب‌سرویس خدماتی») به‌عنوان الگو ثبت کنید و {'{0}'}، {'{1}'} و ... را همان متغیرها بگذارید.
             پس از تایید ملی پیامک، کد الگو (bodyId) را اینجا وارد و ذخیره کنید. پیامکی که کد الگو ندارد به‌صورت متنی از خط فرستنده ارسال می‌شود.
+            با «ویرایش متن» می‌توانید متن هر پیامک را تغییر دهید؛ همه متغیرهای آن باید در متن بمانند.
           </p>
           {Object.entries(groups).map(([group, items]) => (
             <details key={group} className="rounded-xl border border-default-200 dark:border-white/10" open={group === 'حساب کاربری'}>
@@ -230,6 +280,8 @@ const SmsSettingsForm = ({ settings }) => {
                     onChange={(value) =>
                       setForm((f) => (template.key === 'OTP' ? { ...f, otpBodyId: value } : { ...f, patterns: { ...f.patterns, [template.key]: value } }))
                     }
+                    text={form.texts[template.key] ?? ''}
+                    onTextChange={(value) => setForm((f) => ({ ...f, texts: { ...f.texts, [template.key]: value } }))}
                     canTest={canTest}
                     testing={test.isPending}
                     onTest={() => test.mutate(template.key === 'OTP' ? { kind: 'otp' } : { kind: 'template', template: template.key })}
@@ -252,7 +304,12 @@ const SmsSettingsForm = ({ settings }) => {
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" className="font-bold" isDisabled={busy || !dirty}>
+        {textProblems.length > 0 && (
+          <p className="w-full text-xs font-semibold text-danger-600">
+            متن {textProblems.map((t) => `«${t.title}»`).join('، ')} نیاز به اصلاح دارد.
+          </p>
+        )}
+        <Button type="submit" variant="primary" className="font-bold" isDisabled={busy || !dirty || textProblems.length > 0}>
           {save.isPending ? <Spinner size="sm" /> : 'ذخیره تنظیمات'}
         </Button>
         {isMeli && m.hasPassword && m.passwordSource === 'database' && (

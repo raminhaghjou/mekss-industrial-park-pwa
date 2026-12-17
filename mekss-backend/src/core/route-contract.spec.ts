@@ -67,13 +67,13 @@ const moduleName = (entry: unknown): string | undefined => {
 };
 
 describe('active backend route contract', () => {
-  it('keeps AppModule limited to configuration, the active CoreModule, the ANPR module and the feature-gated assemblies module', async () => {
+  it('keeps AppModule limited to configuration, the active CoreModule, the ANPR module and the assemblies module', async () => {
     const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, AppModule) as unknown[];
     const resolvedImports = await Promise.all(imports);
     const importedModuleNames = resolvedImports.map(moduleName).filter((name): name is string => Boolean(name)).sort();
 
-    // ConditionalModule wraps AssemblyModule: it is registered only when ASSEMBLIES_ENABLED is on.
-    expect(importedModuleNames).toEqual(['AnprModule', 'ConditionalModule', 'ConfigModule', 'CoreModule']);
+    // AssemblyModule is always loaded; AssembliesEnabledGuard answers 404 while it is switched off.
+    expect(importedModuleNames).toEqual(['AnprModule', 'AssemblyModule', 'ConfigModule', 'CoreModule']);
   });
 
   it('reads the assemblies switch strictly', () => {
@@ -206,6 +206,13 @@ describe('active backend route contract', () => {
         'GET /api/v1/requests',
         'GET /api/v1/settings/advertisement-featured',
         'GET /api/v1/settings/gate-pass-wallet',
+        'GET /api/v1/settings/payment',
+        'PUT /api/v1/settings/payment',
+        'GET /api/v1/settings/assemblies',
+        'PUT /api/v1/settings/assemblies',
+        'GET /api/v1/settings/general',
+        'PUT /api/v1/settings/general',
+        'GET /api/v1/public/site-info',
         'GET /api/v1/sms/health',
         'GET /api/v1/sms/settings',
         'PUT /api/v1/sms/settings',

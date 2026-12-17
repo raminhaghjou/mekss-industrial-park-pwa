@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
+import { SiteCredit } from '../common/SiteCredit';
 import { BackButton } from '../common/BackButton';
 
 const links = [
@@ -131,6 +132,9 @@ export const PublicShell = ({ children, bare = false }) => {
             <Link to="/sms-request" className="hover:text-[var(--color-brand)]">درخواست پیامکی</Link>
             <Link to="/login" className="hover:text-[var(--color-brand)]">ورود</Link>
           </div>
+        </div>
+        <div className="border-t border-[var(--color-border)] px-4 py-4">
+          <SiteCredit />
         </div>
       </footer>
     </div>

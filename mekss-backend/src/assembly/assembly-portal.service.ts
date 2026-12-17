@@ -1,18 +1,17 @@
-import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { AssemblyOtpPurpose, AssemblyStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomInt } from 'crypto';
 import { AuditService } from '../core/audit.service';
+import { PlatformSettingsService } from '../core/platform-settings.service';
 import { PrismaService } from '../core/prisma.service';
 import { SmsGateway } from '../core/sms.gateway';
 import { SmsTemplateKey } from '../core/sms/sms-templates';
 import { AssemblyActor, normalizePhone } from './assembly.types';
 
 const PORTAL_TOKEN_TYPE = 'assembly-portal';
-const OTP_TTL_MS = 5 * 60_000;
-const OTP_MAX_ATTEMPTS = 5;
 /** Assemblies in which a phone can still act (sign-in stays possible for the board until publication). */
 const ACTIVE_STATUSES: AssemblyStatus[] = [AssemblyStatus.ADMISSION, AssemblyStatus.IN_SESSION, AssemblyStatus.RECESS, AssemblyStatus.ENDED];
 /** A registered member (with or without an account) reaches their company's assemblies by phone, results included. */
@@ -33,16 +32,23 @@ export class AssemblyPortalService {
     private readonly config: ConfigService,
     private readonly sms: SmsGateway,
     private readonly audit: AuditService,
+    @Optional() private readonly settings?: PlatformSettingsService,
   ) {}
+
+  /** Code lifetime, wrong-code limit and portal session length, as set in the panel (Settings → مجامع). */
+  private async limits() {
+    const a = this.settings ? await this.settings.assemblies() : null;
+    return { otpTtlMs: (a?.otpTtlMinutes ?? 5) * 60_000, otpMaxAttempts: a?.otpMaxAttempts ?? 5, portalTtlMs: (a?.portalTtlHours ?? this.envTtlHours()) * 3_600_000 };
+  }
 
   private secret(): string {
     const base = this.config.get<string>('JWT_ACCESS_SECRET') || this.config.get<string>('JWT_SECRET') || 'development-only-change-me';
     return `${base}:assembly-portal`;
   }
 
-  private ttlMs(): number {
+  private envTtlHours(): number {
     const hours = Number(this.config.get<string>('ASSEMBLY_PORTAL_TTL_HOURS', '12'));
-    return (Number.isFinite(hours) && hours > 0 ? hours : 12) * 3_600_000;
+    return Number.isFinite(hours) && hours > 0 ? hours : 12;
   }
 
   /**
@@ -88,15 +94,16 @@ export class AssemblyPortalService {
     message?: { key: SmsTemplateKey; args: string[] },
   ): Promise<{ expiresIn: number }> {
     const phone = normalizePhone(phoneInput);
+    const { otpTtlMs } = await this.limits();
     const code = randomInt(100000, 1000000).toString();
     const codeHash = await bcrypt.hash(code, 10);
     await this.prisma.$transaction([
       this.prisma.assemblyOtpChallenge.updateMany({ where: { phoneNumber: phone, purpose, subjectId, consumedAt: null }, data: { consumedAt: new Date() } }),
-      this.prisma.assemblyOtpChallenge.create({ data: { phoneNumber: phone, purpose, subjectId, codeHash, expiresAt: new Date(Date.now() + OTP_TTL_MS) } }),
+      this.prisma.assemblyOtpChallenge.create({ data: { phoneNumber: phone, purpose, subjectId, codeHash, expiresAt: new Date(Date.now() + otpTtlMs) } }),
     ]);
     if (purpose === AssemblyOtpPurpose.PORTAL_LOGIN || !message) await this.sms.sendOtp(phone, code);
     else await this.sms.sendTemplate(phone, message.key, [...message.args, code]);
-    return { expiresIn: OTP_TTL_MS / 1000 };
+    return { expiresIn: otpTtlMs / 1000 };
   }
 
   /** Consumes a code once; wrong attempts are counted and the code dies after the limit. */
@@ -106,7 +113,7 @@ export class AssemblyPortalService {
       where: { phoneNumber: phone, purpose, subjectId, consumedAt: null, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },
     });
-    if (!challenge || challenge.attempts >= OTP_MAX_ATTEMPTS) throw new BadRequestException('کد تأیید نامعتبر یا منقضی است');
+    if (!challenge || challenge.attempts >= (await this.limits()).otpMaxAttempts) throw new BadRequestException('کد تأیید نامعتبر یا منقضی است');
     if (!(await bcrypt.compare(String(code ?? '').trim(), challenge.codeHash))) {
       await this.prisma.assemblyOtpChallenge.updateMany({ where: { id: challenge.id, attempts: challenge.attempts }, data: { attempts: { increment: 1 } } });
       throw new BadRequestException('کد تأیید نامعتبر یا منقضی است');
@@ -119,7 +126,7 @@ export class AssemblyPortalService {
     const phone = normalizePhone(phoneInput);
     // Same answer whether or not the phone takes part anywhere, so numbers cannot be probed.
     const assemblies = await this.assembliesForPhone(phone);
-    if (!assemblies.length) return { expiresIn: OTP_TTL_MS / 1000 };
+    if (!assemblies.length) return { expiresIn: (await this.limits()).otpTtlMs / 1000 };
     return this.issueCode(phone, AssemblyOtpPurpose.PORTAL_LOGIN, null);
   }
 
@@ -130,12 +137,13 @@ export class AssemblyPortalService {
     if (!assemblies.length) throw new NotFoundException('این شماره در مجمع فعالی نقش یا نمایندگی ندارد');
     const target = assemblyId ? assemblies.find((item) => item.id === assemblyId) : assemblies[0];
     if (!target) throw new NotFoundException('این شماره در مجمع انتخاب‌شده نقش یا نمایندگی ندارد');
+    const { portalTtlMs } = await this.limits();
     const session = await this.prisma.assemblyPortalSession.create({
-      data: { assemblyId: target.id, phone, expiresAt: new Date(Date.now() + this.ttlMs()) },
+      data: { assemblyId: target.id, phone, expiresAt: new Date(Date.now() + portalTtlMs) },
     });
     const token = await this.jwt.signAsync(
       { typ: PORTAL_TOKEN_TYPE, sub: session.id, asm: target.id, phone } satisfies PortalPayload,
-      { secret: this.secret(), expiresIn: Math.floor(this.ttlMs() / 1000) },
+      { secret: this.secret(), expiresIn: Math.floor(portalTtlMs / 1000) },
     );
     await this.audit.record({ actorIdentifier: `assembly-portal:${phone}`, action: 'ASSEMBLY_PORTAL_LOGIN', entity: 'Assembly', entityId: target.id, ...metadata });
     return { token, assembly: target, assemblies, expiresAt: session.expiresAt };

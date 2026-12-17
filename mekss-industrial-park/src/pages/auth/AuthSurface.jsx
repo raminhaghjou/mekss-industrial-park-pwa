@@ -1,3 +1,5 @@
+import { SiteCredit } from '../../components/common/SiteCredit';
+
 const AUTH_BG = '/pexels-hugo-guillemard-2158157486-35536997.jpg';
 
 export const AuthSurface = ({ children }) => (
@@ -19,8 +21,9 @@ export const AuthSurface = ({ children }) => (
 );
 
 export const AuthPanel = ({ children }) => (
-  <section className="w-full rounded-2xl bg-white px-5 py-7 text-slate-900 shadow-[0_24px_64px_rgba(0,0,0,0.38)] sm:px-6 sm:py-8 lg:min-h-dvh lg:rounded-none lg:px-11 lg:py-12 lg:shadow-[-18px_0_48px_rgba(0,0,0,0.28)]">
-    {children}
+  <section className="flex w-full flex-col rounded-2xl bg-white px-5 py-7 text-slate-900 shadow-[0_24px_64px_rgba(0,0,0,0.38)] sm:px-6 sm:py-8 lg:min-h-dvh lg:rounded-none lg:px-11 lg:py-12 lg:shadow-[-18px_0_48px_rgba(0,0,0,0.28)]">
+    <div className="flex-1">{children}</div>
+    <SiteCredit className="mt-6 !text-slate-500" />
   </section>
 );
 

@@ -27,7 +27,7 @@ const routeManifest = [
   { route: '/superadmin/parks', file: 'src/pages/superadmin/ManageParksPage.jsx', operations: ['list', 'create', 'edit', 'delete'] },
   { route: '/superadmin/users', file: 'src/pages/superadmin/ManageUsersPage.jsx', operations: ['search/list', 'create (missing)', 'edit', 'activate/deactivate', 'delete (missing)'] },
   { route: '/superadmin/advertisements', file: 'src/pages/superadmin/SuperAdminAdsPage.jsx', operations: ['pending/history list', 'park filter', 'view', 'approve', 'reject'] },
-  { route: '/superadmin/sms-config', file: 'src/pages/superadmin/SmsConfigPage.jsx', operations: ['edit secret fields', 'save'] },
+  { route: '/superadmin/settings', file: 'src/pages/superadmin/SystemSettingsPage.jsx', operations: ['edit secret fields', 'save'] },
 ];
 
 const dimensions = {

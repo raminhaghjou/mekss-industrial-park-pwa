@@ -1,16 +1,15 @@
 import { Controller, Get } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
-import { featureEnabled } from './features';
+import { PlatformSettingsService } from './platform-settings.service';
 
-/** Lets the PWA hide menus and routes of modules that are switched off in the backend .env. */
+/** Lets the PWA hide menus and routes of modules the super admin switched off. */
 @ApiTags('Features')
 @Controller('api/v1/features')
 export class FeaturesController {
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly settings: PlatformSettingsService) {}
 
   @Get()
-  features() {
-    return { assemblies: featureEnabled(this.config, 'assemblies') };
+  async features() {
+    return { assemblies: (await this.settings.assemblies()).enabled };
   }
 }

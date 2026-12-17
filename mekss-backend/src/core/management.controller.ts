@@ -10,6 +10,7 @@ import { RATE_RULES, RateLimitService, clientIp } from './security/rate-limit.se
 import { IMPORT_MAX_FILE_BYTES } from './invoice-import';
 import { SmsGateway } from './sms.gateway';
 import { SmsSettingsService } from './sms/sms-settings.service';
+import { PlatformSettingsService } from './platform-settings.service';
 import {
   SmsTestDto,
   UpdateSmsSettingsDto,
@@ -35,6 +36,9 @@ import {
   PublicAdvertisementQueryDto,
   UpdateAdvertisementCategoryDto,
   UpdateAdvertisementFeaturedSettingDto,
+  UpdateAssemblySettingsDto,
+  UpdateGeneralSettingsDto,
+  UpdatePaymentSettingsDto,
   UpdateAdvertisementDto,
   CreateEmergencyDto,
   CreateFactoryDto,
@@ -90,7 +94,17 @@ export class ManagementController {
     private readonly smsConfig: SmsSettingsService,
     private readonly captcha: CaptchaService,
     private readonly rateLimit: RateLimitService,
+    private readonly platform: PlatformSettingsService,
   ) {}
+
+  @Get('settings/payment') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') paymentSettings() { return this.platform.paymentView(); }
+  @Put('settings/payment') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') updatePaymentSettings(@Req() req: AuthenticatedRequest, @Body() body: UpdatePaymentSettingsDto) { return this.platform.updatePayment(currentUser(req).id, body); }
+  @Get('settings/assemblies') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') assemblySettings() { return this.platform.assembliesView(); }
+  @Put('settings/assemblies') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') updateAssemblySettings(@Req() req: AuthenticatedRequest, @Body() body: UpdateAssemblySettingsDto) { return this.platform.updateAssemblies(currentUser(req).id, body); }
+  @Get('settings/general') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') generalSettings() { return this.platform.general(); }
+  @Put('settings/general') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') updateGeneralSettings(@Req() req: AuthenticatedRequest, @Body() body: UpdateGeneralSettingsDto) { return this.platform.updateGeneral(currentUser(req).id, body); }
+  @Public()
+  @Get('public/site-info') @ApiTags('Public') async siteInfo() { return { contact: (await this.platform.general()).contact }; }
 
   @Get('users/pending-registrations') @Roles(Role.SUPER_ADMIN, Role.PARK_MANAGER, Role.FACTORY_OWNER) @ApiTags('Users') pendingRegistrations(@Req() req: AuthenticatedRequest) { return this.management.pendingRegistrations(currentUser(req)); }
   @Post('users/:id/approve-registration') @Roles(Role.SUPER_ADMIN, Role.PARK_MANAGER, Role.FACTORY_OWNER) @ApiTags('Users') approveRegistration(@Req() req: AuthenticatedRequest, @Param() params: OpaqueIdParamDto, @Body() body: ApproveRegistrationDto) { return this.management.decideRegistration(currentUser(req), params.id, true, undefined, body.canApproveRequestTypes); }
@@ -308,9 +322,13 @@ export class ManagementController {
 export class PaymentCallbackController {
   constructor(private readonly management: ManagementService) {}
 
+  /** Gateway redirect target: records the payment once, then sends the payer back to the invoices page. */
   @Get('callback')
   @ApiTags('Invoices')
-  callback(@Query('Authority') authority: string, @Query('Status') status: string) { return this.management.verifyPayment(authority, status); }
+  async callback(@Query('Authority') authority: string, @Query('Status') status: string, @Res() res: Response) {
+    const target = await this.management.handleInvoicePaymentCallback(String(authority || ''), String(status || ''));
+    return res.redirect(302, target);
+  }
 }
 
 @Controller('api/v1/wallet/payment')

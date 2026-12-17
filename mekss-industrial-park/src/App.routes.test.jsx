@@ -61,6 +61,7 @@ const preservedRoutePaths = [
   'superadmin/advertisements',
   'superadmin/ad-categories',
   'superadmin/sms-config',
+  'superadmin/settings',
   'superadmin/banners',
   '*',
 ];

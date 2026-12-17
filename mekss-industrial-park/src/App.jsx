@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
@@ -7,74 +7,113 @@ import { ActiveFactoryProvider, useActiveFactory } from './providers/ActiveFacto
 import { NotificationProvider } from './providers/NotificationProvider';
 import { EmergencyAlarmProvider } from './providers/EmergencyAlarmProvider';
 import { ThemeProvider } from './providers/ThemeProvider';
-import { LoadingScreen } from './components/common/LoadingScreen';
+import { LoadingScreen, PageLoader } from './components/common/LoadingScreen';
 import { OfflineBanner } from './components/common/OfflineBanner';
 import { InstallPrompt } from './components/common/InstallPrompt';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { useFeatures } from './hooks/useFeatures';
 
-const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
-const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
-const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
-const LandingPage = lazy(() => import('./pages/public/LandingPage'));
-const AdsWallPage = lazy(() => import('./pages/advertisements/AdsWallPage'));
-const FeedbackPage = lazy(() => import('./pages/feedback/FeedbackPage'));
-const FactoryDirectoryPage = lazy(() => import('./pages/public/FactoryDirectoryPage'));
-const FactoryPublicDetailPage = lazy(() => import('./pages/public/FactoryPublicDetailPage'));
-const ShopsPage = lazy(() => import('./pages/public/ShopsPage'));
-const SmsRequestDemoPage = lazy(() => import('./pages/public/SmsRequestDemoPage'));
-const DashboardPage = lazy(() => import('./pages/dashboard/DashboardPage'));
-const RegisterFactoryPage = lazy(() => import('./pages/factory/RegisterFactoryPage'));
-const FactoryStaffPage = lazy(() => import('./pages/factory/FactoryStaffPage'));
-const FactoryWalletPage = lazy(() => import('./pages/factory/FactoryWalletPage'));
-const MarketRatesPage = lazy(() => import('./pages/market/MarketRatesPage'));
-const ScanQrPage = lazy(() => import('./pages/guard/ScanQrPage'));
-const ProfilePage = lazy(() => import('./pages/profile/ProfilePage'));
-const SettingsPage = lazy(() => import('./pages/settings/SettingsPage'));
-const AboutPage = lazy(() => import('./pages/AboutPage'));
-const GatePassesPage = lazy(() => import('./pages/gate-passes/GatePassesPage'));
-const InvoicesPage = lazy(() => import('./pages/invoices/InvoicesPage'));
-const InvoicePaymentPage = lazy(() => import('./pages/invoices/InvoicePaymentPage'));
-const MessagesPage = lazy(() => import('./pages/messages/MessagesPage'));
-const RequestsPage = lazy(() => import('./pages/requests/RequestsPage'));
-const NewRequestPage = lazy(() => import('./pages/requests/NewRequestPage'));
-const RequestToolsPage = lazy(() => import('./pages/requests/RequestToolsPage'));
-const AnnouncementsPage = lazy(() => import('./pages/announcements/AnnouncementsPage'));
-const AdvertisementsPage = lazy(() => import('./pages/advertisements/AdvertisementsPage'));
-const NewAdvertisementPage = lazy(() => import('./pages/advertisements/NewAdvertisementPage'));
-const EmergencyPage = lazy(() => import('./pages/emergency/EmergencyPage'));
-const ManageFactoriesPage = lazy(() => import('./pages/admin/ManageFactoriesPage'));
-const FinanceAccountingPage = lazy(() => import('./pages/admin/FinanceAccountingPage'));
-const CreateInvoicePage = lazy(() => import('./pages/admin/CreateInvoicePage'));
-const ApproveGatePassesPage = lazy(() => import('./pages/admin/ApproveGatePassesPage'));
-const ApproveRequestsPage = lazy(() => import('./pages/admin/ApproveRequestsPage'));
-const SendMessagePage = lazy(() => import('./pages/admin/SendMessagePage'));
-const ManageAnnouncementsPage = lazy(() => import('./pages/admin/ManageAnnouncementsPage'));
-const FeedbackInboxPage = lazy(() => import('./pages/admin/FeedbackInboxPage'));
-const ParkStaffPage = lazy(() => import('./pages/admin/ParkStaffPage'));
-const ApproveAdvertisementsPage = lazy(() => import('./pages/admin/ApproveAdvertisementsPage'));
-const ReportsPage = lazy(() => import('./pages/admin/ReportsPage'));
-const PendingRegistrationsPage = lazy(() => import('./pages/admin/PendingRegistrationsPage'));
-const GuardGatePassesPage = lazy(() => import('./pages/guard/GuardGatePassesPage'));
-const VerifyGatePassPage = lazy(() => import('./pages/guard/VerifyGatePassPage'));
-const GuardEmergencyPage = lazy(() => import('./pages/guard/GuardEmergencyPage'));
-const ManageParksPage = lazy(() => import('./pages/superadmin/ManageParksPage'));
-const ManageUsersPage = lazy(() => import('./pages/superadmin/ManageUsersPage'));
-const SuperAdminAdsPage = lazy(() => import('./pages/superadmin/SuperAdminAdsPage'));
-const ManageAdCategoriesPage = lazy(() => import('./pages/superadmin/ManageAdCategoriesPage'));
-const SmsConfigPage = lazy(() => import('./pages/superadmin/SmsConfigPage'));
-const ManageBannersPage = lazy(() => import('./pages/superadmin/ManageBannersPage'));
-const SelectFactoryPage = lazy(() => import('./pages/factory/SelectFactoryPage'));
-const AssembliesPage = lazy(() => import('./pages/assemblies/AssembliesPage'));
-const AssemblyCompaniesPage = lazy(() => import('./pages/assemblies/AssemblyCompaniesPage'));
-const AssemblyDetailPage = lazy(() => import('./pages/assemblies/AssemblyDetailPage'));
-const AssemblyHallPage = lazy(() => import('./pages/assemblies/AssemblyHallPage'));
-const AssemblyPortalPage = lazy(() => import('./pages/assemblies/AssemblyPortalPage'));
+/**
+ * Every page is its own chunk. Once someone is signed in, the chunks are fetched in the background
+ * while the browser is idle, so moving between pages is instant instead of waiting for the network
+ * (the service worker then keeps them across visits). The three heavy pages (camera OCR, charts)
+ * load on demand.
+ */
+const pageLoaders = [];
+const lazyPage = (load, { preload = true } = {}) => {
+  if (preload) pageLoaders.push(load);
+  return lazy(load);
+};
 
-const queryClient = new QueryClient({ 
-  defaultOptions: { 
-    queries: { retry: 1, refetchOnWindowFocus: false } 
-  } 
+const preloadPages = async () => {
+  const connection = typeof navigator !== 'undefined' ? /** @type {any} */ (navigator).connection : undefined;
+  if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || '')) return;
+  for (let index = 0; index < pageLoaders.length; index += 4) {
+    await Promise.allSettled(pageLoaders.slice(index, index + 4).map((load) => load()));
+  }
+};
+
+const whenIdle = (callback) => {
+  if (typeof window === 'undefined') return () => {};
+  const w = /** @type {any} */ (window);
+  if (typeof w.requestIdleCallback === 'function') {
+    const id = w.requestIdleCallback(callback, { timeout: 3000 });
+    return () => w.cancelIdleCallback(id);
+  }
+  const id = w.setTimeout(callback, 1200);
+  return () => w.clearTimeout(id);
+};
+
+const PagePreloader = () => {
+  const { user } = useAuth();
+  useEffect(() => (user ? whenIdle(() => { preloadPages(); }) : undefined), [user]);
+  return null;
+};
+
+const LoginPage = lazyPage(() => import('./pages/auth/LoginPage'));
+const RegisterPage = lazyPage(() => import('./pages/auth/RegisterPage'));
+const ForgotPasswordPage = lazyPage(() => import('./pages/auth/ForgotPasswordPage'));
+const LandingPage = lazyPage(() => import('./pages/public/LandingPage'));
+const AdsWallPage = lazyPage(() => import('./pages/advertisements/AdsWallPage'));
+const FeedbackPage = lazyPage(() => import('./pages/feedback/FeedbackPage'));
+const FactoryDirectoryPage = lazyPage(() => import('./pages/public/FactoryDirectoryPage'));
+const FactoryPublicDetailPage = lazyPage(() => import('./pages/public/FactoryPublicDetailPage'));
+const ShopsPage = lazyPage(() => import('./pages/public/ShopsPage'));
+const SmsRequestDemoPage = lazyPage(() => import('./pages/public/SmsRequestDemoPage'));
+const DashboardPage = lazyPage(() => import('./pages/dashboard/DashboardPage'));
+const RegisterFactoryPage = lazyPage(() => import('./pages/factory/RegisterFactoryPage'));
+const FactoryStaffPage = lazyPage(() => import('./pages/factory/FactoryStaffPage'));
+const FactoryWalletPage = lazyPage(() => import('./pages/factory/FactoryWalletPage'));
+const MarketRatesPage = lazyPage(() => import('./pages/market/MarketRatesPage'), { preload: false });
+const ScanQrPage = lazyPage(() => import('./pages/guard/ScanQrPage'), { preload: false });
+const ProfilePage = lazyPage(() => import('./pages/profile/ProfilePage'));
+const SettingsPage = lazyPage(() => import('./pages/settings/SettingsPage'));
+const AboutPage = lazyPage(() => import('./pages/AboutPage'));
+const GatePassesPage = lazyPage(() => import('./pages/gate-passes/GatePassesPage'));
+const InvoicesPage = lazyPage(() => import('./pages/invoices/InvoicesPage'));
+const InvoicePaymentPage = lazyPage(() => import('./pages/invoices/InvoicePaymentPage'));
+const MessagesPage = lazyPage(() => import('./pages/messages/MessagesPage'));
+const RequestsPage = lazyPage(() => import('./pages/requests/RequestsPage'));
+const NewRequestPage = lazyPage(() => import('./pages/requests/NewRequestPage'));
+const RequestToolsPage = lazyPage(() => import('./pages/requests/RequestToolsPage'));
+const AnnouncementsPage = lazyPage(() => import('./pages/announcements/AnnouncementsPage'));
+const AdvertisementsPage = lazyPage(() => import('./pages/advertisements/AdvertisementsPage'));
+const NewAdvertisementPage = lazyPage(() => import('./pages/advertisements/NewAdvertisementPage'));
+const EmergencyPage = lazyPage(() => import('./pages/emergency/EmergencyPage'));
+const ManageFactoriesPage = lazyPage(() => import('./pages/admin/ManageFactoriesPage'));
+const FinanceAccountingPage = lazyPage(() => import('./pages/admin/FinanceAccountingPage'));
+const CreateInvoicePage = lazyPage(() => import('./pages/admin/CreateInvoicePage'));
+const ApproveGatePassesPage = lazyPage(() => import('./pages/admin/ApproveGatePassesPage'));
+const ApproveRequestsPage = lazyPage(() => import('./pages/admin/ApproveRequestsPage'));
+const SendMessagePage = lazyPage(() => import('./pages/admin/SendMessagePage'));
+const ManageAnnouncementsPage = lazyPage(() => import('./pages/admin/ManageAnnouncementsPage'));
+const FeedbackInboxPage = lazyPage(() => import('./pages/admin/FeedbackInboxPage'));
+const ParkStaffPage = lazyPage(() => import('./pages/admin/ParkStaffPage'));
+const ApproveAdvertisementsPage = lazyPage(() => import('./pages/admin/ApproveAdvertisementsPage'));
+const ReportsPage = lazyPage(() => import('./pages/admin/ReportsPage'), { preload: false });
+const PendingRegistrationsPage = lazyPage(() => import('./pages/admin/PendingRegistrationsPage'));
+const GuardGatePassesPage = lazyPage(() => import('./pages/guard/GuardGatePassesPage'));
+const VerifyGatePassPage = lazyPage(() => import('./pages/guard/VerifyGatePassPage'));
+const GuardEmergencyPage = lazyPage(() => import('./pages/guard/GuardEmergencyPage'));
+const ManageParksPage = lazyPage(() => import('./pages/superadmin/ManageParksPage'));
+const ManageUsersPage = lazyPage(() => import('./pages/superadmin/ManageUsersPage'));
+const SuperAdminAdsPage = lazyPage(() => import('./pages/superadmin/SuperAdminAdsPage'));
+const ManageAdCategoriesPage = lazyPage(() => import('./pages/superadmin/ManageAdCategoriesPage'));
+const SystemSettingsPage = lazyPage(() => import('./pages/superadmin/SystemSettingsPage'));
+const ManageBannersPage = lazyPage(() => import('./pages/superadmin/ManageBannersPage'));
+const SelectFactoryPage = lazyPage(() => import('./pages/factory/SelectFactoryPage'));
+const AssembliesPage = lazyPage(() => import('./pages/assemblies/AssembliesPage'));
+const AssemblyCompaniesPage = lazyPage(() => import('./pages/assemblies/AssemblyCompaniesPage'));
+const AssemblyDetailPage = lazyPage(() => import('./pages/assemblies/AssemblyDetailPage'));
+const AssemblyHallPage = lazyPage(() => import('./pages/assemblies/AssemblyHallPage'));
+const AssemblyPortalPage = lazyPage(() => import('./pages/assemblies/AssemblyPortalPage'));
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    // Data fetched in the last 30 s is shown at once when a page is opened again (and refreshed in
+    // the background after that); mutations invalidate what they change.
+    queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 30_000 },
+  },
 });
 
 const ProtectedRoute = ({ children }) => {
@@ -96,7 +135,7 @@ const AdminHostRoute = ({ children }) => {
 /** Optional modules switched off in the backend .env do not exist in the UI either. */
 const FeatureRoute = ({ feature, children }) => {
   const { features, isLoading } = useFeatures();
-  if (isLoading) return <LoadingScreen />;
+  if (isLoading) return <PageLoader />;
   return features[feature] ? children : <Navigate to="/dashboard" replace />;
 };
 
@@ -353,9 +392,15 @@ function AppRoutes() {
             <ManageAdCategoriesPage />
           </RoleRoute>
         } />
+        <Route path="superadmin/settings" element={
+          <RoleRoute roles={['SUPER_ADMIN']}>
+            <SystemSettingsPage />
+          </RoleRoute>
+        } />
+        {/* Older link to the SMS page: same settings center, SMS tab. */}
         <Route path="superadmin/sms-config" element={
           <RoleRoute roles={['SUPER_ADMIN']}>
-            <SmsConfigPage />
+            <SystemSettingsPage defaultTab="sms" />
           </RoleRoute>
         } />
         <Route path="superadmin/banners" element={
@@ -378,6 +423,7 @@ export default function App() {
           <OfflineBanner />
           <Router>
             <AuthProvider>
+              <PagePreloader />
               <Suspense fallback={<LoadingScreen />}>
                 <AppRoutes />
               </Suspense>

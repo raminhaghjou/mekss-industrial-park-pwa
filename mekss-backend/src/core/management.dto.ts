@@ -627,6 +627,19 @@ export class SmsPatternMapConstraint implements ValidatorConstraintInterface {
   }
 }
 
+@ValidatorConstraint({ name: 'smsTextMap' })
+export class SmsTextMapConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    return Object.entries(value as Record<string, unknown>).every(([key, text]) =>
+      (SMS_TEMPLATE_KEYS as string[]).includes(key) && (text === null || (typeof text === 'string' && text.length <= 600)));
+  }
+
+  defaultMessage(): string {
+    return 'متن پیامک نامعتبر است';
+  }
+}
+
 export class UpdateSmsSettingsDto {
   @IsIn(['melipayamak', 'kavenegar', 'mock']) provider!: 'melipayamak' | 'kavenegar' | 'mock';
   @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(100) @Matches(/^\S+$/, { message: 'نام کاربری نباید فاصله داشته باشد' }) melipayamakUsername?: string | null;
@@ -649,6 +662,8 @@ export class UpdateSmsSettingsDto {
       return [key, text || null];
     }));
   }) @IsOptional() @Validate(SmsPatternMapConstraint) melipayamakPatterns?: Partial<Record<SmsTemplateKey, string | null>>;
+  /** Wording per template; empty/null restores the built-in text. Variables are checked by the service. */
+  @IsOptional() @Validate(SmsTextMapConstraint) templateTexts?: Partial<Record<SmsTemplateKey, string | null>>;
 }
 
 export class SmsTestDto {
@@ -723,4 +738,36 @@ export class PaginationQueryDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
   @IsOptional() @IsString() @MaxLength(200) search?: string;
+}
+
+/** Settings → درگاه پرداخت. Omitted fields keep their stored value; an empty merchant code falls back to `.env`. */
+export class UpdatePaymentSettingsDto {
+  @IsOptional() @IsBoolean() zarinpalEnabled?: boolean;
+  @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(64) zarinpalMerchantId?: string | null;
+  @IsOptional() @IsBoolean() zarinpalSandbox?: boolean;
+  @IsOptional() @IsBoolean() mockEnabled?: boolean;
+}
+
+/** Settings → مجامع. `defaultRules` is checked strictly by the rules parser; null restores the statutory rules. */
+export class UpdateAssemblySettingsDto {
+  @IsOptional() @IsBoolean() enabled?: boolean;
+  @Type(() => Number) @IsOptional() @IsInt() @Min(1) @Max(72) portalTtlHours?: number;
+  @Type(() => Number) @IsOptional() @IsInt() @Min(1) @Max(30) otpTtlMinutes?: number;
+  @Type(() => Number) @IsOptional() @IsInt() @Min(1) @Max(10) otpMaxAttempts?: number;
+  @IsOptional() @IsObject() defaultRules?: Record<string, unknown> | null;
+}
+
+export class SiteContactDto {
+  @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(30) phone?: string | null;
+  @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(30) mobile?: string | null;
+  @Transform(trimNullableString) @IsOptional() @IsEmail() @MaxLength(120) email?: string | null;
+  @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(300) address?: string | null;
+  @Transform(trimNullableString) @IsOptional() @IsUrl({ require_protocol: true }) @MaxLength(200) instagram?: string | null;
+  @Transform(trimNullableString) @IsOptional() @IsUrl({ require_protocol: true }) @MaxLength(200) telegram?: string | null;
+}
+
+/** Settings → عمومی: the public address of the site (payment callbacks, links in redirects) and contact details. */
+export class UpdateGeneralSettingsDto {
+  @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(200) siteUrl?: string | null;
+  @IsOptional() @ValidateNested() @Type(() => SiteContactDto) contact?: SiteContactDto;
 }

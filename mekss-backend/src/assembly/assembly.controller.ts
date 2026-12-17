@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import { RATE_RULES, RateLimitService, clientIp } from '../core/security/rate-limit.service';
 import { Actor } from './assembly-actor.decorator';
 import { AssemblyActorGuard } from './assembly-actor.guard';
+import { AssembliesEnabledGuard } from './assemblies-enabled.guard';
 import { AssemblyFileService } from './assembly-file.service';
 import { AssemblyMinutesService } from './assembly-minutes.service';
 import { AssemblyPortalService } from './assembly-portal.service';
@@ -57,7 +58,7 @@ const sendFile = (res: Response, buffer: Buffer, contentType: string, fileName: 
 /** Company profile (rules, authorities) and the member/shareholder registry. */
 @ApiTags('Assemblies')
 @ApiBearerAuth()
-@UseGuards(AssemblyActorGuard)
+@UseGuards(AssembliesEnabledGuard, AssemblyActorGuard)
 @Controller('api/v1/assembly-companies')
 export class AssemblyCompaniesController {
   constructor(private readonly registry: AssemblyRegistryService) {}
@@ -92,7 +93,7 @@ export class AssemblyCompaniesController {
 /** Assembly files: preparation, admission, the session, voting and minutes. */
 @ApiTags('Assemblies')
 @ApiBearerAuth()
-@UseGuards(AssemblyActorGuard)
+@UseGuards(AssembliesEnabledGuard, AssemblyActorGuard)
 @Controller('api/v1/assemblies')
 export class AssembliesController {
   constructor(
@@ -303,6 +304,7 @@ export class AssembliesController {
 
 /** SMS sign-in for people without a system account (representatives, attorneys, board members). */
 @ApiTags('Assemblies')
+@UseGuards(AssembliesEnabledGuard)
 @Controller('api/v1/assembly-portal')
 export class AssemblyPortalController {
   constructor(private readonly portal: AssemblyPortalService, private readonly rateLimit: RateLimitService) {}

@@ -210,6 +210,18 @@ describe('SmsGateway templates', () => {
     expect(view.melipayamak.patterns.INVOICE_ISSUED).toBe('6600');
   });
 
+  it('sends the wording edited in the panel, refuses one that drops a variable, and restores the built-in text', async () => {
+    const { sms, fetchImpl, service } = await gateway({ ...configured, templateTexts: { FACTORY_APPROVED: 'کاروم: واحد «{0}» فعال شد.' } });
+    await sms.sendTemplate('09121234567', 'FACTORY_APPROVED', ['فولاد آزمون']);
+    expect(sent(fetchImpl).body.text).toBe('کاروم: واحد «فولاد آزمون» فعال شد.');
+    const view = await service.view();
+    expect(view.templates.find((t: { key: string }) => t.key === 'FACTORY_APPROVED')).toMatchObject({ customized: true, defaultText: SMS_TEMPLATES.FACTORY_APPROVED.text });
+
+    await expect(service.update('admin', { ...configured, templateTexts: { FACTORY_REJECTED: 'کاروم: {0} رد شد' } })).rejects.toThrow(/\{1\}/);
+    await service.update('admin', { ...configured, templateTexts: { FACTORY_APPROVED: null } });
+    expect((await service.view()).templates.find((t: { key: string }) => t.key === 'FACTORY_APPROVED')).toMatchObject({ customized: false, text: SMS_TEMPLATES.FACTORY_APPROVED.text });
+  });
+
   it('test-sends a template with its sample values', async () => {
     const { sms, fetchImpl } = await gateway({ ...configured, melipayamakPatterns: { GATE_PASS_APPROVED: '1212' } });
     await expect(sms.test('09121234567', 'template', 'GATE_PASS_APPROVED')).resolves.toMatchObject({ ok: true });

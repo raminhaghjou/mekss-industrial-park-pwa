@@ -23,7 +23,7 @@ import {
   ReceiptText,
   ShieldCheck,
   Siren,
-  Smartphone,
+  SlidersHorizontal,
   Store,
   Tags,
   TrendingUp,
@@ -148,7 +148,7 @@ export const appServices = [
   { id: 'ad-categories', path: '/superadmin/ad-categories', title: 'دسته‌بندی آگهی', shortTitle: 'دسته آگهی', description: 'دسته‌های دیوار آگهی', icon: Tags, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['آگهی', 'دسته'] },
   { id: 'banners', path: '/superadmin/banners', title: 'بنرهای داشبورد', shortTitle: 'بنرها', description: 'تصاویر اسلایدر صفحه اصلی', icon: Images, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['تصویر', 'اسلاید'] },
   { id: 'assemblies', path: '/assemblies', title: 'مجامع عمومی', shortTitle: 'مجامع', description: 'برگزاری مجمع، رأی‌گیری و صورتجلسه', icon: Gavel, group: 'admin', feature: 'assemblies', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'EMPLOYEE'], keywords: ['مجمع', 'رأی', 'رای', 'صورتجلسه', 'سهامدار', 'انتخابات'] },
-  { id: 'sms-config', path: '/superadmin/sms-config', title: 'تنظیمات پیامک', shortTitle: 'پیامک', description: 'سرویس ارسال پیامک', icon: Smartphone, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['اس ام اس', 'sms'] },
+  { id: 'system-settings', path: '/superadmin/settings', title: 'تنظیمات سامانه', shortTitle: 'تنظیمات سامانه', description: 'پیامک، درگاه پرداخت، مجامع و اطلاعات سایت', icon: SlidersHorizontal, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['اس ام اس', 'sms', 'پیامک', 'ملی پیامک', 'الگو', 'درگاه', 'پرداخت', 'زرین پال', 'مرچنت', 'مجمع', 'تنظیمات'] },
 
   // Tools
   { id: 'market-rates', path: '/market-rates', title: 'نرخ بازار', shortTitle: 'نرخ بازار', description: 'ارز، طلا، سکه و فلزات', icon: TrendingUp, group: 'tools', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'GOVERNMENT_OFFICIAL'], keywords: ['دلار', 'طلا', 'سکه', 'قیمت'] },

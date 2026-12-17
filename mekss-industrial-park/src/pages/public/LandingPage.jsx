@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { publicApi } from '../../services/api/public.api';
+import { SiteCredit } from '../../components/common/SiteCredit';
 import {
   ArrowLeft,
   Building2,
@@ -328,6 +329,9 @@ export const LandingPage = () => {
           <Link to="/login" className="hover:text-[var(--color-brand)]">ورود</Link>
           <Link to="/register" className="hover:text-[var(--color-brand)]">ثبت‌نام</Link>
         </div>
+      </div>
+      <div className="border-t border-[var(--color-border)] px-4 py-4">
+        <SiteCredit />
       </div>
     </footer>
   </div>

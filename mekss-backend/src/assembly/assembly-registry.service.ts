@@ -1,6 +1,7 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { FactoryStatus, Prisma } from '@prisma/client';
 import { AuditService } from '../core/audit.service';
+import { PlatformSettingsService } from '../core/platform-settings.service';
 import { PrismaService } from '../core/prisma.service';
 import { AssemblyAccessService } from './assembly-access.service';
 import { UpsertCompanyProfileDto, UpsertMemberDto } from './assembly.dto';
@@ -18,7 +19,13 @@ export class AssemblyRegistryService {
     private readonly prisma: PrismaService,
     private readonly access: AssemblyAccessService,
     private readonly audit: AuditService,
+    @Optional() private readonly settings?: PlatformSettingsService,
   ) {}
+
+  /** Rules a new company starts from: the super admin's defaults (Settings → مجامع) or the statutory ones. */
+  private async defaultRules() {
+    return this.settings ? (await this.settings.assemblies()).defaultRules : STATUTORY_DEFAULT_RULES;
+  }
 
   async companies(actor: AssemblyActor) {
     const parks = await this.access.managedParkIds(actor);
@@ -54,6 +61,7 @@ export class AssemblyRegistryService {
       rulesValid: parsed?.ok ?? false,
       rulesErrors: parsed && !parsed.ok ? parsed.errors : [],
       statutoryDefaults: STATUTORY_DEFAULT_RULES,
+      defaultRules: await this.defaultRules(),
     });
   }
 
@@ -81,7 +89,7 @@ export class AssemblyRegistryService {
     const profile = existing
       ? await this.prisma.assemblyCompanyProfile.update({ where: { parkId }, data })
       : await this.prisma.assemblyCompanyProfile.create({
-        data: { ...data, parkId, rules: rules ?? (STATUTORY_DEFAULT_RULES as unknown as Prisma.InputJsonValue), rulesConfirmedAt: null },
+        data: { ...data, parkId, rules: rules ?? ((await this.defaultRules()) as unknown as Prisma.InputJsonValue), rulesConfirmedAt: null },
       });
     await this.audit.record({
       userId: actor.userId,

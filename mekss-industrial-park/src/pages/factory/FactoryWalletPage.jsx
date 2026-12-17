@@ -191,6 +191,8 @@ export const FactoryWalletPage = () => {
         </div>
         {wallet?.paymentProvider === 'mock' ? (
           <Chip size="sm" variant="soft" color="warning" className="font-semibold">درگاه آزمایشی</Chip>
+        ) : wallet && !wallet.paymentProvider ? (
+          <Chip size="sm" variant="soft" color="danger" className="font-semibold">پرداخت آنلاین موقتاً غیرفعال است</Chip>
         ) : null}
       </div>
 

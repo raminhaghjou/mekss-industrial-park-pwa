@@ -10,4 +10,5 @@ export const publicApi = {
   getShops: () => apiClient.get('/public/shops'),
   getCaptcha: () => apiClient.get('/public/captcha'),
   submitSmsRequest: (data) => apiClient.post('/public/sms-requests', data),
+  getSiteInfo: () => apiClient.get('/public/site-info'),
 };

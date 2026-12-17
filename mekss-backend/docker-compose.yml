@@ -130,9 +130,12 @@ services:
       CAPTCHA_SECRET: ${MEKSS_CAPTCHA_SECRET:-}
       KAVEH_NEGAR_API_KEY: ${MEKSS_KAVEH_NEGAR_API_KEY:-}
       SMS_SENDER: ${MEKSS_LOCAL_SMS_SENDER:-1000596446}
-      ZARINPAL_MERCHANT_ID: ""
-      ZARINPAL_CALLBACK_URL: http://localhost:3000/api/v1/invoices/payment/verify
-      ZARINPAL_SANDBOX: "true"
+      # Payment gateways are managed in the admin panel (Settings → درگاه پرداخت); these are fallbacks.
+      # Callback URLs default to <site address>/api/v1/{invoices,wallet}/payment/callback.
+      PAYMENT_PROVIDER: ${MEKSS_PAYMENT_PROVIDER:-}
+      ZARINPAL_MERCHANT_ID: ${MEKSS_ZARINPAL_MERCHANT_ID:-}
+      ZARINPAL_CALLBACK_URL: ${MEKSS_ZARINPAL_CALLBACK_URL:-}
+      ZARINPAL_SANDBOX: ${MEKSS_ZARINPAL_SANDBOX:-true}
       LOG_LEVEL: ${MEKSS_LOCAL_LOG_LEVEL:-info}
       ANPR_SERVICE_URL: http://anpr:8000
       ANPR_LIVE_TIMEOUT_MS: ${MEKSS_ANPR_LIVE_TIMEOUT_MS:-1500}
@@ -143,7 +146,8 @@ services:
       ANPR_BREAKER_COOLDOWN_MS: "30000"
       ANPR_AUDIT_IMAGES: "true"
       ANPR_AUDIT_RETENTION_DAYS: ${MEKSS_ANPR_AUDIT_RETENTION_DAYS:-90}
-      # Optional module: general assemblies (سامانه مجامع). Off unless MEKSS_ASSEMBLIES_ENABLED=true.
+      # Optional module: general assemblies (سامانه مجامع). Default for the switch in the admin panel
+      # (Settings → مجامع), which overrides it without a restart.
       ASSEMBLIES_ENABLED: ${MEKSS_ASSEMBLIES_ENABLED:-false}
       ASSEMBLY_PORTAL_TTL_HOURS: ${MEKSS_ASSEMBLY_PORTAL_TTL_HOURS:-12}
     volumes:

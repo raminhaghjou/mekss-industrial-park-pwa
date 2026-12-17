@@ -18,7 +18,7 @@ vi.mock('../../providers/NotificationProvider', () => ({
 }));
 
 import { SmsSettingsCard } from './SmsSettingsCard';
-import { buildSmsSettingsPayload } from '../../utils/smsSettings';
+import { buildSmsSettingsPayload, buildTemplateTextsPayload, templateTextProblem } from '../../utils/smsSettings';
 
 const settings = {
   provider: 'melipayamak',
@@ -71,6 +71,20 @@ describe('buildSmsSettingsPayload', () => {
   it('sends every pattern code, ASCII digits, an empty field as null', () => {
     const payload = buildSmsSettingsPayload({ provider: 'melipayamak', username: '', password: '', sender: '', otpBodyId: '', patterns: { FACTORY_APPROVED: ' ۷۷۸۸ ', WALLET_TOP_UP: '' } });
     expect(payload.melipayamakPatterns).toEqual({ FACTORY_APPROVED: '7788', WALLET_TOP_UP: null });
+  });
+});
+
+describe('template wording helpers', () => {
+  const template = settings.templates[1];
+  it('requires every variable and no unknown one', () => {
+    expect(templateTextProblem(template, 'واحد «{0}» تایید شد')).toBeNull();
+    expect(templateTextProblem(template, 'واحد تایید شد')).toContain('{0}');
+    expect(templateTextProblem(template, '{0} {1}')).toContain('{1}');
+    expect(templateTextProblem(template, '  ')).not.toBeNull();
+  });
+  it('sends only wording that differs from the built-in text', () => {
+    expect(buildTemplateTextsPayload(settings.templates, { OTP: settings.templates[0].text, FACTORY_APPROVED: ' واحد {0} فعال شد ', WALLET_TOP_UP: '' }))
+      .toEqual({ OTP: null, FACTORY_APPROVED: 'واحد {0} فعال شد', WALLET_TOP_UP: null });
   });
 });
 

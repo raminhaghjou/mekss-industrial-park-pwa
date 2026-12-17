@@ -409,7 +409,7 @@ const ManageBannersPage = () => {
             <ModalDialog className="rounded-2xl border border-default-200 bg-background p-6 dark:border-white/10">
               <form onSubmit={submit} className="flex flex-col gap-4">
                 <ModalHeader className="text-lg font-bold">{editing ? 'ویرایش بنر' : 'بنر جدید'}</ModalHeader>
-                <ModalBody className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto">
+                <ModalBody className="flex max-h-[min(70dvh,48rem)] flex-col gap-4 overflow-y-auto overscroll-contain">
                   <div className="flex flex-col gap-1">
                     <Label className="text-xs font-medium text-foreground-600">عنوان بنر (متن جایگزین تصویر) <span className="text-danger">*</span></Label>
                     <Input value={form.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} variant="primary" className="rounded-xl" />

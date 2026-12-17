@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Spinner, Table, TableBody, TableCell, TableColumn, TableContent, TableHeader, TableRow } from '@heroui/react';
+import { Button, Spinner, Table, TableBody, TableCell, TableColumn, TableContent, TableScrollContainer, TableHeader, TableRow } from '@heroui/react';
 import { CheckCircle2, DoorClosed, LogOut, MessageSquareWarning, Send, UserCheck } from 'lucide-react';
 import JalaliDatePicker from '../../../components/common/JalaliDatePicker';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
@@ -85,6 +85,7 @@ const SeatsTable = ({ data, operator }) => {
     <>
       <ResponsiveTable>
         <Table>
+          <TableScrollContainer>
           <TableContent aria-label="حاضرین">
             <TableHeader>
               <TableColumn isRowHeader>عضو</TableColumn>
@@ -125,6 +126,7 @@ const SeatsTable = ({ data, operator }) => {
               ))}
             </TableBody>
           </TableContent>
+        </TableScrollContainer>
         </Table>
       </ResponsiveTable>
       <ConfirmDialog open={Boolean(exitTarget)} title="خروج / رد حضور" requireReason loading={pending} confirmColor="danger"

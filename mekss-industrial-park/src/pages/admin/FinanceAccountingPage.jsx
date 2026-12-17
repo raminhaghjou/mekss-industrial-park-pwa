@@ -48,6 +48,7 @@ import { InvoiceImportDialog } from '../../components/invoices/InvoiceImportDial
 import { InvoiceOperationDialog } from '../../components/invoices/InvoiceOperationDialog';
 import { invoiceDueInfo } from '../../utils/invoiceDue';
 import JalaliDatePicker from '../../components/common/JalaliDatePicker';
+import { FilterPanel } from '../../components/common/FilterPanel';
 
 const statusColors = {
   PENDING: 'warning',
@@ -250,8 +251,7 @@ export const FinanceAccountingPage = () => {
         onClose={() => setOperation({ invoice: null, mode: null })}
       />
 
-      <Card className="rounded-2xl border border-default-200">
-        <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <FilterPanel className="sm:grid-cols-2 lg:grid-cols-5" activeCount={(statusFilter ? 1 : 0) + (fromDate ? 1 : 0) + (toDate ? 1 : 0) + (minAmount ? 1 : 0) + (maxAmount ? 1 : 0)} onClear={() => { setStatusFilter(''); setFromDate(''); setToDate(''); setMinAmount(''); setMaxAmount(''); }}>
           <div className="flex flex-col gap-1">
             <Label className="text-xs">وضعیت</Label>
             <select className="rounded-xl border border-default-200 bg-background px-3 py-2 text-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -277,10 +277,9 @@ export const FinanceAccountingPage = () => {
             <Label className="text-xs">حداکثر مبلغ</Label>
             <Input type="number" dir="ltr" value={maxAmount} onChange={(e) => setMaxAmount(e.target.value)} className="rounded-xl" />
           </div>
-        </CardContent>
-      </Card>
+        </FilterPanel>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <SummaryCard
           icon={TriangleAlert}
           tone="danger"
@@ -541,7 +540,7 @@ const SummaryCard = ({ icon, tone, label, value, hint }) => {
         </div>
         <div className="min-w-0">
           <p className="text-xs font-medium opacity-80">{label}</p>
-          <p className="mt-1 truncate text-base font-bold">{value}</p>
+          <p className="mt-1 break-words text-sm font-bold tabular-nums sm:text-base">{value}</p>
           <p className="mt-0.5 text-[11px] opacity-70">{hint}</p>
         </div>
       </CardContent>

@@ -9,7 +9,7 @@
 
 export const roleLabels = {
   SUPER_ADMIN: 'مدیر کل سامانه',
-  PARK_MANAGER: 'مدیر شهرک',
+  PARK_MANAGER: 'مدیر عامل شهرک',
   FACTORY_OWNER: 'مالک واحد صنعتی',
   SECURITY_GUARD: 'نگهبان',
   GOVERNMENT_OFFICIAL: 'نماینده دولت',
@@ -46,7 +46,7 @@ export const requestPriorityLabels = {
 
 export const invoiceStatusLabels = {
   PENDING: 'پرداخت نشده',
-  AWAITING_CONFIRMATION: 'در انتظار تایید مدیر شهرک',
+  AWAITING_CONFIRMATION: 'در انتظار تایید مدیر عامل شهرک',
   PAID: 'پرداخت شده',
   OVERDUE: 'سررسید گذشته',
   CANCELLED: 'لغو شده',
@@ -99,8 +99,8 @@ export const invoiceItemLabel = (item) => {
 };
 
 export const gatePassStatusLabels = {
-  PENDING: 'در انتظار تایید مدیر شهرک',
-  APPROVED: 'تایید مدیر شهرک · در انتظار نگهبانی',
+  PENDING: 'در انتظار تایید مدیر عامل شهرک',
+  APPROVED: 'تایید مدیر عامل شهرک · در انتظار نگهبانی',
   REJECTED: 'رد شده',
   COMPLETED: 'خروج تایید شد',
   EXPIRED: 'منقضی شده',

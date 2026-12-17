@@ -141,7 +141,7 @@ export const DashboardLayout = () => {
             {showFactorySwitcher && (
               <Dropdown>
                 <DropdownTrigger>
-                  <Button variant="tertiary" size="sm" className="max-w-[10rem] truncate rounded-xl text-xs">
+                  <Button variant="tertiary" size="sm" className="max-w-[7.5rem] truncate rounded-xl px-2 text-[11px] sm:max-w-[10rem] sm:px-3 sm:text-xs">
                     {activeFactory?.name || 'انتخاب واحد'}
                     <ChevronDown className="h-3.5 w-3.5 shrink-0" />
                   </Button>
@@ -235,7 +235,7 @@ export const DashboardLayout = () => {
         </div>
       </header>
 
-      <main className="flex-1 overflow-x-hidden p-3 pb-app sm:p-4 md:p-6 lg:p-8 lg:pb-8">
+      <main className="min-w-0 flex-1 overflow-x-clip p-3 pb-app sm:p-4 md:p-6 lg:p-8 lg:pb-8">
         <div className="mx-auto max-w-7xl animate-fade-in">
           <Suspense fallback={<PageLoader />}>
             <Outlet />

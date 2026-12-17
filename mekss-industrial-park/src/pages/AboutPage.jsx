@@ -4,6 +4,7 @@ import { AtSign, Mail, Phone, Globe, MapPin, Send } from 'lucide-react';
 import { brand } from '../constants/brand';
 import { publicApi } from '../services/api/public.api';
 import { SiteCredit } from '../components/common/SiteCredit';
+import { splitPhones } from '../utils/phoneList';
 
 /** Contact details as the super admin set them (Settings → عمومی); built-in values until then. */
 const useSiteContact = () => {
@@ -25,7 +26,7 @@ const useSiteContact = () => {
 
 export const AboutPage = () => {
   const contact = useSiteContact();
-  const phones = [contact.phone, contact.mobile].filter(Boolean);
+  const phones = [...new Set([...splitPhones(contact.phone), ...splitPhones(contact.mobile)])];
   return (
     <div className="mx-auto max-w-2xl animate-fade-in">
       <h1 className="mb-6 text-2xl font-bold text-foreground">درباره سامانه</h1>

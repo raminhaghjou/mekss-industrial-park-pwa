@@ -22,7 +22,7 @@ import {
   ListBox,
   ListBoxItem,
   Label,
-  Table, TableContent,
+  Table, TableContent, TableScrollContainer,
   TableHeader,
   TableColumn,
   TableBody,
@@ -57,6 +57,9 @@ import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { ResponsiveTable } from '../../components/common/ResponsiveTable';
 import { useAuth } from '../../providers/AuthProvider';
 import { useGatePassWallet } from '../../hooks/useGatePassWallet';
+import { PhoneListInput } from '../../components/common/PhoneListInput';
+import { allPhones, cleanPhoneList, phoneListProblem, phoneRows } from '../../utils/phoneList';
+import { PhoneLinks } from '../../components/common/PhoneLinks';
 
 const PAGE_SIZE = 12;
 const statusMeta = {
@@ -67,10 +70,10 @@ const statusMeta = {
 };
 
 const requiredCreateFields = [
-  'name', 'licenseNumber', 'nationalId', 'activityType', 'address', 'phoneNumber', 'parkId', 'managerId',
+  'name', 'licenseNumber', 'nationalId', 'activityType', 'address', 'parkId', 'managerId',
 ];
-const requiredProfileFields = ['name', 'licenseNumber', 'nationalId', 'activityType', 'address', 'phoneNumber'];
-const optionalTextFields = ['phoneNumber2', 'landline', 'fax', 'email', 'website', 'description'];
+const requiredProfileFields = ['name', 'licenseNumber', 'nationalId', 'activityType', 'address'];
+const optionalTextFields = ['fax', 'email', 'website', 'description', 'ceoName'];
 const profileFields = [...requiredProfileFields, ...optionalTextFields, 'employees'];
 const createFields = [...profileFields, 'parkId', 'managerId'];
 /** @typedef {{ type: 'create' | 'update' | 'approve' | 'reject' | 'approvePending' | 'rejectPending' | 'suspend' | 'unsuspend' | 'delete' | 'changeOwner', id?: string, payload?: Record<string, any>, reason?: string, managerId?: string }} FactoryOperation */
@@ -82,9 +85,10 @@ const emptyForm = {
   nationalId: '',
   activityType: '',
   address: '',
-  phoneNumber: '',
-  phoneNumber2: '',
-  landline: '',
+  phoneNumbers: [''],
+  landlines: [''],
+  ceoName: '',
+  ceoPhones: [''],
   fax: '',
   email: '',
   website: '',
@@ -97,7 +101,7 @@ const emptyForm = {
 const factoryError = (error, fallback) => {
   const status = error?.response?.status;
   if (status === 409 && error?.response?.data?.code === 'UNIQUE_CONFLICT') {
-    return 'واحد صنعتی دیگری با همین شناسه ملی یا شماره پروانه ثبت شده است.';
+    return 'واحد صنعتی دیگری با همین شناسه ملی یا شماره قرارداد ثبت شده است.';
   }
   if (status === 409) return 'اطلاعات این واحد صنعتی هم‌زمان تغییر کرده است. داده‌های معتبر دوباره دریافت شد؛ لطفاً بررسی و دوباره تلاش کنید.';
   if (status === 404) return 'واحد صنعتی پیدا نشد یا دیگر در محدوده دسترسی شما نیست. فهرست دوباره دریافت شد.';
@@ -116,16 +120,33 @@ const compactPayload = (form, fields) => fields.reduce((payload, field) => {
   return payload;
 }, {});
 
+/** The number lists; the first mobile / landline also fill the older single fields. */
+const phonePayload = (form) => {
+  const phoneNumbers = cleanPhoneList(form.phoneNumbers);
+  return {
+    phoneNumber: phoneNumbers[0],
+    phoneNumbers,
+    landlines: cleanPhoneList(form.landlines),
+    ceoPhones: cleanPhoneList(form.ceoPhones),
+  };
+};
+
 const profilePayload = (form) => ({
   ...requiredProfileFields.reduce((payload, field) => ({ ...payload, [field]: form[field].trim() }), {}),
   ...optionalTextFields.reduce((payload, field) => ({ ...payload, [field]: form[field].trim() || null }), {}),
   employees: String(form.employees).trim() === '' ? 0 : Number(toAsciiDigits(form.employees).trim()),
+  ...phonePayload(form),
 });
 
-const toForm = (factory) => profileFields.reduce((form, field) => ({
-  ...form,
-  [field]: factory?.[field] === null || factory?.[field] === undefined ? '' : String(factory[field]),
-}), { ...emptyForm });
+const toForm = (factory) => ({
+  ...profileFields.reduce((form, field) => ({
+    ...form,
+    [field]: factory?.[field] === null || factory?.[field] === undefined ? '' : String(factory[field]),
+  }), { ...emptyForm }),
+  phoneNumbers: phoneRows(factory?.phoneNumbers, factory?.phoneNumber, factory?.phoneNumber2),
+  landlines: phoneRows(factory?.landlines, factory?.landline),
+  ceoPhones: phoneRows(factory?.ceoPhones),
+});
 
 const formatDate = (value) => value
   ? new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
@@ -176,7 +197,7 @@ const FactoryFormFields = ({ form, setForm, editing, parks, owners, disabled }) 
         <Input id={fieldId('name')} value={form.name} onChange={(e) => setField('name', e.target.value)} disabled={disabled} maxLength={160} variant="primary" className="rounded-xl" />
       </div>
       <div className="flex flex-col gap-1">
-        <label htmlFor={fieldId('licenseNumber')} className="text-xs font-medium text-foreground-600">شماره مجوز</label>
+        <label htmlFor={fieldId('licenseNumber')} className="text-xs font-medium text-foreground-600">شماره قرارداد</label>
         <Input id={fieldId('licenseNumber')} value={form.licenseNumber} onChange={(e) => setField('licenseNumber', e.target.value)} disabled={disabled} maxLength={80} variant="primary" className="rounded-xl" />
       </div>
       <div className="flex flex-col gap-1">
@@ -187,17 +208,42 @@ const FactoryFormFields = ({ form, setForm, editing, parks, owners, disabled }) 
         <label htmlFor={fieldId('activityType')} className="text-xs font-medium text-foreground-600">نوع فعالیت</label>
         <Input id={fieldId('activityType')} value={form.activityType} onChange={(e) => setField('activityType', e.target.value)} disabled={disabled} maxLength={120} variant="primary" className="rounded-xl" />
       </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={fieldId('phoneNumber')} className="text-xs font-medium text-foreground-600">تلفن همراه</label>
-        <Input id={fieldId('phoneNumber')} value={form.phoneNumber} onChange={(e) => setField('phoneNumber', e.target.value)} disabled={disabled} maxLength={11} variant="primary" dir="ltr" className="rounded-xl" />
+      <div className="sm:col-span-2">
+        <PhoneListInput
+          id={fieldId('phoneNumber')}
+          label="شماره‌های تماس (موبایل)"
+          required
+          values={form.phoneNumbers}
+          onChange={(values) => setField('phoneNumbers', values)}
+          addLabel="افزودن شماره تماس"
+          hint="پیامک‌های برگ خروج به همه شماره‌های موبایل این فهرست ارسال می‌شود."
+          disabled={disabled}
+        />
+      </div>
+      <div className="sm:col-span-2">
+        <PhoneListInput
+          id={fieldId('landline')}
+          label="تلفن‌های ثابت"
+          values={form.landlines}
+          onChange={(values) => setField('landlines', values)}
+          placeholder="02112345678"
+          addLabel="افزودن تلفن ثابت"
+          disabled={disabled}
+        />
       </div>
       <div className="flex flex-col gap-1">
-        <label htmlFor={fieldId('phoneNumber2')} className="text-xs font-medium text-foreground-600">تلفن همراه دوم</label>
-        <Input id={fieldId('phoneNumber2')} value={form.phoneNumber2} onChange={(e) => setField('phoneNumber2', e.target.value)} disabled={disabled} maxLength={11} variant="primary" dir="ltr" className="rounded-xl" />
+        <label htmlFor={fieldId('ceoName')} className="text-xs font-medium text-foreground-600">نام مدیر عامل</label>
+        <Input id={fieldId('ceoName')} value={form.ceoName} onChange={(e) => setField('ceoName', e.target.value)} disabled={disabled} maxLength={120} variant="primary" className="rounded-xl" />
       </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={fieldId('landline')} className="text-xs font-medium text-foreground-600">تلفن ثابت</label>
-        <Input id={fieldId('landline')} value={form.landline} onChange={(e) => setField('landline', e.target.value)} disabled={disabled} maxLength={20} variant="primary" dir="ltr" className="rounded-xl" />
+      <div className="sm:col-span-2">
+        <PhoneListInput
+          id={fieldId('ceoPhones')}
+          label="شماره‌های مدیر عامل"
+          values={form.ceoPhones}
+          onChange={(values) => setField('ceoPhones', values)}
+          addLabel="افزودن شماره مدیر عامل"
+          disabled={disabled}
+        />
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor={fieldId('fax')} className="text-xs font-medium text-foreground-600">نمابر</label>
@@ -475,13 +521,20 @@ const ManageFactoriesPage = () => {
       showNotification('لطفاً همه فیلدهای الزامی را تکمیل کنید.', 'error');
       return;
     }
+    const phoneProblem = phoneListProblem(form.phoneNumbers, { required: true, label: 'شماره تماس' })
+      || phoneListProblem(form.landlines, { label: 'تلفن ثابت' })
+      || phoneListProblem(form.ceoPhones, { label: 'شماره مدیر عامل' });
+    if (phoneProblem) {
+      showNotification(phoneProblem, 'error');
+      return;
+    }
     const website = String(form.website || '').trim();
     if (website && !/^https?:\/\//i.test(website)) {
       showNotification('آدرس وب‌سایت باید با http:// یا https:// شروع شود', 'error');
       return;
     }
     if (editing) runMutation({ type: 'update', id: editing.id, payload: profilePayload(form) });
-    else runMutation({ type: 'create', payload: compactPayload(form, createFields) });
+    else runMutation({ type: 'create', payload: { ...compactPayload(form, createFields), ...phonePayload(form) } });
   };
 
   const data = factoriesQuery.data || { items: [], total: 0, page: 1, pageSize: PAGE_SIZE };
@@ -535,12 +588,12 @@ const ManageFactoriesPage = () => {
             <div className="relative flex items-center">
               <Search className="absolute right-3 h-4 w-4 text-default-400 pointer-events-none" />
               <Input
-                placeholder="نام، مجوز یا شناسه ملی..."
+                placeholder="نام، شماره قرارداد یا شناسه ملی..."
                 value={draftSearch}
                 onChange={(e) => setDraftSearch(e.target.value)}
                 maxLength={200}
                 variant="primary"
-                className="pr-9 rounded-xl"
+                className="w-full pr-9 rounded-xl"
               />
             </div>
 
@@ -594,6 +647,7 @@ const ManageFactoriesPage = () => {
         <Card className="border border-default-200 shadow-sm rounded-2xl dark:border-white/10 overflow-hidden">
           <ResponsiveTable minWidth="720px">
             <Table>
+              <TableScrollContainer>
               <TableContent aria-label="فهرست واحدهای صنعتی" className="p-0 shadow-none">
               <TableHeader>
               <TableColumn className="text-right font-bold" isRowHeader>واحد صنعتی</TableColumn>
@@ -610,7 +664,7 @@ const ManageFactoriesPage = () => {
                     <TableCell>
                       <div className="flex flex-col">
                         <span className="font-bold text-foreground">{factory.name}</span>
-                        <span className="text-xs text-foreground-500">مجوز: {factory.licenseNumber || '—'}</span>
+                        <span className="text-xs text-foreground-500">قرارداد: {factory.licenseNumber || '—'}</span>
                       </div>
                     </TableCell>
                     <TableCell>{factory.manager?.name || factory.owner?.name || '—'}</TableCell>
@@ -726,6 +780,7 @@ const ManageFactoriesPage = () => {
               })}
             </TableBody>
               </TableContent>
+            </TableScrollContainer>
             </Table>
             </ResponsiveTable>
         </Card>
@@ -771,7 +826,7 @@ const ManageFactoriesPage = () => {
           <ModalContainer size="lg">
             <ModalDialog className="rounded-2xl border border-default-200 dark:border-white/10 p-6 bg-background">
               <ModalHeader className="text-lg font-bold">جزئیات واحد صنعتی</ModalHeader>
-              <ModalBody className="gap-4 max-h-[75vh] overflow-y-auto">
+              <ModalBody className="gap-4 max-h-[min(70dvh,48rem)] overflow-y-auto overscroll-contain">
                 {detailQuery.isLoading && (
                   <div className="flex min-h-[200px] flex-col items-center justify-center gap-3">
                     <Spinner size="lg" />
@@ -833,15 +888,16 @@ const ManageFactoriesPage = () => {
                       </Alert>
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-default-50 dark:bg-default-100/30">
-                      <DetailRow label="شماره مجوز">{detailQuery.data.licenseNumber}</DetailRow>
+                      <DetailRow label="شماره قرارداد">{detailQuery.data.licenseNumber}</DetailRow>
                       <DetailRow label="شناسه ملی">{detailQuery.data.nationalId}</DetailRow>
                       <DetailRow label="نوع فعالیت">{detailQuery.data.activityType}</DetailRow>
                       <DetailRow label="تعداد کارکنان">{detailQuery.data.employees === 0 ? '۰' : detailQuery.data.employees}</DetailRow>
                       <DetailRow label="شهرک صنعتی">{detailQuery.data.park?.name}</DetailRow>
                       <DetailRow label="مالک / مدیر">{detailQuery.data.manager?.name || detailQuery.data.owner?.name}</DetailRow>
-                      <DetailRow label="تلفن همراه" ltr>{detailQuery.data.phoneNumber}</DetailRow>
-                      <DetailRow label="تلفن همراه دوم" ltr>{detailQuery.data.phoneNumber2}</DetailRow>
-                      <DetailRow label="تلفن ثابت" ltr>{detailQuery.data.landline}</DetailRow>
+                      <DetailRow label="شماره‌های تماس"><PhoneLinks phones={allPhones(detailQuery.data.phoneNumbers, detailQuery.data.phoneNumber, detailQuery.data.phoneNumber2)} /></DetailRow>
+                      <DetailRow label="تلفن‌های ثابت"><PhoneLinks phones={allPhones(detailQuery.data.landlines, detailQuery.data.landline)} /></DetailRow>
+                      <DetailRow label="مدیر عامل">{detailQuery.data.ceoName}</DetailRow>
+                      <DetailRow label="شماره‌های مدیر عامل"><PhoneLinks phones={allPhones(detailQuery.data.ceoPhones)} /></DetailRow>
                       <DetailRow label="نمابر" ltr>{detailQuery.data.fax}</DetailRow>
                       <DetailRow label="ایمیل" ltr>{detailQuery.data.email}</DetailRow>
                       <DetailRow label="وب‌سایت" ltr>{detailQuery.data.website}</DetailRow>
@@ -870,7 +926,7 @@ const ManageFactoriesPage = () => {
                 {editing ? `ویرایش پروفایل «${editing.name}»` : 'ثبت واحد صنعتی جدید'}
               </ModalHeader>
               <form onSubmit={submitForm}>
-                <ModalBody className="gap-4 max-h-[75vh] overflow-y-auto">
+                <ModalBody className="gap-4 max-h-[min(70dvh,48rem)] overflow-y-auto overscroll-contain">
                   {!online && (
                     <Alert status="warning">
                       <AlertContent>

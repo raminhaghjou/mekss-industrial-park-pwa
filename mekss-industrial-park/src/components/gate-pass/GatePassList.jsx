@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  Table, TableContent,
+  Table, TableContent, TableScrollContainer,
   TableHeader,
   TableColumn,
   TableBody,
@@ -36,6 +36,7 @@ const GatePassList = ({ passes }) => {
       <CardContent className="p-0">
         <ResponsiveTable minWidth="650px">
           <Table>
+            <TableScrollContainer>
             <TableContent aria-label="جدول برگ خروج">
               <TableHeader>
                 <TableColumn className="font-bold text-right" isRowHeader>نام راننده</TableColumn>
@@ -60,6 +61,7 @@ const GatePassList = ({ passes }) => {
                 ))}
               </TableBody>
             </TableContent>
+          </TableScrollContainer>
           </Table>
         </ResponsiveTable>
       </CardContent>

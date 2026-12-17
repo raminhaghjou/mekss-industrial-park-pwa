@@ -156,7 +156,7 @@ export const ProfilePage = () => {
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   variant="primary"
-                  className="rounded-xl pr-9"
+                  className="w-full rounded-xl pr-9"
                 />
               </div>
             </div>
@@ -174,7 +174,7 @@ export const ProfilePage = () => {
                   })}
                   variant="primary"
                   dir="ltr"
-                  className="rounded-xl pr-9"
+                  className="w-full rounded-xl pr-9"
                   placeholder="username"
                 />
               </div>
@@ -190,7 +190,7 @@ export const ProfilePage = () => {
                   variant="primary"
                   dir="ltr"
                   readOnly
-                  className="rounded-xl pr-9"
+                  className="w-full rounded-xl pr-9"
                 />
               </div>
             </div>
@@ -205,7 +205,7 @@ export const ProfilePage = () => {
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   variant="primary"
                   dir="ltr"
-                  className="rounded-xl pr-9"
+                  className="w-full rounded-xl pr-9"
                 />
               </div>
             </div>
@@ -218,7 +218,7 @@ export const ProfilePage = () => {
               >
                 <div>
                   <p className="text-sm font-medium">محدود کردن پیام واحدها</p>
-                  <p className="text-xs text-foreground-500">در صورت فعال بودن، مدیران واحد نمی‌توانند پیام مستقیم بفرستند (مدیر شهرک همچنان می‌تواند).</p>
+                  <p className="text-xs text-foreground-500">در صورت فعال بودن، مدیران واحد نمی‌توانند پیام مستقیم بفرستند (مدیر عامل شهرک همچنان می‌تواند).</p>
                 </div>
                 <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${formData.messagingRestricted ? 'bg-warning-500' : 'bg-default-300'}`}>
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${formData.messagingRestricted ? '-translate-x-0.5 start-0' : 'translate-x-0.5 end-0'}`} />

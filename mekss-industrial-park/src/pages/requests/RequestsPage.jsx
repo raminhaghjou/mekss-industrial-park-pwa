@@ -4,7 +4,7 @@ import {
   Card,
   CardContent,
   Table,
-  TableContent,
+  TableContent, TableScrollContainer,
   TableHeader,
   TableColumn,
   TableBody,
@@ -132,6 +132,7 @@ export const RequestsPage = () => {
           ) : (
             <ResponsiveTable>
               <Table>
+                <TableScrollContainer>
                 <TableContent aria-label="درخواست‌ها">
                   <TableHeader>
                     <TableColumn isRowHeader>نوع</TableColumn>
@@ -148,7 +149,7 @@ export const RequestsPage = () => {
                         <TableCell>{typeLabels[req.type] || req.type}</TableCell>
                         <TableCell>{req.title}</TableCell>
                         <TableCell className="text-sm text-foreground-500">
-                          {req.isToParkManager ? 'مدیر شهرک' : 'داخلی واحد'}
+                          {req.isToParkManager ? 'مدیر عامل شهرک' : 'داخلی واحد'}
                         </TableCell>
                         <TableCell>{new Date(req.createdAt).toLocaleDateString('fa-IR-u-ca-persian')}</TableCell>
                         <TableCell className="text-sm text-foreground-600">
@@ -195,6 +196,7 @@ export const RequestsPage = () => {
                     ))}
                   </TableBody>
                 </TableContent>
+              </TableScrollContainer>
               </Table>
             </ResponsiveTable>
           )}

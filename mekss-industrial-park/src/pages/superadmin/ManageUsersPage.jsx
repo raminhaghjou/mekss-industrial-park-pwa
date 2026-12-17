@@ -13,7 +13,7 @@ import {
   ModalBody,
   ModalFooter,
   Input,
-  Table, TableContent,
+  Table, TableContent, TableScrollContainer,
   TableHeader,
   TableColumn,
   TableBody,
@@ -51,7 +51,7 @@ import { STAFF_PASSWORD_HINT, normalizeStaffPhone, validateStaffForm } from '../
 
 const roleLabels = {
   SUPER_ADMIN: 'ادمین کل',
-  PARK_MANAGER: 'مدیر شهرک',
+  PARK_MANAGER: 'مدیر عامل شهرک',
   FACTORY_OWNER: 'مالک واحد صنعتی',
   SECURITY_GUARD: 'نگهبان',
   GOVERNMENT_OFFICIAL: 'نماینده دولت',
@@ -155,7 +155,7 @@ const ManageUsersPage = () => {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               variant="primary"
-              className="pr-9 rounded-xl"
+              className="w-full pr-9 rounded-xl"
             />
           </div>
         </CardContent>
@@ -181,6 +181,7 @@ const ManageUsersPage = () => {
         <Card className="border border-default-200 shadow-sm rounded-2xl dark:border-white/10 overflow-hidden">
           <ResponsiveTable>
             <Table>
+              <TableScrollContainer>
               <TableContent aria-label="جدول مدیریت کاربران" className="p-0 shadow-none">
               <TableHeader>
               <TableColumn className="text-right font-bold" isRowHeader>نام کاربر</TableColumn>
@@ -230,6 +231,7 @@ const ManageUsersPage = () => {
               ))}
             </TableBody>
               </TableContent>
+            </TableScrollContainer>
             </Table>
             </ResponsiveTable>
         </Card>

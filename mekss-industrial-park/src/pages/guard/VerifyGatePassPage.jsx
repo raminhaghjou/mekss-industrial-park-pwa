@@ -122,10 +122,10 @@ const VerifyGatePassPage = () => {
             </div>
 
             <div className="flex flex-col gap-1 p-3.5 rounded-2xl bg-default-50 dark:bg-default-100/30">
-              <span className="text-xs text-foreground-500 font-medium">تایید مدیر شهرک</span>
+              <span className="text-xs text-foreground-500 font-medium">تایید مدیر عامل شهرک</span>
               <span className="font-bold text-foreground">
                 {pass.approvedAt
-                  ? `${pass.approvedBy?.name || 'مدیر شهرک'} · ${new Date(pass.approvedAt).toLocaleString('fa-IR-u-ca-persian')}`
+                  ? `${pass.approvedBy?.name || 'مدیر عامل شهرک'} · ${new Date(pass.approvedAt).toLocaleString('fa-IR-u-ca-persian')}`
                   : 'در انتظار'}
               </span>
             </div>
@@ -188,11 +188,11 @@ const VerifyGatePassPage = () => {
             <Alert status="warning" className="mt-2">
               <AlertContent>
                 <AlertTitle>
-                  {pass.status === 'PENDING' ? 'این برگ خروج هنوز توسط مدیر شهرک تایید نشده' : 'این برگ خروج قبلاً رسیدگی شده'}
+                  {pass.status === 'PENDING' ? 'این برگ خروج هنوز توسط مدیر عامل شهرک تایید نشده' : 'این برگ خروج قبلاً رسیدگی شده'}
                 </AlertTitle>
                 <AlertDescription>
                   {pass.status === 'PENDING'
-                    ? 'تا زمان تایید مدیر شهرک امکان ثبت خروج وجود ندارد. پس از تایید، اعلان آن برای نگهبانی ارسال می‌شود.'
+                    ? 'تا زمان تایید مدیر عامل شهرک امکان ثبت خروج وجود ندارد. پس از تایید، اعلان آن برای نگهبانی ارسال می‌شود.'
                     : 'وضعیت فعلی قابل تایید یا رد مجدد نیست. جزئیات کامل در بالا نمایش داده شده است.'}
                 </AlertDescription>
               </AlertContent>

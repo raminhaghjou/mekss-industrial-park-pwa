@@ -197,7 +197,7 @@ const InvoicePaymentPage = () => {
             <Alert status="accent">
               <AlertContent>
                 <AlertTitle>در انتظار تأیید</AlertTitle>
-                <AlertDescription>پرداخت این قبض ثبت شده و منتظر تأیید مدیر شهرک است.</AlertDescription>
+                <AlertDescription>پرداخت این قبض ثبت شده و منتظر تأیید مدیر عامل شهرک است.</AlertDescription>
               </AlertContent>
             </Alert>
           ) : (

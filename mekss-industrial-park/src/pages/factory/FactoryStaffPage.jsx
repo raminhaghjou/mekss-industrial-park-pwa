@@ -14,7 +14,7 @@ import {
   AlertDescription,
   Spinner,
   Table,
-  TableContent,
+  TableContent, TableScrollContainer,
   TableHeader,
   TableColumn,
   TableBody,
@@ -272,6 +272,7 @@ export const FactoryStaffPage = () => {
           ) : (
             <ResponsiveTable>
               <Table>
+                <TableScrollContainer>
                 <TableContent aria-label="پرسنل واحد">
                   <TableHeader>
                     <TableColumn isRowHeader>نام و نام خانوادگی</TableColumn>
@@ -382,6 +383,7 @@ export const FactoryStaffPage = () => {
                     ))}
                   </TableBody>
                 </TableContent>
+              </TableScrollContainer>
               </Table>
             </ResponsiveTable>
           )}

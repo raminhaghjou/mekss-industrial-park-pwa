@@ -1,3 +1,4 @@
+import { normalizePhoneList, PHONE_LIST_MAX, PHONE_PATTERN } from './phone-lists';
 import { Transform, TransformFnParams, Type } from 'class-transformer';
 import { PATTERN_TEMPLATE_KEYS, SMS_TEMPLATE_KEYS, SmsTemplateKey } from './sms/sms-templates';
 import {
@@ -95,10 +96,17 @@ export class CreateParkDto {
   @Transform(trimString) @IsString() @Length(2, 80) province!: string;
   @Transform(trimString) @IsString() @Length(2, 80) city!: string;
   @Transform(trimString) @IsString() @Length(2, 240) address!: string;
-  @Transform(trimString) @IsString() @Length(6, 20) phoneNumber!: string;
+  /** Optional when phoneNumbers is sent (its first entry is used). */
+  @Transform(trimString) @ValidateIf((dto: CreateParkDto) => !dto.phoneNumbers?.length) @IsString() @Length(6, 20) phoneNumber!: string;
   @Transform(trimNullableString) @IsOptional() @IsEmail() @MaxLength(254) email?: string | null;
   /** Defaults to `phoneNumber` when omitted. */
   @Transform(trimNullableString) @IsOptional() @IsString() @Length(6, 20) guardPhone?: string | null;
+  /** Every office number; the first one is stored as phoneNumber too. */
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) phoneNumbers?: string[];
+  /** Every gate/guard-house number; the first one is stored as guardPhone too. */
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) guardPhones?: string[];
+  @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(120) ceoName?: string | null;
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) ceoPhones?: string[];
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(2_147_483_647) totalArea?: number;
   @Transform(trimNullableString) @IsOptional() @IsDateString() establishedDate?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(2000) description?: string | null;
@@ -115,6 +123,12 @@ export class UpdateParkDto {
   @Transform(trimString) @IsOptional() @IsString() @Length(6, 20) phoneNumber?: string;
   @Transform(trimNullableString) @IsOptional() @IsEmail() @MaxLength(254) email?: string | null;
   @Transform(trimString) @IsOptional() @IsString() @Length(6, 20) guardPhone?: string;
+  /** Every office number; the first one is stored as phoneNumber too. */
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) phoneNumbers?: string[];
+  /** Every gate/guard-house number; the first one is stored as guardPhone too. */
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) guardPhones?: string[];
+  @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(120) ceoName?: string | null;
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) ceoPhones?: string[];
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(2_147_483_647) totalArea?: number;
   @Transform(trimNullableString) @IsOptional() @IsDateString() establishedDate?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(2000) description?: string | null;
@@ -174,6 +188,11 @@ export class CreateFactoryDto {
   @Transform(asciiDigitsNullable) @IsOptional() @IsString() @Length(6, 20) @Matches(/^[+0-9 ()-]+$/) phoneNumber2?: string | null;
   @Transform(asciiDigitsNullable) @IsOptional() @IsString() @Length(6, 20) @Matches(/^[+0-9 ()-]+$/) landline?: string | null;
   @Transform(asciiDigitsNullable) @IsOptional() @IsString() @Length(6, 20) @Matches(/^[+0-9 ()-]+$/) fax?: string | null;
+  /** Every mobile/contact number; the first two are stored as phoneNumber / phoneNumber2 too. */
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) phoneNumbers?: string[];
+  /** Every landline; the first one is stored as landline too. */
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) landlines?: string[];
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) ceoPhones?: string[];
   @Transform(lowercaseNullableString) @IsOptional() @IsEmail() @MaxLength(254) email?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsUrl({ require_protocol: true }) @MaxLength(300) website?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(2000) description?: string | null;
@@ -200,6 +219,11 @@ export class RegisterFactoryDto {
   @Transform(asciiDigitsNullable) @IsOptional() @IsString() @Length(6, 20) @Matches(/^[+0-9 ()-]+$/) phoneNumber2?: string | null;
   @Transform(asciiDigitsNullable) @IsOptional() @IsString() @Length(6, 20) @Matches(/^[+0-9 ()-]+$/) landline?: string | null;
   @Transform(asciiDigitsNullable) @IsOptional() @IsString() @Length(6, 20) @Matches(/^[+0-9 ()-]+$/) fax?: string | null;
+  /** Every mobile/contact number; the first two are stored as phoneNumber / phoneNumber2 too. */
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) phoneNumbers?: string[];
+  /** Every landline; the first one is stored as landline too. */
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) landlines?: string[];
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) ceoPhones?: string[];
   @Transform(lowercaseNullableString) @IsOptional() @IsEmail() @MaxLength(254) email?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsUrl({ require_protocol: true }) @MaxLength(300) website?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(2000) description?: string | null;
@@ -225,6 +249,11 @@ export class UpdateFactoryDto {
   @Transform(asciiDigitsNullable) @IsOptional() @IsString() @Length(6, 20) @Matches(/^[+0-9 ()-]+$/) phoneNumber2?: string | null;
   @Transform(asciiDigitsNullable) @IsOptional() @IsString() @Length(6, 20) @Matches(/^[+0-9 ()-]+$/) landline?: string | null;
   @Transform(asciiDigitsNullable) @IsOptional() @IsString() @Length(6, 20) @Matches(/^[+0-9 ()-]+$/) fax?: string | null;
+  /** Every mobile/contact number; the first two are stored as phoneNumber / phoneNumber2 too. */
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) phoneNumbers?: string[];
+  /** Every landline; the first one is stored as landline too. */
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) landlines?: string[];
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) ceoPhones?: string[];
   @Transform(lowercaseNullableString) @IsOptional() @IsEmail() @MaxLength(254) email?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsUrl({ require_protocol: true }) @MaxLength(300) website?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(2000) description?: string | null;
@@ -545,6 +574,8 @@ export class AdvertisementContactInfoDto {
   @ValidateIf((value: AdvertisementContactInfoDto) => value.phoneNumber !== undefined)
   @Transform(asciiDigitsTrimmed) @IsString() @Length(6, 20) @Matches(/^[+0-9 ()-]+$/) phoneNumber?: string;
   @IsOptional() @IsEmail() @MaxLength(254) email?: string;
+  /** Every contact number of the ad; `phone` is the first one. */
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) phones?: string[];
 }
 
 export class CreateAdvertisementDto {
@@ -758,8 +789,8 @@ export class UpdateAssemblySettingsDto {
 }
 
 export class SiteContactDto {
-  @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(30) phone?: string | null;
-  @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(30) mobile?: string | null;
+  @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(250) phone?: string | null;
+  @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(250) mobile?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsEmail() @MaxLength(120) email?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(300) address?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsUrl({ require_protocol: true }) @MaxLength(200) instagram?: string | null;

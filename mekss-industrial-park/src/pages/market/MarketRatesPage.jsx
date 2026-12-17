@@ -4,7 +4,7 @@ import {
   Card,
   CardContent,
   Table,
-  TableContent,
+  TableContent, TableScrollContainer,
   TableHeader,
   TableColumn,
   TableBody,
@@ -180,6 +180,7 @@ export const MarketRatesPage = () => {
           ) : (
             <ResponsiveTable>
               <Table>
+                <TableScrollContainer>
                 <TableContent aria-label="نرخ‌های بازار">
                   <TableHeader>
                     <TableColumn isRowHeader>عنوان</TableColumn>
@@ -226,6 +227,7 @@ export const MarketRatesPage = () => {
                     ))}
                   </TableBody>
                 </TableContent>
+              </TableScrollContainer>
               </Table>
             </ResponsiveTable>
           )}

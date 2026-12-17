@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { validateParkForm } from './parkForm';
 import { compactFaAmount } from './compactAmount';
 
-const valid = { name: 'شهرک صنعتی شمس‌آباد', province: 'تهران', city: 'تهران', address: 'جاده قم', phoneNumber: '02112345678', guardPhone: '' };
+const valid = { name: 'شهرک صنعتی شمس‌آباد', province: 'تهران', city: 'تهران', address: 'جاده قم', phoneNumbers: ['02112345678'], guardPhones: [''], ceoName: '', ceoPhones: [''] };
 
 describe('validateParkForm', () => {
   it('accepts a complete form without a park code or guard phone', () => {
@@ -10,8 +10,13 @@ describe('validateParkForm', () => {
   });
 
   it('reports every missing required field in Persian', () => {
-    const errors = validateParkForm({ name: ' ', province: '', city: '', address: '', phoneNumber: '123', guardPhone: '12' });
-    expect(Object.keys(errors).sort()).toEqual(['address', 'city', 'guardPhone', 'name', 'phoneNumber', 'province']);
+    const errors = validateParkForm({ name: ' ', province: '', city: '', address: '', phoneNumbers: ['123'], guardPhones: ['12'], ceoPhones: ['09121234567', '1'] });
+    expect(Object.keys(errors).sort()).toEqual(['address', 'ceoPhones', 'city', 'guardPhones', 'name', 'phoneNumbers', 'province']);
+  });
+
+  it('needs at least one park number but accepts several', () => {
+    expect(validateParkForm({ ...valid, phoneNumbers: ['', ''] }).phoneNumbers).toBeTruthy();
+    expect(validateParkForm({ ...valid, phoneNumbers: ['02112345678', '02187654321'], guardPhones: ['09121112233', '02133334444'] })).toEqual({});
   });
 });
 

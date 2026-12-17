@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, Table, TableContent, TableHeader, TableColumn, TableBody, TableRow, TableCell, Button, Chip, Input, ModalBackdrop, ModalContainer, ModalDialog, ModalHeader, ModalBody, ModalFooter, Skeleton, Alert, AlertContent, AlertTitle, AlertDescription, Spinner } from '@heroui/react';
+import { Card, CardContent, Table, TableContent, TableScrollContainer, TableHeader, TableColumn, TableBody, TableRow, TableCell, Button, Chip, Input, ModalBackdrop, ModalContainer, ModalDialog, ModalHeader, ModalBody, ModalFooter, Skeleton, Alert, AlertContent, AlertTitle, AlertDescription, Spinner } from '@heroui/react';
 import { Plus, Pencil, Trash2, MapPin, Power } from 'lucide-react';
 import { parkApi } from '../../services/api/park.api';
 import { useNotification } from '../../providers/NotificationProvider';
@@ -10,10 +10,20 @@ import { EmptyState } from '../../components/common/EmptyState';
 import IranProvinceCityFields from '../../components/common/IranProvinceCityFields';
 import { toPersistedLocation } from '../../utils/iranLocations';
 import { ResponsiveTable } from '../../components/common/ResponsiveTable';
-import { digitsOnly } from '../../utils/digits';
+import { PhoneListInput } from '../../components/common/PhoneListInput';
+import { allPhones, cleanPhoneList, phoneRows } from '../../utils/phoneList';
 import { validateParkForm } from '../../utils/parkForm';
 
-const EMPTY_FORM = { name: '', province: '', city: '', address: '', phoneNumber: '', guardPhone: '' };
+const EMPTY_FORM = { name: '', province: '', city: '', address: '', phoneNumbers: [''], guardPhones: [''], ceoName: '', ceoPhones: [''] };
+
+const PhoneLines = ({ phones, gate }) => (
+  <div className="flex flex-col gap-0.5" dir="ltr">
+    {phones.length ? phones.map((phone) => <span key={phone} className="tabular-nums">{phone}</span>) : <span>—</span>}
+    {gate.map((phone) => (
+      <span key={`gate-${phone}`} className="text-[11px] text-foreground-500 tabular-nums" dir="rtl">نگهبانی: <span dir="ltr">{phone}</span></span>
+    ))}
+  </div>
+);
 
 const FieldError = ({ message }) => (message ? <span className="text-[11px] font-medium text-danger">{message}</span> : null);
 
@@ -88,8 +98,14 @@ export const ManageParksPage = () => {
       province: park.province || '',
       city: park.city || '',
       address: park.address || '',
-      phoneNumber: digitsOnly(park.phoneNumber, 20),
-      guardPhone: park.guardPhone && park.guardPhone !== park.phoneNumber ? digitsOnly(park.guardPhone, 20) : '',
+      phoneNumbers: phoneRows(park.phoneNumbers, park.phoneNumber),
+      // A gate number equal to the office number was the old "same as park" default: show it empty.
+      guardPhones: phoneRows(
+        (park.guardPhones || []).filter((phone) => !(park.guardPhones.length === 1 && phone === park.phoneNumber)),
+        park.guardPhone && park.guardPhone !== park.phoneNumber ? park.guardPhone : null,
+      ),
+      ceoName: park.ceoName || '',
+      ceoPhones: phoneRows(park.ceoPhones),
     });
     setEditTarget(park.id);
     setShowErrors(false);
@@ -107,13 +123,20 @@ export const ManageParksPage = () => {
       return;
     }
     const location = toPersistedLocation(formData.province, formData.city);
+    const phoneNumbers = cleanPhoneList(formData.phoneNumbers);
+    const guardPhones = cleanPhoneList(formData.guardPhones);
     const payload = {
       name: formData.name.trim(),
       province: location.province,
       city: location.city,
       address: formData.address.trim(),
-      phoneNumber: formData.phoneNumber,
-      guardPhone: formData.guardPhone || formData.phoneNumber,
+      phoneNumbers,
+      phoneNumber: phoneNumbers[0],
+      // No gate number: the park office number answers the gate, as before.
+      guardPhones: guardPhones.length ? guardPhones : [phoneNumbers[0]],
+      guardPhone: guardPhones[0] || phoneNumbers[0],
+      ceoName: formData.ceoName.trim() || null,
+      ceoPhones: cleanPhoneList(formData.ceoPhones),
     };
     if (editTarget) {
       updateMutation.mutate({ id: editTarget, data: payload });
@@ -158,11 +181,12 @@ export const ManageParksPage = () => {
           ) : (
             <ResponsiveTable>
             <Table>
+              <TableScrollContainer>
               <TableContent aria-label="شهرک‌های صنعتی">
               <TableHeader>
                 <TableColumn isRowHeader>نام شهرک</TableColumn>
                 <TableColumn>موقعیت</TableColumn>
-                <TableColumn>تلفن</TableColumn>
+                <TableColumn>تلفن‌ها</TableColumn>
                 <TableColumn>وضعیت</TableColumn>
                 <TableColumn>عملیات</TableColumn>
               </TableHeader>
@@ -171,7 +195,7 @@ export const ManageParksPage = () => {
                   <TableRow key={park.id} id={park.id}>
                     <TableCell>{park.name}</TableCell>
                     <TableCell>{park.province} - {park.city}</TableCell>
-                    <TableCell><span dir="ltr">{park.phoneNumber || '—'}</span></TableCell>
+                    <TableCell><PhoneLines phones={allPhones(park.phoneNumbers, park.phoneNumber)} gate={allPhones(park.guardPhones, park.guardPhone).filter((phone) => phone !== park.phoneNumber)} /></TableCell>
                     <TableCell>
                       <Chip color={park.status === 'ACTIVE' ? 'success' : 'default'} size="sm" variant="soft">
                         {park.status === 'ACTIVE' ? 'فعال' : 'غیرفعال'}
@@ -200,6 +224,7 @@ export const ManageParksPage = () => {
                 ))}
               </TableBody>
               </TableContent>
+            </TableScrollContainer>
             </Table>
             </ResponsiveTable>
           )}
@@ -238,17 +263,40 @@ export const ManageParksPage = () => {
                     <Input id="park-address" value={formData.address} onChange={(e) => setField('address', e.target.value)} variant="primary" maxLength={240} placeholder="کیلومتر ...، جاده ..." aria-invalid={visibleErrors.address ? true : undefined} />
                     <FieldError message={visibleErrors.address} />
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <PhoneListInput
+                    id="park-phone"
+                    label="شماره‌های تماس شهرک"
+                    required
+                    values={formData.phoneNumbers}
+                    onChange={(values) => setField('phoneNumbers', values)}
+                    placeholder="02112345678"
+                    addLabel="افزودن شماره شهرک"
+                    error={visibleErrors.phoneNumbers}
+                  />
+                  <PhoneListInput
+                    id="park-guard-phone"
+                    label="شماره‌های نگهبانی"
+                    values={formData.guardPhones}
+                    onChange={(values) => setField('guardPhones', values)}
+                    placeholder="همان شماره شهرک"
+                    addLabel="افزودن شماره نگهبانی"
+                    hint="اختیاری؛ اگر خالی بماند شماره اول شهرک برای نگهبانی استفاده می‌شود. پیامک‌های نگهبانی به همه شماره‌های موبایل این فهرست ارسال می‌شود."
+                    error={visibleErrors.guardPhones}
+                  />
+                  <div className="flex flex-col gap-3 rounded-2xl border border-default-200 p-3 dark:border-white/10">
                     <div className="flex flex-col gap-1">
-                      <label htmlFor="park-phone" className="text-xs font-medium text-foreground-600">شماره تماس شهرک<span className="ms-0.5 text-danger" aria-hidden="true">*</span></label>
-                      <Input id="park-phone" value={formData.phoneNumber} onChange={(e) => setField('phoneNumber', digitsOnly(e.target.value, 20))} variant="primary" dir="ltr" inputMode="tel" placeholder="02112345678" aria-invalid={visibleErrors.phoneNumber ? true : undefined} />
-                      <FieldError message={visibleErrors.phoneNumber} />
+                      <label htmlFor="park-ceo-name" className="text-xs font-medium text-foreground-600">نام مدیر عامل شهرک</label>
+                      <Input id="park-ceo-name" value={formData.ceoName} onChange={(e) => setField('ceoName', e.target.value)} variant="primary" maxLength={120} placeholder="اختیاری" aria-invalid={visibleErrors.ceoName ? true : undefined} />
+                      <FieldError message={visibleErrors.ceoName} />
                     </div>
-                    <div className="flex flex-col gap-1">
-                      <label htmlFor="park-guard-phone" className="text-xs font-medium text-foreground-600">تلفن نگهبانی (اختیاری)</label>
-                      <Input id="park-guard-phone" value={formData.guardPhone} onChange={(e) => setField('guardPhone', digitsOnly(e.target.value, 20))} variant="primary" dir="ltr" inputMode="tel" placeholder="همان شماره شهرک" aria-invalid={visibleErrors.guardPhone ? true : undefined} />
-                      <FieldError message={visibleErrors.guardPhone} />
-                    </div>
+                    <PhoneListInput
+                      id="park-ceo-phone"
+                      label="شماره‌های مدیر عامل شهرک"
+                      values={formData.ceoPhones}
+                      onChange={(values) => setField('ceoPhones', values)}
+                      addLabel="افزودن شماره مدیر عامل"
+                      error={visibleErrors.ceoPhones}
+                    />
                   </div>
                   <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
                 </form>

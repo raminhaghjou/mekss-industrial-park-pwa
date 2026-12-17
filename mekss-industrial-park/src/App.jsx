@@ -12,6 +12,7 @@ import { OfflineBanner } from './components/common/OfflineBanner';
 import { InstallPrompt } from './components/common/InstallPrompt';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { useFeatures } from './hooks/useFeatures';
+import { TableCellLabels } from './components/common/TableCellLabels';
 
 /**
  * Every page is its own chunk. Once someone is signed in, the chunks are fetched in the background
@@ -424,6 +425,7 @@ export default function App() {
           <Router>
             <AuthProvider>
               <PagePreloader />
+              <TableCellLabels />
               <Suspense fallback={<LoadingScreen />}>
                 <AppRoutes />
               </Suspense>

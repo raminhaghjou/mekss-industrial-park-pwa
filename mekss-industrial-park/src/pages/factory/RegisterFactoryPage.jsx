@@ -23,6 +23,8 @@ import { publicApi } from '../../services/api/public.api';
 import { useNotification } from '../../providers/NotificationProvider';
 import { getErrorMessage } from '../../utils/apiError';
 import { digitsOnly } from '../../utils/digits';
+import { PhoneListInput } from '../../components/common/PhoneListInput';
+import { cleanPhoneList, phoneListProblem } from '../../utils/phoneList';
 
 const emptyForm = {
   name: '',
@@ -30,9 +32,9 @@ const emptyForm = {
   nationalId: '',
   activityType: '',
   address: '',
-  phoneNumber: '',
-  phoneNumber2: '',
-  landline: '',
+  phoneNumbers: [''],
+  landlines: [''],
+  ceoPhones: [''],
   fax: '',
   email: '',
   website: '',
@@ -68,11 +70,19 @@ export const RegisterFactoryPage = () => {
 
   const submit = (e) => {
     e.preventDefault();
-    const required = ['name', 'licenseNumber', 'nationalId', 'activityType', 'address', 'phoneNumber', 'parkId'];
+    const required = ['name', 'licenseNumber', 'nationalId', 'activityType', 'address', 'parkId'];
     if (required.some((key) => !String(form[key] || '').trim())) {
       showNotification('لطفاً فیلدهای الزامی را تکمیل کنید', 'error');
       return;
     }
+    const phoneProblem = phoneListProblem(form.phoneNumbers, { required: true, label: 'شماره تماس' })
+      || phoneListProblem(form.landlines, { label: 'تلفن ثابت' })
+      || phoneListProblem(form.ceoPhones, { label: 'شماره مدیر عامل' });
+    if (phoneProblem) {
+      showNotification(phoneProblem, 'error');
+      return;
+    }
+    const phoneNumbers = cleanPhoneList(form.phoneNumbers);
 
     const ensureHttpUrl = (value, label) => {
       const trimmed = String(value || '').trim();
@@ -102,10 +112,13 @@ export const RegisterFactoryPage = () => {
       nationalId: form.nationalId.trim(),
       activityType: form.activityType.trim(),
       address: form.address.trim(),
-      phoneNumber: form.phoneNumber.trim(),
+      phoneNumber: phoneNumbers[0],
+      phoneNumbers,
+      landlines: cleanPhoneList(form.landlines),
+      ceoPhones: cleanPhoneList(form.ceoPhones),
       parkId: form.parkId,
     };
-    ['phoneNumber2', 'landline', 'fax', 'email', 'description', 'ceoName'].forEach((key) => {
+    ['fax', 'email', 'description', 'ceoName'].forEach((key) => {
       const value = form[key]?.trim();
       if (value) payload[key] = value;
     });
@@ -163,7 +176,7 @@ export const RegisterFactoryPage = () => {
                   </SelectPopover>
                 </Select>
               </Field>
-              <Field label="شماره پروانه" required>
+              <Field label="شماره قرارداد" required>
                 <Input value={form.licenseNumber} onChange={(e) => update('licenseNumber', e.target.value)} required className="rounded-xl" />
               </Field>
               <Field label="شناسه ملی" required>
@@ -182,15 +195,32 @@ export const RegisterFactoryPage = () => {
               <Field label="آدرس" required className="sm:col-span-2">
                 <TextArea value={form.address} onChange={(e) => update('address', e.target.value)} required rows={2} className="rounded-xl" />
               </Field>
-              <Field label="تلفن همراه" required>
-                <Input dir="ltr" value={form.phoneNumber} onChange={(e) => update('phoneNumber', e.target.value)} required className="rounded-xl" />
-              </Field>
-              <Field label="تلفن دوم">
-                <Input dir="ltr" value={form.phoneNumber2} onChange={(e) => update('phoneNumber2', e.target.value)} className="rounded-xl" />
-              </Field>
-              <Field label="تلفن ثابت">
-                <Input dir="ltr" value={form.landline} onChange={(e) => update('landline', e.target.value)} className="rounded-xl" />
-              </Field>
+              <div className="sm:col-span-2">
+                <PhoneListInput
+                  label="شماره‌های تماس (موبایل)"
+                  required
+                  values={form.phoneNumbers}
+                  onChange={(values) => update('phoneNumbers', values)}
+                  addLabel="افزودن شماره تماس"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <PhoneListInput
+                  label="تلفن‌های ثابت"
+                  values={form.landlines}
+                  onChange={(values) => update('landlines', values)}
+                  placeholder="02112345678"
+                  addLabel="افزودن تلفن ثابت"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <PhoneListInput
+                  label="شماره‌های مدیر عامل"
+                  values={form.ceoPhones}
+                  onChange={(values) => update('ceoPhones', values)}
+                  addLabel="افزودن شماره مدیر عامل"
+                />
+              </div>
               <Field label="فکس">
                 <Input dir="ltr" value={form.fax} onChange={(e) => update('fax', e.target.value)} className="rounded-xl" />
               </Field>

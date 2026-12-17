@@ -35,7 +35,7 @@ export function useGatePassDecision(passId, { licensePlate, onVerified, onDenied
   const denyMutation = useMutation({
     mutationFn: (/** @type {string} */ reason) => gatePassApi.denyGatePassExit(passId, { reason }),
     onSuccess: async (res) => {
-      showNotification('رد خروج ثبت شد و به مدیر واحد و مدیر شهرک اطلاع داده شد.', 'success');
+      showNotification('رد خروج ثبت شد و به مدیر واحد و مدیر عامل شهرک اطلاع داده شد.', 'success');
       await refreshLists();
       onDenied?.(res?.data);
     },

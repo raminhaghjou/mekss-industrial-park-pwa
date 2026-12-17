@@ -42,6 +42,8 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { AuthenticatedImage } from '../common/AuthenticatedImage';
 import { getErrorMessage } from '../../utils/apiError';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { allPhones } from '../../utils/phoneList';
+import { PhoneLinks } from '../common/PhoneLinks';
 
 const categoryLabels = {
   EQUIPMENT: 'تجهیزات',
@@ -129,7 +131,7 @@ const SearchFilters = ({
           onChange={(e) => setDraftSearch(e.target.value)}
           maxLength={200}
           variant="primary"
-          className="pr-9 rounded-xl"
+          className="w-full pr-9 rounded-xl"
         />
       </div>
     </div>
@@ -417,7 +419,7 @@ export const AdvertisementModerationBoard = ({ showParkFilter = false }) => {
               <ModalHeader className="text-lg font-bold">
                 <ModalHeading>جزئیات آگهی</ModalHeading>
               </ModalHeader>
-              <ModalBody className="gap-4 max-h-[75vh] overflow-y-auto">
+              <ModalBody className="gap-4 max-h-[min(70dvh,48rem)] overflow-y-auto overscroll-contain">
                 {detailQuery.isLoading && (
                   <div className="flex min-h-[200px] items-center justify-center">
                     <Spinner size="lg" />
@@ -456,7 +458,7 @@ export const AdvertisementModerationBoard = ({ showParkFilter = false }) => {
                       <DetailRow label="نشانی">{detailQuery.data.address}</DetailRow>
                       <DetailRow label="قیمت">{formatPrice(detailQuery.data.price)}</DetailRow>
                       <DetailRow label="تاریخ ثبت">{formatDate(detailQuery.data.createdAt)}</DetailRow>
-                      <DetailRow label="تلفن تماس" ltr>{detailQuery.data.contactInfo?.phone || detailQuery.data.contactInfo?.phoneNumber}</DetailRow>
+                      <DetailRow label="تلفن‌های تماس"><PhoneLinks phones={allPhones(detailQuery.data.contactInfo?.phones, detailQuery.data.contactInfo?.phone, detailQuery.data.contactInfo?.phoneNumber)} /></DetailRow>
                       <DetailRow label="ایمیل تماس" ltr>{detailQuery.data.contactInfo?.email}</DetailRow>
                       <DetailRow label="بررسی‌کننده">{detailQuery.data.moderatedBy?.name}</DetailRow>
                       <DetailRow label="زمان بررسی">{formatDate(detailQuery.data.moderatedAt)}</DetailRow>

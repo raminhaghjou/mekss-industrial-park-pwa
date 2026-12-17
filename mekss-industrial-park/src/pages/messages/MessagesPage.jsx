@@ -28,7 +28,7 @@ import { messageStatusLabels } from '../../constants/persianLabels';
 import JalaliDatePicker from '../../components/common/JalaliDatePicker';
 
 const roleRecipientLabels = {
-  PARK_MANAGER: 'مدیر شهرک',
+  PARK_MANAGER: 'مدیر عامل شهرک',
   FACTORY_OWNER: 'مدیر واحد',
   EMPLOYEE: 'کارمند',
   SUPER_ADMIN: 'ادمین',

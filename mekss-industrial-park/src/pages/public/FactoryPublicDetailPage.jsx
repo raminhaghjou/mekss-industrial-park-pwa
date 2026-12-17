@@ -5,6 +5,7 @@ import { Skeleton, Alert, AlertContent, AlertTitle, AlertDescription, Spinner } 
 import { PublicShell } from '../../components/public/PublicShell';
 import { publicApi } from '../../services/api/public.api';
 import { getErrorMessage } from '../../utils/apiError';
+import { allPhones } from '../../utils/phoneList';
 
 export const FactoryPublicDetailPage = () => {
   const { id } = useParams();
@@ -13,6 +14,7 @@ export const FactoryPublicDetailPage = () => {
     queryFn: () => publicApi.getFactory(id).then((res) => res.data),
     enabled: Boolean(id),
   });
+  const phones = factory ? allPhones(factory.phoneNumbers, factory.phoneNumber, factory.landlines) : [];
 
   return (
     <PublicShell>
@@ -74,18 +76,21 @@ export const FactoryPublicDetailPage = () => {
                     <dd className="mt-1 text-sm font-medium text-[var(--color-ink)]">{factory.address}</dd>
                   </div>
                 )}
-                {factory.phoneNumber && (
+                {phones.length > 0 && (
                   <div className="rounded-[var(--radius-sm)] bg-[var(--color-surface-soft)] p-4">
-                    <dt className="text-xs text-[var(--color-muted)]">تلفن</dt>
-                    <dd className="mt-1">
-                      <a
-                        dir="ltr"
-                        href={`tel:${factory.phoneNumber}`}
-                        className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-brand)]"
-                      >
-                        <Phone className="h-4 w-4" />
-                        {factory.phoneNumber}
-                      </a>
+                    <dt className="text-xs text-[var(--color-muted)]">{phones.length > 1 ? 'تلفن‌ها' : 'تلفن'}</dt>
+                    <dd className="mt-1 flex flex-col items-start gap-1">
+                      {phones.map((phone) => (
+                        <a
+                          key={phone}
+                          dir="ltr"
+                          href={`tel:${phone}`}
+                          className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-brand)]"
+                        >
+                          <Phone className="h-4 w-4" />
+                          {phone}
+                        </a>
+                      ))}
                     </dd>
                   </div>
                 )}

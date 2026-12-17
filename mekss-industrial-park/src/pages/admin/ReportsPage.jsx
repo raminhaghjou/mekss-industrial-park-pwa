@@ -18,7 +18,7 @@ import {
   AlertTitle,
   AlertDescription,
   Table,
-  TableContent,
+  TableContent, TableScrollContainer,
   TableHeader,
   TableColumn,
   TableBody,
@@ -267,6 +267,7 @@ const ReportsPage = () => {
                 <h3 className="mb-2 text-sm font-bold">خلاصه وضعیت‌ها</h3>
                 <ResponsiveTable>
                   <Table>
+                    <TableScrollContainer>
                     <TableContent aria-label="خلاصه وضعیت گزارش">
                       <TableHeader>
                         <TableColumn isRowHeader>وضعیت</TableColumn>
@@ -285,6 +286,7 @@ const ReportsPage = () => {
                         ))}
                       </TableBody>
                     </TableContent>
+                  </TableScrollContainer>
                   </Table>
                 </ResponsiveTable>
               </div>
@@ -294,6 +296,7 @@ const ReportsPage = () => {
               <h3 className="mb-2 text-sm font-bold">جزئیات رکوردها</h3>
               <ResponsiveTable>
                 <Table>
+                  <TableScrollContainer>
                   <TableContent aria-label="جزئیات گزارش">
                     {data.type === 'financial' && (
                       <>
@@ -388,6 +391,7 @@ const ReportsPage = () => {
                       </>
                     )}
                   </TableContent>
+                </TableScrollContainer>
                 </Table>
               </ResponsiveTable>
             </div>

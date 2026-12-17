@@ -6,16 +6,23 @@ import { settingsApi } from '../../services/api/settings.api';
 import { useNotification } from '../../providers/NotificationProvider';
 import { getErrorMessage } from '../../utils/apiError';
 import { SettingsField, SettingsQueryState, SettingsSection } from './SettingsSection';
+import { PhoneListInput } from '../common/PhoneListInput';
+import { cleanPhoneList, phoneRows, splitPhones } from '../../utils/phoneList';
 
 /** @type {Array<{ key: string, label: string, dir?: string, inputMode?: any, placeholder: string }>} */
 const CONTACT_FIELDS = [
-  { key: 'phone', label: 'تلفن ثابت', dir: 'ltr', inputMode: 'tel', placeholder: '071-00000000' },
-  { key: 'mobile', label: 'تلفن همراه پشتیبانی', dir: 'ltr', inputMode: 'tel', placeholder: '09xxxxxxxxx' },
   { key: 'email', label: 'ایمیل پشتیبانی', dir: 'ltr', inputMode: 'email', placeholder: 'support@karoum.ir' },
   { key: 'instagram', label: 'اینستاگرام (آدرس کامل)', dir: 'ltr', placeholder: 'https://instagram.com/...' },
   { key: 'telegram', label: 'تلگرام (آدرس کامل)', dir: 'ltr', placeholder: 'https://t.me/...' },
   { key: 'address', label: 'نشانی دفتر', placeholder: '' },
 ];
+
+/** Several numbers in one stored text field, separated by commas. */
+const PHONE_FIELDS = [
+  { key: 'phone', label: 'تلفن‌های ثابت', placeholder: '07100000000', addLabel: 'افزودن تلفن ثابت' },
+  { key: 'mobile', label: 'تلفن‌های همراه پشتیبانی', placeholder: '09123456789', addLabel: 'افزودن تلفن همراه' },
+];
+const joinPhones = (values) => cleanPhoneList(values).join('، ') || null;
 
 const GeneralForm = ({ settings }) => {
   const { showNotification } = useNotification();
@@ -23,15 +30,19 @@ const GeneralForm = ({ settings }) => {
   const initial = {
     siteUrl: settings.siteUrlSource === 'database' ? settings.siteUrl : '',
     ...Object.fromEntries(CONTACT_FIELDS.map(({ key }) => [key, settings.contact?.[key] || ''])),
+    ...Object.fromEntries(PHONE_FIELDS.map(({ key }) => [key, phoneRows(splitPhones(settings.contact?.[key]))])),
   };
   const [form, setForm] = useState(initial);
-  const dirty = Object.keys(initial).some((key) => form[key] !== initial[key]);
+  const dirty = Object.keys(initial).some((key) => JSON.stringify(form[key]) !== JSON.stringify(initial[key]));
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const save = useMutation({
     mutationFn: () => settingsApi.updateGeneral({
       siteUrl: form.siteUrl.trim() || null,
-      contact: Object.fromEntries(CONTACT_FIELDS.map(({ key }) => [key, form[key].trim() || null])),
+      contact: {
+        ...Object.fromEntries(CONTACT_FIELDS.map(({ key }) => [key, form[key].trim() || null])),
+        ...Object.fromEntries(PHONE_FIELDS.map(({ key }) => [key, joinPhones(form[key])])),
+      },
     }),
     onSuccess: (res) => {
       queryClient.setQueryData(['settings', 'general'], res.data);
@@ -60,6 +71,16 @@ const GeneralForm = ({ settings }) => {
         <p className="mt-1 text-xs text-foreground-500">در صفحه «درباره ما» به کاربران نمایش داده می‌شود؛ فیلد خالی نمایش داده نمی‌شود.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
+        {PHONE_FIELDS.map(({ key, label, placeholder, addLabel }) => (
+          <PhoneListInput
+            key={key}
+            label={label}
+            values={form[key]}
+            onChange={(values) => setForm((f) => ({ ...f, [key]: values }))}
+            placeholder={placeholder}
+            addLabel={addLabel}
+          />
+        ))}
         {CONTACT_FIELDS.map(({ key, label, dir, inputMode, placeholder }) => (
           <SettingsField key={key} label={label}>
             <Input aria-label={label} value={form[key]} onChange={set(key)} dir={dir} inputMode={inputMode} placeholder={placeholder} className="rounded-xl" />

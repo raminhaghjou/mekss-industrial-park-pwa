@@ -10,12 +10,13 @@ import { advertisementStatusLabels as statusLabels } from '../../constants/persi
 import { EmptyState } from '../../components/common/EmptyState';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { useNotification } from '../../providers/NotificationProvider';
+import { allPhones } from '../../utils/phoneList';
 
 const statusColors = { PENDING: 'warning', APPROVED: 'success', REJECTED: 'danger', EXPIRED: 'default' };
 
 const contactPhone = (contactInfo) => {
   if (!contactInfo || typeof contactInfo !== 'object') return null;
-  return contactInfo.phone || contactInfo.phoneNumber || null;
+  return allPhones(contactInfo.phones, contactInfo.phone, contactInfo.phoneNumber).join(' , ') || null;
 };
 
 export const AdvertisementsPage = () => {

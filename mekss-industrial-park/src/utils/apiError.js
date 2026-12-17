@@ -46,13 +46,13 @@ const SERVER_MESSAGE_FA = {
   'no managed park assigned':
     'هیچ شهرکی به حساب شما واگذار نشده است.',
   'gate pass has not been approved by the park manager yet':
-    'این برگ خروج هنوز توسط مدیر شهرک تایید نشده است.',
+    'این برگ خروج هنوز توسط مدیر عامل شهرک تایید نشده است.',
   'gate pass is not awaiting park manager review':
-    'این برگ خروج دیگر در انتظار تایید مدیر شهرک نیست؛ فهرست به‌روز شد.',
+    'این برگ خروج دیگر در انتظار تایید مدیر عامل شهرک نیست؛ فهرست به‌روز شد.',
   'gate pass was already decided by someone else':
     'این برگ خروج هم‌زمان توسط فرد دیگری بررسی شد؛ فهرست به‌روز شد.',
   'only the park manager can approve or reject a gate pass':
-    'فقط مدیر شهرک می‌تواند برگ خروج را تایید یا رد کند.',
+    'فقط مدیر عامل شهرک می‌تواند برگ خروج را تایید یا رد کند.',
   'only security guards can confirm or deny an exit':
     'فقط نگهبانی می‌تواند خروج را تایید یا رد کند.',
   'gate pass status changed while editing; reload and try again':

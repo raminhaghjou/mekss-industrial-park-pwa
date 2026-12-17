@@ -92,6 +92,114 @@
   }
 }
 
+/*
+ * Tables on phones and tablets: columns keep their natural width (long text wraps inside a
+ * capped cell) and the table scrolls sideways inside its card, so no column is cut off or
+ * squeezed into one word per line.
+ */
+@media (max-width: 1023px) {
+  .table__scroll-container {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+
+  .table__content {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .table__column,
+  .table__cell {
+    max-width: 16rem;
+  }
+
+  .table__column {
+    white-space: nowrap;
+  }
+}
+
+/*
+ * Phones: each table row becomes a card listing every field with its column title
+ * (data-label is filled in by TableCellLabels), so nothing is hidden off-screen and the
+ * page simply scrolls down. Add `table-keep-grid` to a Table to opt out.
+ */
+@media (max-width: 767px) {
+  .table-root:not(.table-keep-grid) {
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+  }
+
+  .table-root:not(.table-keep-grid) .table__content {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .table-root:not(.table-keep-grid) .table__header {
+    display: none;
+  }
+
+  .table-root:not(.table-keep-grid) .table__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .table-root:not(.table-keep-grid) .table__row {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--color-default-200, rgba(15, 23, 42, 0.1));
+    border-radius: 1rem;
+    background: var(--color-content1, #fff);
+    padding: 0.35rem 0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+
+  .table-root:not(.table-keep-grid) .table__cell {
+    display: flex;
+    min-height: 2.5rem;
+    max-width: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    padding: 0.4rem 0.9rem;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table-root:not(.table-keep-grid) .table__cell + .table__cell {
+    border-top: 1px dashed var(--color-default-200, rgba(15, 23, 42, 0.1)) !important;
+  }
+
+  .table-root:not(.table-keep-grid) .table__cell[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    max-width: 45%;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-foreground-500, #64748b);
+  }
+
+  /* The first column (usually the name) reads as the card title. */
+  .table-root:not(.table-keep-grid) .table__cell:first-child {
+    font-weight: 700;
+  }
+
+  .table-root:not(.table-keep-grid) .table__cell > * {
+    min-width: 0;
+  }
+}
+
 @layer utilities {
   .animate-fade-in {
     animation: fadeIn 0.35s ease-out;

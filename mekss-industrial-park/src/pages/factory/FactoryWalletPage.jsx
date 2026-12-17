@@ -373,10 +373,10 @@ export const FactoryWalletPage = () => {
                       dir="ltr"
                       value={amount}
                       onChange={(e) => setAmount(formatAmountInput(e.target.value))}
-                      className="h-12 w-full rounded-xl pe-16 text-lg font-bold tabular-nums"
-                      placeholder="مثلاً 3/000/000"
+                      className="h-12 w-full rounded-xl pl-4 pr-14 text-lg font-bold tabular-nums"
+                      placeholder="3,000,000"
                     />
-                    <span className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-foreground-400">ریال</span>
+                    <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-foreground-400">ریال</span>
                   </div>
                   {amountError ? (
                     <p className="text-[11px] text-danger-600">{amountError}</p>

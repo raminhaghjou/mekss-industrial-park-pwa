@@ -114,7 +114,7 @@ export default function GatePassQuickVerifyCard({ pass, scannedPlate, onDecided,
           <Alert status="warning">
             <AlertContent>
               <AlertTitle>
-                {pass.status === 'PENDING' ? 'این برگ خروج هنوز توسط مدیر شهرک تایید نشده' : 'این برگ خروج قبلاً رسیدگی شده'}
+                {pass.status === 'PENDING' ? 'این برگ خروج هنوز توسط مدیر عامل شهرک تایید نشده' : 'این برگ خروج قبلاً رسیدگی شده'}
               </AlertTitle>
               <AlertDescription>وضعیت: {labelFor(gatePassStatusLabels, pass.status)}</AlertDescription>
             </AlertContent>

@@ -187,7 +187,7 @@ const CreateInvoicePage = () => {
                   className={selectClass}
                 >
                   <option value="FACTORY">واحد صنعتی</option>
-                  <option value="PARK">شهرک صنعتی (مدیر شهرک پرداخت می‌کند)</option>
+                  <option value="PARK">شهرک صنعتی (مدیر عامل شهرک پرداخت می‌کند)</option>
                 </select>
               </div>
             )}

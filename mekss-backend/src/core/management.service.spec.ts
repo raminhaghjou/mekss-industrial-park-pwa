@@ -1151,7 +1151,7 @@ describe('ManagementService gate-pass state machine contract', () => {
       data: [expect.objectContaining({ userId: 'guard-1', title: 'برگ خروج آماده خروج — بررسی نگهبانی' })],
     });
     expect(prisma.notification.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ userId: 'mgr-1', title: 'تایید برگ خروج توسط مدیر شهرک' }),
+      data: expect.objectContaining({ userId: 'mgr-1', title: 'تایید برگ خروج توسط مدیر عامل شهرک' }),
     });
   });
 

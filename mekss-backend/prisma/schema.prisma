@@ -345,8 +345,15 @@ model IndustrialPark {
   city            String
   address         String
   phoneNumber     String
+  /// Every office number of the park; phoneNumber is the first one.
+  phoneNumbers    String[]   @default([])
   email           String?
   guardPhone      String
+  /// Every gate/guard-house number; guardPhone is the first one.
+  guardPhones     String[]   @default([])
+  /// Park CEO (مدیر عامل شهرک) and their numbers, shown as contact details.
+  ceoName         String?
+  ceoPhones       String[]   @default([])
   totalArea       Int        @default(0)
   totalFactories  Int        @default(0)
   activeFactories Int        @default(0)
@@ -394,6 +401,10 @@ model Factory {
   phoneNumber     String
   phoneNumber2    String?
   landline        String?
+  /// Every mobile/contact number; phoneNumber and phoneNumber2 are the first two.
+  phoneNumbers    String[]      @default([])
+  /// Every landline; landline is the first one.
+  landlines       String[]      @default([])
   fax             String?
   email           String?
   website         String?
@@ -410,6 +421,7 @@ model Factory {
   // Public directory / registration-form fields (section 1 & 5).
   logo           String?
   ceoName        String?
+  ceoPhones      String[]      @default([])
   socialMedia    Json?
   shopUrl        String?
   latitude       Float?

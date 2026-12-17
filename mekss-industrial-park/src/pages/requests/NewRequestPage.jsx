@@ -233,7 +233,7 @@ const NewRequestPage = () => {
                 className="flex w-full items-center justify-between rounded-xl bg-default-50 px-4 py-3 text-start"
               >
                 <div>
-                  <p className="text-sm font-medium">ارجاع به مدیر شهرک</p>
+                  <p className="text-sm font-medium">ارجاع به مدیر عامل شهرک</p>
                   <p className="text-xs text-foreground-500">در صورت نیاز مستقیم برای مدیریت شهرک ارسال شود</p>
                 </div>
                 <span

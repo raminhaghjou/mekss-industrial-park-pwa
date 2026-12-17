@@ -27,6 +27,7 @@ import JalaliDatePicker from '../../components/common/JalaliDatePicker';
 import IranLicensePlateInput from '../../components/common/IranLicensePlateInput';
 import IranLicensePlateBadge from '../../components/common/IranLicensePlateBadge';
 import { digitsOnly } from '../../utils/digits';
+import { FilterPanel } from '../../components/common/FilterPanel';
 
 const TABS = [
   {
@@ -74,12 +75,12 @@ const formatDate = (value) => (value ? new Date(value).toLocaleDateString('fa-IR
 const rejectionLabel = (pass) => {
   const stage = gatePassRejectionStage(pass);
   if (stage === 'guard') return 'دلیل رد نگهبانی: ';
-  if (stage === 'park') return 'دلیل رد مدیر شهرک: ';
+  if (stage === 'park') return 'دلیل رد مدیر عامل شهرک: ';
   return 'یادداشت: ';
 };
 
 const exportCsv = (rows) => {
-  const header = ['واحد', 'راننده', 'کدملی', 'تلفن راننده', 'پلاک', 'نوع بار', 'نوع خودرو', 'تاریخ خروج', 'وضعیت', 'صادرکننده', 'تایید مدیر شهرک', 'زمان تایید مدیر شهرک', 'نگهبان', 'زمان تصمیم نگهبان', 'دلیل رد'];
+  const header = ['واحد', 'راننده', 'کدملی', 'تلفن راننده', 'پلاک', 'نوع بار', 'نوع خودرو', 'تاریخ خروج', 'وضعیت', 'صادرکننده', 'تایید مدیر عامل شهرک', 'زمان تایید مدیر عامل شهرک', 'نگهبان', 'زمان تصمیم نگهبان', 'دلیل رد'];
   const lines = rows.map((pass) => csvLine([
     pass.factory?.name || '',
     pass.driverName || '',
@@ -122,7 +123,7 @@ const ReviewTimeline = ({ pass }) => {
   const steps = [
     { title: 'ثبت توسط واحد', who: pass.createdBy?.name, at: pass.createdAt, state: 'done' },
     {
-      title: 'تایید مدیر شهرک',
+      title: 'تایید مدیر عامل شهرک',
       who: pass.approvedBy?.name,
       at: pass.approvedAt,
       state: pass.status === 'PENDING' ? 'current' : rejectedAt === 'park' ? 'rejected' : 'done',
@@ -274,8 +275,7 @@ export const ApproveGatePassesPage = () => {
         </Button>
       </div>
 
-      <Card className="rounded-2xl border border-default-200 dark:border-white/10">
-        <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+      <FilterPanel className="sm:grid-cols-2 lg:grid-cols-3" activeCount={(fromDate ? 1 : 0) + (toDate ? 1 : 0) + (nationalId ? 1 : 0) + (plate ? 1 : 0)} onClear={() => { setFromDate(''); setToDate(''); setNationalId(''); setPlate(''); }}>
           <div className="flex flex-col gap-1">
             <Label className="text-xs">از تاریخ خروج</Label>
             <JalaliDatePicker compact value={fromDate} onChange={setFromDate} />
@@ -303,8 +303,7 @@ export const ApproveGatePassesPage = () => {
               <span className="text-[11px] text-foreground-400">پس از کامل شدن همه بخش‌های پلاک، فهرست فیلتر می‌شود.</span>
             )}
           </div>
-        </CardContent>
-      </Card>
+        </FilterPanel>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         {TABS.map((item) => {

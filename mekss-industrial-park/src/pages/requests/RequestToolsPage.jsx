@@ -4,7 +4,7 @@ import { Calculator, Download, FileText } from 'lucide-react';
 import { escapeHtml, printHtml } from '../../utils/printHtml';
 
 const adminForms = [
-  { id: 'settlement', title: 'فرم درخواست تسویه حساب', note: 'نامه تسویه برای مدیر شهرک' },
+  { id: 'settlement', title: 'فرم درخواست تسویه حساب', note: 'نامه تسویه برای مدیر عامل شهرک' },
   { id: 'construction', title: 'فرم کارشناسی مجوز ساخت', note: 'بارگذاری مدارک ساخت' },
   { id: 'final-inspection', title: 'فرم کارشناسی پایان کار', note: 'ارجاع به کارشناس استان' },
   { id: 'appointment', title: 'فرم نوبت کارشناسان صمت', note: 'درخواست وقت ملاقات' },
@@ -14,7 +14,7 @@ const printFormGuide = (form) => printHtml({
   title: form.title,
   css: 'body{line-height:2}',
   bodyHtml: `<div class="header"><div><h1>${escapeHtml(form.title)}</h1><div class="muted">${escapeHtml(form.note)}</div></div><div class="brand">کاروم</div></div>
-    <p>این نسخه راهنماست. فرم رسمی را از مدیر شهرک دریافت و پس از تکمیل در «ثبت درخواست» بارگذاری کنید.</p>`,
+    <p>این نسخه راهنماست. فرم رسمی را از مدیر عامل شهرک دریافت و پس از تکمیل در «ثبت درخواست» بارگذاری کنید.</p>`,
 });
 
 export const RequestToolsPage = () => {

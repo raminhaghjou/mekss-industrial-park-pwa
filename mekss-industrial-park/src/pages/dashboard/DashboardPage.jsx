@@ -73,7 +73,7 @@ const StatCard = ({ icon, label, value, color = 'primary', onClick, badge = null
     <button
       type="button"
       onClick={onClick}
-      className={`group relative isolate flex min-h-[7.25rem] min-w-[10.5rem] snap-start flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br p-4 text-start text-white shadow-[0_14px_30px_-18px_rgba(15,23,42,0.65)] outline-none transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_20px_36px_-18px_rgba(15,23,42,0.7)] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none sm:min-w-0 ${tone.solid}`}
+      className={`group relative isolate flex min-h-[7.25rem] min-w-0 flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br p-4 text-start text-white shadow-[0_14px_30px_-18px_rgba(15,23,42,0.65)] outline-none transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_20px_36px_-18px_rgba(15,23,42,0.7)] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none ${tone.solid}`}
     >
       <Icon
         className="pointer-events-none absolute -bottom-5 -start-4 -z-10 h-24 w-24 text-white/15 transition duration-300 ease-out group-hover:scale-110 motion-reduce:transform-none"
@@ -311,7 +311,7 @@ export const DashboardPage = () => {
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-bold text-foreground sm:text-xl">
+          <h1 className="line-clamp-2 text-lg font-bold text-foreground sm:text-xl">
             {greeting}{user?.name ? `، ${user.name}` : ''}
           </h1>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-foreground-500 sm:text-sm">
@@ -347,7 +347,7 @@ export const DashboardPage = () => {
             وضعیت امروز
           </h2>
         </div>
-        <div className="-mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stats.map((stat) => <StatCard key={stat.label} {...stat} />)}
         </div>
       </section>

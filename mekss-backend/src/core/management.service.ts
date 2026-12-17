@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { mobilesOf, replacePrimary, withFactoryPhoneColumns } from './phone-lists';
 import { ConfigService } from '@nestjs/config';
 import { AdvertisementStatus, CargoType, EmergencyStatus, FactoryStatus, GatePassStatus, InvoiceAdjustmentType, InvoiceCategory, InvoiceItemType, InvoiceStatus, InvoiceTarget, MarketRateKey, MessageStatus, ParkStatus, PaymentStatus, PlateType, Prisma, RequestStatus, RequestType, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -138,6 +139,9 @@ const FACTORY_MANAGEMENT_SELECT = Prisma.validator<Prisma.FactorySelect>()({
   phoneNumber: true,
   phoneNumber2: true,
   landline: true,
+  phoneNumbers: true,
+  landlines: true,
+  ceoPhones: true,
   fax: true,
   email: true,
   website: true,
@@ -546,8 +550,15 @@ export class ManagementService {
 
   async createPark(actor: AuthenticatedUser, input: CreateParkDto) {
     const requestedCode = input.code ? this.normalizedRequiredText(input.code, 'code') : null;
-    const phoneNumber = this.normalizedRequiredText(input.phoneNumber, 'phoneNumber');
-    const guardPhone = input.guardPhone ? this.normalizedRequiredText(input.guardPhone, 'guardPhone') : phoneNumber;
+    const phoneNumbers = input.phoneNumbers?.length
+      ? input.phoneNumbers
+      : [this.normalizedRequiredText(input.phoneNumber, 'phoneNumber')];
+    const phoneNumber = phoneNumbers[0];
+    // Gate numbers default to the park office number, as before.
+    const guardPhones = input.guardPhones?.length
+      ? input.guardPhones
+      : [input.guardPhone ? this.normalizedRequiredText(input.guardPhone, 'guardPhone') : phoneNumber];
+    const guardPhone = guardPhones[0];
     const managerIds = input.managerIds ?? [];
     return this.auditedTransaction(actor, {
       action: 'PARK_CREATED',
@@ -571,8 +582,12 @@ export class ManagementService {
           city: this.normalizedRequiredText(input.city, 'city'),
           address: this.normalizedRequiredText(input.address, 'address'),
           phoneNumber,
+          phoneNumbers,
           email: input.email === undefined ? undefined : this.normalizedNullableText(input.email),
           guardPhone,
+          guardPhones,
+          ceoName: input.ceoName === undefined ? undefined : this.normalizedNullableText(input.ceoName),
+          ceoPhones: input.ceoPhones ?? [],
           totalArea: input.totalArea,
           establishedDate: input.establishedDate ? new Date(input.establishedDate) : input.establishedDate,
           description: input.description === undefined ? undefined : this.normalizedNullableText(input.description),
@@ -605,6 +620,18 @@ export class ManagementService {
     if (input.phoneNumber !== undefined) data.phoneNumber = this.normalizedRequiredText(input.phoneNumber, 'phoneNumber');
     if (input.email !== undefined) data.email = this.normalizedNullableText(input.email);
     if (input.guardPhone !== undefined) data.guardPhone = this.normalizedRequiredText(input.guardPhone, 'guardPhone');
+    if (input.phoneNumbers !== undefined) {
+      if (!input.phoneNumbers.length) throw new BadRequestException('حداقل یک شماره تماس برای شهرک لازم است');
+      data.phoneNumbers = input.phoneNumbers;
+      data.phoneNumber = input.phoneNumbers[0];
+    }
+    if (input.guardPhones !== undefined) {
+      // No gate number: the office number answers for the gate, as on create.
+      data.guardPhones = input.guardPhones;
+      data.guardPhone = input.guardPhones[0] ?? (data.phoneNumber as string | undefined);
+    }
+    if (input.ceoName !== undefined) data.ceoName = this.normalizedNullableText(input.ceoName);
+    if (input.ceoPhones !== undefined) data.ceoPhones = input.ceoPhones;
     if (input.totalArea !== undefined) data.totalArea = input.totalArea;
     if (input.establishedDate !== undefined) data.establishedDate = input.establishedDate ? new Date(input.establishedDate) : null;
     if (input.description !== undefined) data.description = this.normalizedNullableText(input.description);
@@ -624,6 +651,14 @@ export class ManagementService {
         if (duplicate && duplicate.id !== id) throw new ConflictException('A park with this code already exists');
       }
       if (input.managerIds !== undefined) await this.assertManagersValid(input.managerIds, tx);
+      // Only the old single field was sent: its number replaces the first list entry.
+      if (input.phoneNumbers === undefined && typeof data.phoneNumber === 'string') {
+        data.phoneNumbers = replacePrimary(existing.phoneNumbers, existing.phoneNumber, data.phoneNumber);
+      }
+      if (input.guardPhones === undefined && typeof data.guardPhone === 'string') {
+        data.guardPhones = replacePrimary(existing.guardPhones, existing.guardPhone, data.guardPhone);
+      }
+      if (input.guardPhones !== undefined && !data.guardPhone) data.guardPhone = existing.phoneNumber;
       await tx.industrialPark.update({ where: { id }, data, select: { id: true } });
       return tx.industrialPark.findUniqueOrThrow({ where: { id }, include: this.parkInclude() });
     });
@@ -775,6 +810,7 @@ export class ManagementService {
   }
 
   async createFactory(actor: AuthenticatedUser, input: CreateFactoryDto) {
+    input = withFactoryPhoneColumns(input, 'create');
     return this.auditedTransaction(
       actor,
       {
@@ -795,6 +831,9 @@ export class ManagementService {
             phoneNumber: input.phoneNumber,
             phoneNumber2: input.phoneNumber2,
             landline: input.landline,
+            phoneNumbers: input.phoneNumbers,
+            landlines: input.landlines,
+            ceoPhones: input.ceoPhones ?? [],
             fax: input.fax,
             email: input.email,
             website: input.website,
@@ -828,6 +867,7 @@ export class ManagementService {
       select: { id: true },
     });
     if (!park) throw new BadRequestException('Factory park must exist and be active');
+    input = withFactoryPhoneColumns(input, 'create');
     const registered = await this.auditedTransaction(
       actor,
       {
@@ -847,6 +887,9 @@ export class ManagementService {
             phoneNumber: input.phoneNumber,
             phoneNumber2: input.phoneNumber2,
             landline: input.landline,
+            phoneNumbers: input.phoneNumbers,
+            landlines: input.landlines,
+            ceoPhones: input.ceoPhones ?? [],
             fax: input.fax,
             email: input.email,
             website: input.website,
@@ -934,9 +977,14 @@ export class ManagementService {
 
   async updateFactory(actor: AuthenticatedUser, id: string, input: UpdateFactoryDto) {
     if (!Object.keys(input).length) throw new BadRequestException('At least one factory field is required');
+    if (input.phoneNumbers !== undefined && !input.phoneNumbers.length) {
+      throw new BadRequestException('حداقل یک شماره تماس برای واحد صنعتی لازم است');
+    }
+    input = withFactoryPhoneColumns(input, 'update');
     const sensitiveKeys = [
       'name', 'licenseNumber', 'nationalId', 'activityType', 'address',
       'phoneNumber', 'phoneNumber2', 'ceoName', 'landline',
+      'phoneNumbers', 'landlines', 'ceoPhones',
     ] as const;
 
     return this.auditedTransaction(
@@ -949,6 +997,16 @@ export class ManagementService {
       },
       async (tx) => {
         const existing = await this.factoryRecord(actor, id, tx);
+        // Only the old single fields were sent: keep the lists in step with them.
+        if (input.phoneNumbers === undefined && (input.phoneNumber !== undefined || input.phoneNumber2 !== undefined)) {
+          const first = input.phoneNumber ?? existing.phoneNumber;
+          const second = input.phoneNumber2 === undefined ? existing.phoneNumber2 : input.phoneNumber2;
+          const rest = (existing.phoneNumbers ?? []).filter((phone) => ![existing.phoneNumber, existing.phoneNumber2, first, second].includes(phone));
+          input = { ...input, phoneNumbers: [first, ...(second ? [second] : []), ...rest] };
+        }
+        if (input.landlines === undefined && input.landline !== undefined) {
+          input = { ...input, landlines: input.landline ? replacePrimary(existing.landlines, existing.landline, input.landline) : (existing.landlines ?? []).filter((phone) => phone !== existing.landline) };
+        }
         const isOwnerSelfEdit = actor.role === Role.FACTORY_OWNER && existing.managerId === actor.id;
         const canApplyDirect = actor.role === Role.SUPER_ADMIN || actor.role === Role.PARK_MANAGER;
 
@@ -1345,11 +1403,12 @@ export class ManagementService {
         parkId: true,
         phoneNumber: true,
         phoneNumber2: true,
+        phoneNumbers: true,
         status: true,
         suspendedReason: true,
         managerId: true,
         manager: { select: { phoneNumber: true, name: true } },
-        park: { select: { id: true, name: true, guardPhone: true } },
+        park: { select: { id: true, name: true, guardPhone: true, guardPhones: true } },
       },
     });
     if (!factory) throw new NotFoundException('Factory not found');
@@ -1418,9 +1477,7 @@ export class ManagementService {
 
     // Stage 1: the pass waits for the park manager; the guard is only alerted after approval.
     const passSummary = `واحد «${factory.name}» · راننده ${input.driverName} · پلاک ${input.licensePlate} · تاریخ خروج ${formatJalaliDate(new Date(input.exitDate))}`;
-    const phones = new Set<string>();
-    if (factory.phoneNumber) phones.add(factory.phoneNumber);
-    if (factory.phoneNumber2) phones.add(factory.phoneNumber2);
+    const phones = new Set<string>(mobilesOf(factory.phoneNumber, factory.phoneNumber2, factory.phoneNumbers));
     if (factory.manager?.phoneNumber) phones.add(factory.manager.phoneNumber);
     await Promise.all([...phones].map((phone) => this.safeSendSms(phone, 'GATE_PASS_SUBMITTED', [factory.name, input.driverName, input.licensePlate])));
 
@@ -1435,7 +1492,7 @@ export class ManagementService {
       null,
       { parkManagers: false, extraUserIds: [factory.managerId] },
       'ثبت برگ خروج جدید',
-      `${passSummary} ثبت شد و برای تایید به مدیر شهرک ارسال گردید.`,
+      `${passSummary} ثبت شد و برای تایید به مدیر عامل شهرک ارسال گردید.`,
       'INFO',
     );
 
@@ -1536,7 +1593,7 @@ export class ManagementService {
             parkId: true,
             managerId: true,
             manager: { select: { id: true, phoneNumber: true } },
-            park: { select: { guardPhone: true } },
+            park: { select: { guardPhone: true, guardPhones: true } },
           },
         },
       },
@@ -1603,17 +1660,17 @@ export class ManagementService {
           parkManagers: false,
           guards: true,
           sms: { key: 'GATE_PASS_READY_FOR_GUARD', args: [pass.factory?.name, pass.driverName, pass.licensePlate] },
-          extraPhones: [pass.factory?.park?.guardPhone],
+          extraPhones: mobilesOf(pass.factory?.park?.guardPhone, pass.factory?.park?.guardPhones),
         },
         'برگ خروج آماده خروج — بررسی نگهبانی',
-        `${summary} توسط مدیر شهرک تایید شد (${at}). لطفاً هنگام خروج، مشخصات را تطبیق و خروج را تایید یا رد کنید.`,
+        `${summary} توسط مدیر عامل شهرک تایید شد (${at}). لطفاً هنگام خروج، مشخصات را تطبیق و خروج را تایید یا رد کنید.`,
         'WARNING',
       );
       if (ownerPhone) await this.safeSendSms(ownerPhone, 'GATE_PASS_APPROVED', [pass.factory?.name, pass.driverName, pass.licensePlate]);
-      if (ownerId) await this.notifyUser(ownerId, 'تایید برگ خروج توسط مدیر شهرک', `${summary} تایید شد و برای نگهبانی ارسال گردید (${at}).`, 'SUCCESS');
+      if (ownerId) await this.notifyUser(ownerId, 'تایید برگ خروج توسط مدیر عامل شهرک', `${summary} تایید شد و برای نگهبانی ارسال گردید (${at}).`, 'SUCCESS');
     } else if (action === 'reject') {
       if (ownerPhone) await this.safeSendSms(ownerPhone, 'GATE_PASS_REJECTED', [pass.factory?.name, pass.driverName, pass.licensePlate, cleanReason]);
-      if (ownerId) await this.notifyUser(ownerId, 'رد برگ خروج توسط مدیر شهرک', `${summary} رد شد (${at}). دلیل: ${cleanReason}. می‌توانید برگ را اصلاح و دوباره ارسال کنید.`, 'WARNING');
+      if (ownerId) await this.notifyUser(ownerId, 'رد برگ خروج توسط مدیر عامل شهرک', `${summary} رد شد (${at}). دلیل: ${cleanReason}. می‌توانید برگ را اصلاح و دوباره ارسال کنید.`, 'WARNING');
     } else if (action === 'verify') {
       const text = `خروج تایید شد · ${summary} · ${at}`;
       if (ownerPhone) await this.safeSendSms(ownerPhone, 'GATE_PASS_EXIT_VERIFIED', [pass.factory?.name, pass.driverName, pass.licensePlate, at]);
@@ -1646,7 +1703,7 @@ export class ManagementService {
             parkId: true,
             managerId: true,
             manager: { select: { phoneNumber: true } },
-            park: { select: { guardPhone: true } },
+            park: { select: { guardPhone: true, guardPhones: true } },
           },
         },
       },
@@ -1690,7 +1747,7 @@ export class ManagementService {
         {
           guards: true,
           sms: { key: 'GATE_PASS_CANCELLED_GUARD', args: [pass.factory?.name, pass.driverName, pass.licensePlate] },
-          extraPhones: [pass.factory?.park?.guardPhone],
+          extraPhones: mobilesOf(pass.factory?.park?.guardPhone, pass.factory?.park?.guardPhones),
         },
         'لغو برگ خروج تاییدشده',
         `${text} این خودرو مجوز خروج ندارد.`,
@@ -2981,7 +3038,7 @@ export class ManagementService {
       await this.notifyUser(
         notifyUserId,
         'تایید پرداخت قبض',
-        `پرداخت قبض «${invoice.invoiceNumber}» توسط مدیر شهرک تایید شد.`,
+        `پرداخت قبض «${invoice.invoiceNumber}» توسط مدیر عامل شهرک تایید شد.`,
         'SUCCESS',
       );
     }
@@ -3315,7 +3372,7 @@ export class ManagementService {
     return {
       advertisementId: id,
       stubId,
-      message: 'درخواست جایگاه ویژه ثبت شد. پس از پرداخت، مدیر شهرک می‌تواند آگهی را در اسلایدر قرار دهد.',
+      message: 'درخواست جایگاه ویژه ثبت شد. پس از پرداخت، مدیر عامل شهرک می‌تواند آگهی را در اسلایدر قرار دهد.',
     };
   }
 
@@ -3766,7 +3823,7 @@ export class ManagementService {
         createdById: actor.id,
       },
       include: {
-        park: { select: { id: true, name: true, code: true, guardPhone: true } },
+        park: { select: { id: true, name: true, code: true, guardPhone: true, guardPhones: true } },
         createdBy: { select: { id: true, name: true, role: true, phoneNumber: true } },
       },
     });
@@ -3799,15 +3856,14 @@ export class ManagementService {
       ? `موقعیت: ${location.latitude},${location.longitude}`
       : (location?.address?.trim() || '');
     await Promise.all(recipients.phones.map((phone) => this.safeSendSms(phone, 'EMERGENCY_ALERT', [item.park?.name || 'شهرک', title])));
-    if (item.park?.guardPhone) {
-      await this.safeSendSms(item.park.guardPhone, 'EMERGENCY_GUARD_DETAIL', [
-        item.park.name,
-        title,
-        description.slice(0, 160),
-        managerPhone || 'نامشخص',
-        locationPart || 'نامشخص',
-      ]);
-    }
+    // Every gate mobile gets the full detail (landlines can't receive SMS).
+    await Promise.all(mobilesOf(item.park?.guardPhone, item.park?.guardPhones).map((phone) => this.safeSendSms(phone, 'EMERGENCY_GUARD_DETAIL', [
+      item.park?.name || 'شهرک',
+      title,
+      description.slice(0, 160),
+      managerPhone || 'نامشخص',
+      locationPart || 'نامشخص',
+    ])));
 
     return item;
   }
@@ -4313,9 +4369,13 @@ export class ManagementService {
   private safeAdvertisementContact(value: Prisma.JsonValue): Prisma.InputJsonObject {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
     const source = value as Record<string, unknown>;
-    const contact: Record<string, string> = {};
+    const contact: Record<string, string | string[]> = {};
     for (const key of ['phone', 'phoneNumber', 'email'] as const) {
       if (typeof source[key] === 'string' && source[key].trim()) contact[key] = source[key].trim();
+    }
+    if (Array.isArray(source.phones)) {
+      const phones = source.phones.filter((phone): phone is string => typeof phone === 'string' && Boolean(phone.trim())).map((phone) => phone.trim());
+      if (phones.length) contact.phones = phones.slice(0, 10);
     }
     return contact;
   }
@@ -4432,7 +4492,7 @@ export class ManagementService {
     if (receiver.phoneNumber) {
       const sender = await this.prisma.user.findUnique({ where: { id: actor.id }, select: { name: true } });
       if (actor.role === Role.PARK_MANAGER && receiver.role === Role.FACTORY_OWNER) {
-        await this.safeSendSms(receiver.phoneNumber, 'MESSAGE_FROM_PARK_MANAGER', [receiver.name, sender?.name || 'مدیر شهرک']);
+        await this.safeSendSms(receiver.phoneNumber, 'MESSAGE_FROM_PARK_MANAGER', [receiver.name, sender?.name || 'مدیر عامل شهرک']);
       } else {
         await this.safeSendSms(receiver.phoneNumber, 'MESSAGE_RECEIVED', [input.subject]);
       }
@@ -5494,6 +5554,8 @@ export class ManagementService {
         shopUrl: true,
         website: true,
         phoneNumber: true,
+        phoneNumbers: true,
+        landlines: true,
         email: true,
         socialMedia: true,
         description: true,
@@ -6261,7 +6323,7 @@ export class ManagementService {
       }),
       this.prisma.industrialPark.findUnique({
         where: { id: parkId },
-        select: { guardPhone: true, phoneNumber: true },
+        select: { guardPhone: true, phoneNumber: true, guardPhones: true, phoneNumbers: true, ceoPhones: true },
       }),
     ]);
 
@@ -6315,6 +6377,7 @@ export class ManagementService {
     }
     if (park?.guardPhone) phones.add(park.guardPhone);
     if (park?.phoneNumber) phones.add(park.phoneNumber);
+    for (const phone of mobilesOf(park?.guardPhones, park?.phoneNumbers, park?.ceoPhones)) phones.add(phone);
 
     return { userIds: [...userMap.keys()], phones: [...phones] };
   }

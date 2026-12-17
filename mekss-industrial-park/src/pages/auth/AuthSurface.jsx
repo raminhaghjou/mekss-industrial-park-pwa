@@ -5,7 +5,7 @@ const AUTH_BG = '/pexels-hugo-guillemard-2158157486-35536997.jpg';
 export const AuthSurface = ({ children }) => (
   <div
     data-auth-surface="true"
-    className="relative flex min-h-dvh items-start justify-center overflow-x-hidden overflow-y-auto bg-[#0b1622] px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] sm:items-center sm:p-6 lg:items-stretch lg:justify-start lg:p-0"
+    className="relative flex min-h-dvh items-start justify-center overflow-x-clip bg-[#0b1622] px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] sm:items-center sm:p-6 lg:items-stretch lg:justify-start lg:p-0"
   >
     <img
       src={AUTH_BG}

@@ -304,12 +304,11 @@ describe('ManageFactoriesPage', () => {
     await click(button('ثبت واحد جدید'));
     const values = {
       'نام واحد صنعتی': 'واحد جدید',
-      'شماره مجوز': 'NEW-LIC',
+      'شماره قرارداد': 'NEW-LIC',
       'شناسه ملی': '0987654321',
       'نوع فعالیت': 'بسته‌بندی',
-      'تلفن همراه': '09123333333',
-      'تلفن همراه دوم': '09124444444',
-      'تلفن ثابت': '02111111111',
+      'شماره‌های تماس (موبایل)': '09123333333',
+      'تلفن‌های ثابت': '02111111111',
       'نمابر': '02122222222',
       'ایمیل': 'new@example.com',
       'وب‌سایت': 'https://new.example.com',
@@ -318,14 +317,17 @@ describe('ManageFactoriesPage', () => {
       'توضیحات': 'توضیحات جدید',
     };
     for (const [label, value] of Object.entries(values)) await setValue(field(label), value);
+    // «+» adds a second number box.
+    await click(button('افزودن شماره تماس'));
+    await setValue(field('شماره‌های تماس (موبایل) — ۲'), '۰۹۱۲۴۴۴۴۴۴۴');
     await choose('شهرک صنعتی', 'شهرک آزمون');
     await choose('مالک / مدیر واحد', 'مالک آزمون');
     await click(button('ثبت واحد صنعتی'));
     await waitFor(() => expect(mocks.createFactory).toHaveBeenCalledTimes(1));
     expect(mocks.createFactory).toHaveBeenCalledWith({
       name: 'واحد جدید', licenseNumber: 'NEW-LIC', nationalId: '0987654321', activityType: 'بسته‌بندی',
-      address: 'نشانی واحد جدید', phoneNumber: '09123333333', phoneNumber2: '09124444444',
-      landline: '02111111111', fax: '02122222222', email: 'new@example.com', website: 'https://new.example.com',
+      address: 'نشانی واحد جدید', phoneNumber: '09123333333', phoneNumbers: ['09123333333', '09124444444'],
+      landlines: ['02111111111'], ceoPhones: [], fax: '02122222222', email: 'new@example.com', website: 'https://new.example.com',
       description: 'توضیحات جدید', employees: 18, parkId: 'park-1', managerId: 'owner-1',
     });
 
@@ -346,9 +348,12 @@ describe('ManageFactoriesPage', () => {
       nationalId: pendingFactory.nationalId,
       activityType: pendingFactory.activityType,
       address: pendingFactory.address,
+      // Saved before lists existed: the old single numbers become the editable rows.
       phoneNumber: pendingFactory.phoneNumber,
-      phoneNumber2: pendingFactory.phoneNumber2,
-      landline: pendingFactory.landline,
+      phoneNumbers: [pendingFactory.phoneNumber, pendingFactory.phoneNumber2],
+      landlines: [pendingFactory.landline],
+      ceoPhones: [],
+      ceoName: null,
       fax: pendingFactory.fax,
       email: null,
       website: pendingFactory.website,

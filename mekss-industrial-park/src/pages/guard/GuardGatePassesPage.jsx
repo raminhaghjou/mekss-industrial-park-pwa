@@ -40,7 +40,7 @@ const TABS = [
     label: 'آماده خروج',
     match: (status) => status === 'APPROVED',
     emptyTitle: 'برگ خروجی در انتظار بررسی نگهبانی نیست',
-    emptyDescription: 'به محض تایید برگ خروج توسط مدیر شهرک، اینجا نمایش داده می‌شود و اعلان آن برای شما ارسال می‌گردد.',
+    emptyDescription: 'به محض تایید برگ خروج توسط مدیر عامل شهرک، اینجا نمایش داده می‌شود و اعلان آن برای شما ارسال می‌گردد.',
   },
   {
     id: 'approved',
@@ -60,7 +60,7 @@ const TABS = [
 
 const displayStatus = (status) => {
   if (status === 'COMPLETED') return 'تایید خروج';
-  if (status === 'APPROVED') return 'تایید مدیر شهرک · آماده بررسی';
+  if (status === 'APPROVED') return 'تایید مدیر عامل شهرک · آماده بررسی';
   return statusLabels[status] || status;
 };
 
@@ -154,7 +154,7 @@ const GuardGatePassesPage = () => {
         <div>
           <h1 className="text-xl font-bold text-foreground sm:text-2xl">تایید برگ‌های خروج</h1>
           <p className="mt-1 text-sm text-foreground-500">
-            برگ‌هایی که مدیر شهرک تایید کرده در صف «آماده خروج» هستند؛ مشخصات را تطبیق دهید و خروج را تایید یا رد کنید.
+            برگ‌هایی که مدیر عامل شهرک تایید کرده در صف «آماده خروج» هستند؛ مشخصات را تطبیق دهید و خروج را تایید یا رد کنید.
           </p>
         </div>
       </div>
@@ -170,7 +170,7 @@ const GuardGatePassesPage = () => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 variant="primary"
-                className="pr-9 rounded-xl"
+                className="w-full pr-9 rounded-xl"
               />
             </div>
           </div>
@@ -318,7 +318,7 @@ const GuardGatePassesPage = () => {
                           {pass.verifiedBy?.name
                             ? `رسیدگی‌کننده: ${pass.verifiedBy.name}`
                             : pass.approvedBy?.name
-                              ? `تایید مدیر شهرک: ${pass.approvedBy.name}`
+                              ? `تایید مدیر عامل شهرک: ${pass.approvedBy.name}`
                               : '—'}
                         </div>
                         <Button

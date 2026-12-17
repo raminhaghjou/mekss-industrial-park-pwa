@@ -134,10 +134,10 @@ describe('ApproveGatePassesPage', () => {
   });
 
   it('hides review actions for passes already sent to the guard', async () => {
-    mocks.getGatePasses.mockResolvedValue({ data: [{ ...pendingPass, status: 'APPROVED', approvedBy: { name: 'مدیر شهرک' } }] });
+    mocks.getGatePasses.mockResolvedValue({ data: [{ ...pendingPass, status: 'APPROVED', approvedBy: { name: 'مدیر عامل شهرک' } }] });
     await act(async () => queryClient.invalidateQueries());
     await click([...document.querySelectorAll('button')].find((el) => el.textContent?.includes('ارسال‌شده به نگهبانی')));
-    await waitFor(() => expect(document.body.textContent).toContain('مدیر شهرک'));
+    await waitFor(() => expect(document.body.textContent).toContain('مدیر عامل شهرک'));
     expect(button('تایید و ارسال به نگهبانی')).toBeUndefined();
   });
 });

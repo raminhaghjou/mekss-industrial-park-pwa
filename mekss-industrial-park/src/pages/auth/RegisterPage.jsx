@@ -8,6 +8,8 @@ import { publicApi } from '../../services/api/public.api';
 import { authApi } from '../../services/api/auth.api';
 import { getErrorMessage } from '../../utils/apiError';
 import { digitsOnly } from '../../utils/digits';
+import { PhoneListInput } from '../../components/common/PhoneListInput';
+import { cleanPhoneList } from '../../utils/phoneList';
 import {
   AuthBrand,
   AuthPanel,
@@ -20,7 +22,7 @@ import {
 const emptyForm = {
   name: '',
   phoneNumber: '',
-  phoneNumber2: '',
+  phoneNumbers: [''],
   password: '',
   confirmPassword: '',
   username: '',
@@ -33,7 +35,7 @@ const emptyForm = {
   activityType: '',
   address: '',
   factoryPhone: '',
-  landline: '',
+  landlines: [''],
   fax: '',
   description: '',
   ceoName: '',
@@ -153,8 +155,8 @@ export const RegisterPage = () => {
             activityType: formData.activityType.trim(),
             address: formData.address.trim(),
             factoryPhone: (formData.factoryPhone || formData.phoneNumber).trim(),
-            phoneNumber2: formData.phoneNumber2.trim() || undefined,
-            landline: formData.landline.trim() || undefined,
+            phoneNumbers: cleanPhoneList(formData.phoneNumbers),
+            landlines: cleanPhoneList(formData.landlines),
             fax: formData.fax.trim() || undefined,
             description: formData.description.trim() || undefined,
             ceoName: formData.ceoName.trim() || undefined,
@@ -225,7 +227,7 @@ export const RegisterPage = () => {
             </div>
           </form>
         ) : (
-          <form onSubmit={handleSubmit} className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto pe-1">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4 lg:max-h-[70dvh] lg:overflow-y-auto lg:pe-1">
             {formError ? (
               <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">
                 {formError}
@@ -361,14 +363,27 @@ export const RegisterPage = () => {
                   <span className={authLabelClass}>شناسه ملی</span>
                   <input required dir="ltr" value={formData.nationalId} onChange={(e) => update('nationalId', digitsOnly(e.target.value, 11))} className={authFieldClass} />
                 </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className={authLabelClass}>شماره همراه ۲</span>
-                  <input dir="ltr" value={formData.phoneNumber2} onChange={(e) => update('phoneNumber2', digitsOnly(e.target.value, 11))} className={authFieldClass} />
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className={authLabelClass}>تلفن ثابت</span>
-                  <input dir="ltr" value={formData.landline} onChange={(e) => update('landline', e.target.value)} className={authFieldClass} />
-                </label>
+                <div className="sm:col-span-2">
+                  <PhoneListInput
+                    label="شماره‌های همراه دیگر واحد"
+                    values={formData.phoneNumbers}
+                    onChange={(values) => update('phoneNumbers', values)}
+                    addLabel="افزودن شماره همراه"
+                    fieldClassName={authFieldClass}
+                    labelClassName={`${authLabelClass} mb-1.5`}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <PhoneListInput
+                    label="تلفن‌های ثابت"
+                    values={formData.landlines}
+                    onChange={(values) => update('landlines', values)}
+                    placeholder="02112345678"
+                    addLabel="افزودن تلفن ثابت"
+                    fieldClassName={authFieldClass}
+                    labelClassName={`${authLabelClass} mb-1.5`}
+                  />
+                </div>
                 <label className="flex flex-col gap-1.5">
                   <span className={authLabelClass}>فکس</span>
                   <input dir="ltr" value={formData.fax} onChange={(e) => update('fax', e.target.value)} className={authFieldClass} />

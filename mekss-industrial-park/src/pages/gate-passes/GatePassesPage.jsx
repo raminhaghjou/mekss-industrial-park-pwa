@@ -4,7 +4,7 @@ import {
   Card,
   CardContent,
   Table,
-  TableContent,
+  TableContent, TableScrollContainer,
   TableHeader,
   TableColumn,
   TableBody,
@@ -53,6 +53,7 @@ import { ResponsiveTable } from '../../components/common/ResponsiveTable';
 import CreateGatePassForm from '../../components/gate-pass/CreateGatePassForm';
 import { GatePassPrintDialog } from '../../components/gate-pass/GatePassPrintDialog';
 import JalaliDatePicker from '../../components/common/JalaliDatePicker';
+import { FilterPanel } from '../../components/common/FilterPanel';
 
 const statusColors = {
   PENDING: 'warning',
@@ -64,7 +65,7 @@ const statusColors = {
 };
 
 const exportCsv = (rows) => {
-  const header = ['نام راننده', 'پلاک', 'تاریخ خروج', 'وضعیت', 'نوع بار', 'نوع خودرو', 'واحد', 'صادرکننده', 'تایید مدیر شهرک', 'زمان تایید مدیر شهرک', 'نگهبان', 'زمان تصمیم نگهبان', 'دلیل رد'];
+  const header = ['نام راننده', 'پلاک', 'تاریخ خروج', 'وضعیت', 'نوع بار', 'نوع خودرو', 'واحد', 'صادرکننده', 'تایید مدیر عامل شهرک', 'زمان تایید مدیر عامل شهرک', 'نگهبان', 'زمان تصمیم نگهبان', 'دلیل رد'];
   const lines = rows.map((pass) => csvLine([
     pass.driverName || '',
     displayIranLicensePlate(pass.licensePlate) || pass.licensePlate || '',
@@ -171,8 +172,7 @@ export const GatePassesPage = () => {
         </div>
       </div>
 
-      <Card className="rounded-2xl border border-default-200">
-        <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <FilterPanel className="sm:grid-cols-2 lg:grid-cols-4" activeCount={(search ? 1 : 0) + (status ? 1 : 0) + (fromDate ? 1 : 0) + (toDate ? 1 : 0)} onClear={() => { setSearch(''); setStatus(''); setFromDate(''); setToDate(''); }}>
           <div className="flex flex-col gap-1">
             <Label className="text-xs">جستجو</Label>
             <Input
@@ -204,8 +204,7 @@ export const GatePassesPage = () => {
             <Label className="text-xs">تا تاریخ</Label>
             <JalaliDatePicker compact value={toDate} onChange={(value) => setToDate(value)} />
           </div>
-        </CardContent>
-      </Card>
+        </FilterPanel>
 
       <Card>
         <CardContent className="p-0">
@@ -231,6 +230,7 @@ export const GatePassesPage = () => {
           ) : (
             <ResponsiveTable>
               <Table>
+                <TableScrollContainer>
                 <TableContent aria-label="برگ‌های خروج">
                   <TableHeader>
                     <TableColumn isRowHeader>نام راننده</TableColumn>
@@ -253,7 +253,7 @@ export const GatePassesPage = () => {
                           <TableCell>{pass.createdBy?.name || '—'}</TableCell>
                           <TableCell>
                             <span className="block text-xs">
-                              <span className="text-foreground-500">مدیر شهرک: </span>
+                              <span className="text-foreground-500">مدیر عامل شهرک: </span>
                               {pass.approvedBy?.name || '—'}
                             </span>
                             {pass.approvedAt ? (
@@ -274,7 +274,7 @@ export const GatePassesPage = () => {
                           <TableCell>
                             <Chip color={statusColors[pass.status] || 'default'} size="sm" variant="soft">
                               {pass.status === 'REJECTED'
-                                ? (gatePassRejectionStage(pass) === 'guard' ? 'رد توسط نگهبانی' : 'رد توسط مدیر شهرک')
+                                ? (gatePassRejectionStage(pass) === 'guard' ? 'رد توسط نگهبانی' : 'رد توسط مدیر عامل شهرک')
                                 : statusLabels[pass.status] || pass.status}
                             </Chip>
                             {pass.status === 'REJECTED' && pass.notes ? (
@@ -327,6 +327,7 @@ export const GatePassesPage = () => {
                     })}
                   </TableBody>
                 </TableContent>
+              </TableScrollContainer>
               </Table>
             </ResponsiveTable>
           )}

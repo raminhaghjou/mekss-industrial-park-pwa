@@ -167,7 +167,7 @@ describe('admin panel production-readiness preservation baseline', () => {
     expect(service).toContain("if (request.status !== RequestStatus.PENDING) throw new BadRequestException('Request is not pending')");
     expect(service).toMatch(/invoice\.findUnique\(\{\s*where: \{ id: invoiceId \}/);
     expect(service).toContain('findUnique({ where: { idempotencyKey: key } })');
-    expect(service).toMatch(/if \(existing\) \{?\s*return \{?\s*(?:\.\.\.)?this\.paymentResponse\(existing\.authority\)/);
+    expect(service).toMatch(/if \(existing\) \{?\s*(?:const existingUrl[^\n]*\n\s*)?return \{?\s*(?:\.\.\.)?this\.paymentResponse\((?:payment, )?existing\.authority[,)]/);
 
     const appModule = read(paths.appModule);
     const coreModule = read(paths.coreModule);

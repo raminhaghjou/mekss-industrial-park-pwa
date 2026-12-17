@@ -290,7 +290,7 @@ export const EmergencyPage = () => {
               <AlertContent>
                 <AlertTitle>توجه</AlertTitle>
                 <AlertDescription>
-                  با ارسال هشدار، آژیر صوتی و نوتیفیکیشن برای مدیران شهرک، مدیران واحد، پرسنل و نگهبانان همان شهرک فعال می‌شود.
+                  با ارسال هشدار، آژیر صوتی و نوتیفیکیشن برای مدیران عامل شهرک، مدیران واحد، پرسنل و نگهبانان همان شهرک فعال می‌شود.
                 </AlertDescription>
               </AlertContent>
             </Alert>
@@ -390,7 +390,7 @@ export const EmergencyPage = () => {
                       </Button>
                     ) : (
                       <span className="max-w-[14rem] text-[11px] leading-5 text-foreground-500">
-                        فقط اعلام‌کننده یا مدیر شهرک می‌تواند آلارم را قطع کند
+                        فقط اعلام‌کننده یا مدیر عامل شهرک می‌تواند آلارم را قطع کند
                       </span>
                     )}
                   </div>

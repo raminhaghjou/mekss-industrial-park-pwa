@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Chip, Skeleton, Spinner, Table, TableBody, TableCell, TableColumn, TableContent, TableHeader, TableRow } from '@heroui/react';
+import { Button, Chip, Skeleton, Spinner, Table, TableBody, TableCell, TableColumn, TableContent, TableScrollContainer, TableHeader, TableRow } from '@heroui/react';
 import { Building2, Download, Edit2, ScrollText, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import { assemblyRegistryApi } from '../../services/api/assembly.api';
 import { useAuth } from '../../providers/AuthProvider';
@@ -137,6 +137,7 @@ const MembersRegistry = ({ parkId }) => {
       ) : (
         <ResponsiveTable>
           <Table>
+            <TableScrollContainer>
             <TableContent aria-label="اعضای شرکت">
               <TableHeader>
                 <TableColumn isRowHeader>شناسه</TableColumn>
@@ -179,6 +180,7 @@ const MembersRegistry = ({ parkId }) => {
                 ))}
               </TableBody>
             </TableContent>
+          </TableScrollContainer>
           </Table>
         </ResponsiveTable>
       )}

@@ -373,7 +373,7 @@ export class InvoiceService {
       
       اطلاعات کارخانه:
       نام: ${pdfContent.factory.name}
-      شماره مجوز: ${pdfContent.factory.licenseNumber}
+      شماره قرارداد: ${pdfContent.factory.licenseNumber}
       
       اطلاعات فاکتور:
       مبلغ: ${this.utilService.formatCurrency(pdfContent.amount)} ریال

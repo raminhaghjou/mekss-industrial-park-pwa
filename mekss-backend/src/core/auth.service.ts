@@ -63,6 +63,8 @@ export class AuthService {
     factoryPhone?: string;
     phoneNumber2?: string;
     landline?: string;
+    phoneNumbers?: string[];
+    landlines?: string[];
     fax?: string;
     description?: string;
     ceoName?: string;
@@ -142,6 +144,8 @@ export class AuthService {
       });
 
       if (role === Role.FACTORY_OWNER && requestedParkId) {
+        const factoryPhones = [...new Set([input.factoryPhone!, input.phoneNumber2, ...(input.phoneNumbers ?? [])].filter((phone): phone is string => Boolean(phone)))];
+        const factoryLandlines = [...new Set([input.landline, ...(input.landlines ?? [])].filter((phone): phone is string => Boolean(phone)))];
         await tx.factory.create({
           data: {
             name: input.factoryName!,
@@ -150,8 +154,10 @@ export class AuthService {
             activityType: input.activityType!,
             address: input.address!,
             phoneNumber: input.factoryPhone!,
-            phoneNumber2: input.phoneNumber2 || null,
-            landline: input.landline || null,
+            phoneNumber2: factoryPhones[1] ?? null,
+            landline: factoryLandlines[0] ?? null,
+            phoneNumbers: factoryPhones,
+            landlines: factoryLandlines,
             fax: input.fax || null,
             email: this.canonicalNullable(input.email),
             description: input.description || null,

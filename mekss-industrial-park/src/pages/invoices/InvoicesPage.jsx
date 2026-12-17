@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Card, CardContent, Table, TableContent, TableHeader, TableColumn, TableBody, TableRow, TableCell,
+  Card, CardContent, Table, TableContent, TableScrollContainer, TableHeader, TableColumn, TableBody, TableRow, TableCell,
   Chip, Skeleton, Alert, AlertContent, AlertTitle, AlertDescription, Button, Input, Label,
 } from '@heroui/react';
 import { CreditCard, Printer, Receipt } from 'lucide-react';
@@ -16,6 +16,7 @@ import { useNotification } from '../../providers/NotificationProvider';
 import { invoiceDueInfo } from '../../utils/invoiceDue';
 import { InvoiceItemsList } from '../../components/invoices/InvoiceItemsList';
 import JalaliDatePicker from '../../components/common/JalaliDatePicker';
+import { FilterPanel } from '../../components/common/FilterPanel';
 
 const statusColors = {
   PENDING: 'warning',
@@ -46,7 +47,7 @@ export const InvoicesPage = () => {
     if (outcome !== 'success' && outcome !== 'failed') return;
     const ref = searchParams.get('ref');
     if (outcome === 'success') {
-      showNotification(`پرداخت انجام شد${ref ? ` (کد پیگیری ${ref})` : ''} و پس از تایید مدیر شهرک، قبض پرداخت‌شده ثبت می‌شود.`, 'success');
+      showNotification(`پرداخت انجام شد${ref ? ` (کد پیگیری ${ref})` : ''} و پس از تایید مدیر عامل شهرک، قبض پرداخت‌شده ثبت می‌شود.`, 'success');
     } else {
       showNotification('پرداخت انجام نشد یا لغو شد. در صورت کسر مبلغ، طی ۷۲ ساعت به حساب شما برمی‌گردد.', 'error');
     }
@@ -99,8 +100,7 @@ export const InvoicesPage = () => {
         </p>
       </div>
 
-      <Card className="rounded-2xl border border-default-200">
-        <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <FilterPanel className="sm:grid-cols-2 lg:grid-cols-5" activeCount={(status ? 1 : 0) + (fromDate ? 1 : 0) + (toDate ? 1 : 0) + (minAmount ? 1 : 0) + (maxAmount ? 1 : 0)} onClear={() => { setStatus(''); setFromDate(''); setToDate(''); setMinAmount(''); setMaxAmount(''); }}>
           <div className="flex flex-col gap-1">
             <Label className="text-xs">وضعیت</Label>
             <select className="rounded-xl border border-default-200 bg-background px-3 py-2 text-sm" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -126,8 +126,7 @@ export const InvoicesPage = () => {
             <Label className="text-xs">حداکثر مبلغ</Label>
             <Input type="number" dir="ltr" value={maxAmount} onChange={(e) => setMaxAmount(e.target.value)} className="rounded-xl" />
           </div>
-        </CardContent>
-      </Card>
+        </FilterPanel>
 
       <Card>
         <CardContent className="p-0">
@@ -153,6 +152,7 @@ export const InvoicesPage = () => {
           ) : (
             <ResponsiveTable>
             <Table>
+              <TableScrollContainer>
               <TableContent aria-label="قبض‌ها">
               <TableHeader>
                 <TableColumn isRowHeader>شماره قبض</TableColumn>
@@ -231,6 +231,7 @@ export const InvoicesPage = () => {
                 })}
               </TableBody>
               </TableContent>
+            </TableScrollContainer>
             </Table>
             </ResponsiveTable>
           )}

@@ -1,7 +1,10 @@
+import { normalizePhoneList, PHONE_LIST_MAX, PHONE_PATTERN } from './phone-lists';
 import { Body, Controller, Get, HttpCode, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean, IsEmail, IsIn, IsNumber, IsObject, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength, ValidateIf,
 } from 'class-validator';
 import { OtpPurpose, Role } from '@prisma/client';
@@ -68,6 +71,9 @@ class RegisterDto {
   @Transform(normalizeIranianPhone) @Matches(iranianPhone) factoryPhone!: string;
   @Transform(normalizeIranianPhone) @IsOptional() @Matches(iranianPhone) phoneNumber2?: string;
   @Transform(trimString) @IsOptional() @IsString() @Length(6, 20) landline?: string;
+  /** More factory numbers beyond factoryPhone / phoneNumber2 / landline. */
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) phoneNumbers?: string[];
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) landlines?: string[];
   @Transform(trimString) @IsOptional() @IsString() @Length(6, 20) fax?: string;
   @Transform(trimString) @IsOptional() @IsString() @MaxLength(2000) description?: string;
   @Transform(trimString) @IsOptional() @IsString() @MaxLength(120) ceoName?: string;

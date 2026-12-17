@@ -30,10 +30,11 @@ import { FileUploader } from '../../components/common/FileUploader';
 import { toPersistedLocation } from '../../utils/iranLocations';
 import { AuthenticatedImage } from '../../components/common/AuthenticatedImage';
 import { advertisementImageIds } from '../../utils/advertisementImages';
-import { toAsciiDigits } from '../../utils/digits';
+import { PhoneListInput } from '../../components/common/PhoneListInput';
+import { cleanPhoneList, phoneRows } from '../../utils/phoneList';
 
 const emptyForm = {
-  title: '', category: '', province: '', city: '', address: '', content: '', contact: '', parkId: '', images: [],
+  title: '', category: '', province: '', city: '', address: '', content: '', contacts: [''], parkId: '', images: [],
 };
 
 const NewAdvertisementPage = () => {
@@ -89,14 +90,14 @@ const NewAdvertisementPage = () => {
       navigate('/advertisements', { replace: true });
       return;
     }
-    const contact = ad.contactInfo?.phone || ad.contactInfo?.phoneNumber || '';
+    const contacts = phoneRows(ad.contactInfo?.phones, ad.contactInfo?.phone, ad.contactInfo?.phoneNumber);
     setForm({
       title: ad.title || '',
       category: ad.category?.key || '',
       province: ad.province || '',
       city: ad.city || '',
       content: ad.content || '',
-      contact,
+      contacts,
       address: ad.address || '',
       images: ad.images || [],
       parkId: ad.park?.id || ad.parkId || '',
@@ -128,7 +129,8 @@ const NewAdvertisementPage = () => {
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    const required = [form.title, form.category, form.content, form.contact, form.province, form.city];
+    const contactNumbers = cleanPhoneList(form.contacts);
+    const required = [form.title, form.category, form.content, contactNumbers[0], form.province, form.city];
     if (!isEdit) required.push(form.parkId);
     if (required.some((value) => !String(value || '').trim())) {
       showNotification('لطفاً همه فیلدهای الزامی را تکمیل کنید.', 'error');
@@ -143,7 +145,7 @@ const NewAdvertisementPage = () => {
       content: form.content,
       address: form.address.trim() || undefined,
       images: advertisementImageIds(form.images),
-      contactInfo: { phone: toAsciiDigits(form.contact).trim() },
+      contactInfo: { phone: contactNumbers[0], phones: contactNumbers },
     };
     if (!isEdit) payload.parkId = form.parkId;
     saveMutation.mutate(payload);
@@ -351,19 +353,13 @@ const NewAdvertisementPage = () => {
                 />
               </div>
 
-              <div className="flex flex-col gap-1">
-                <Label className="text-xs font-medium text-foreground-600">شماره تماس</Label>
-                <Input
-                  required
-                  placeholder="۰۹۱۲۳۴۵۶۷۸۹"
-                  value={form.contact}
-                  onChange={(e) => update('contact', e.target.value)}
-                  maxLength={20}
-                  variant="primary"
-                  dir="ltr"
-                  className="rounded-xl"
-                />
-              </div>
+              <PhoneListInput
+                label="شماره‌های تماس"
+                required
+                values={form.contacts}
+                onChange={(values) => update('contacts', values)}
+                addLabel="افزودن شماره تماس"
+              />
 
               <div className="flex justify-end mt-2">
                 <Button

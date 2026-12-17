@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, Table, TableContent, TableHeader, TableColumn, TableBody, TableRow, TableCell, Button, Chip, Skeleton, Alert, AlertContent, AlertTitle, AlertDescription, Spinner } from '@heroui/react';
+import { Card, CardContent, Table, TableContent, TableScrollContainer, TableHeader, TableColumn, TableBody, TableRow, TableCell, Button, Chip, Skeleton, Alert, AlertContent, AlertTitle, AlertDescription, Spinner } from '@heroui/react';
 import { Check, X, FileText } from 'lucide-react';
 import { requestApi } from '../../services/api/request.api';
 import { useNotification } from '../../providers/NotificationProvider';
@@ -90,6 +90,7 @@ export const ApproveRequestsPage = () => {
           ) : (
             <ResponsiveTable>
             <Table>
+              <TableScrollContainer>
               <TableContent aria-label="درخواست‌ها">
               <TableHeader>
                 <TableColumn isRowHeader>نوع</TableColumn>
@@ -140,6 +141,7 @@ export const ApproveRequestsPage = () => {
                 ))}
               </TableBody>
               </TableContent>
+            </TableScrollContainer>
             </Table>
             </ResponsiveTable>
           )}

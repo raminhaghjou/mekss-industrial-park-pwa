@@ -18,5 +18,5 @@ services:
   backend:
     environment:
       # Links back to the site (e.g. after a wallet payment) and allowed browser origins use the public address.
-      FRONTEND_URL: ${MEKSS_PUBLIC_URL:-https://karoum.ir}
-      CORS_ORIGINS: ${MEKSS_PUBLIC_URL:-https://karoum.ir}
+      FRONTEND_URL: ${MEKSS_PUBLIC_URL:-https://karum.ir}
+      CORS_ORIGINS: ${MEKSS_PUBLIC_URL:-https://karum.ir}

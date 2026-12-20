@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { AssemblyRulesProfile, parseRulesProfile, STATUTORY_DEFAULT_RULES } from '../assembly/domain/rules-profile';
+import { ASSEMBLY_AD_SLOTS, AssemblyAdSlot } from './ad-placements';
 import { AuditService } from './audit.service';
 import { envFlag } from './features';
 import { PrismaService } from './prisma.service';
@@ -17,6 +18,7 @@ export const PLATFORM_SETTING_KEYS = {
   payment: 'payment_settings',
   assemblies: 'assembly_settings',
   general: 'general_settings',
+  ads: 'ad_slot_settings',
 } as const;
 type Section = keyof typeof PLATFORM_SETTING_KEYS;
 
@@ -94,6 +96,24 @@ export interface AssemblySettingsUpdate {
   defaultRules?: unknown;
 }
 
+interface StoredAds {
+  enabled?: boolean;
+  rotationSeconds?: number;
+  slots?: Partial<Record<AssemblyAdSlot, boolean>>;
+}
+
+export interface EffectiveAds {
+  enabled: boolean;
+  rotationSeconds: number;
+  slots: Record<AssemblyAdSlot, boolean>;
+}
+
+export interface AdSettingsUpdate {
+  enabled?: boolean;
+  rotationSeconds?: number;
+  slots?: Partial<Record<AssemblyAdSlot, boolean>>;
+}
+
 export interface GeneralSettingsUpdate {
   siteUrl?: string | null;
   contact?: Partial<Record<keyof SiteContact, string | null>>;
@@ -103,7 +123,7 @@ const CONTACT_KEYS: (keyof SiteContact)[] = ['phone', 'mobile', 'email', 'addres
 const DEFAULT_CONTACT: SiteContact = {
   phone: '',
   mobile: '',
-  email: 'support@karoum.ir',
+  email: 'support@karum.ir',
   address: '',
   instagram: '',
   telegram: '',
@@ -267,7 +287,7 @@ export class PlatformSettingsService {
           throw new BadRequestException('آدرس سایت معتبر نیست');
         }
         if (!['http:', 'https:'].includes(parsed.protocol) || parsed.pathname.replace(/\/+$/, '') || parsed.search) {
-          throw new BadRequestException('آدرس سایت باید فقط دامنه باشد، مانند https://karoum.ir');
+          throw new BadRequestException('آدرس سایت باید فقط دامنه باشد، مانند https://karum.ir');
         }
         siteUrl = parsed.origin;
       }
@@ -281,6 +301,35 @@ export class PlatformSettingsService {
     }
     await this.save('general', actorId, { siteUrl, contact } satisfies StoredGeneral, 'GENERAL_SETTINGS_UPDATED');
     return this.general();
+  }
+
+  // ── advertising slots (voting section) ─────────────────────────────────────
+
+  async ads(): Promise<EffectiveAds> {
+    const stored = await this.stored<StoredAds>('ads');
+    const slots = {} as Record<AssemblyAdSlot, boolean>;
+    for (const slot of ASSEMBLY_AD_SLOTS) slots[slot] = bool(stored.slots?.[slot]) ?? true;
+    return {
+      enabled: bool(stored.enabled) ?? true,
+      rotationSeconds: intIn(stored.rotationSeconds, 3, 60) ?? 7,
+      slots,
+    };
+  }
+
+  async updateAds(actorId: string, input: AdSettingsUpdate) {
+    const current = await this.stored<StoredAds>('ads');
+    const slots: Partial<Record<AssemblyAdSlot, boolean>> = { ...(current.slots || {}) };
+    for (const slot of ASSEMBLY_AD_SLOTS) {
+      const value = input.slots?.[slot];
+      if (typeof value === 'boolean') slots[slot] = value;
+    }
+    const next: StoredAds = {
+      enabled: input.enabled ?? current.enabled,
+      rotationSeconds: input.rotationSeconds ?? current.rotationSeconds,
+      slots,
+    };
+    await this.save('ads', actorId, next, 'AD_SETTINGS_UPDATED');
+    return this.ads();
   }
 
   // ── storage ────────────────────────────────────────────────────────────────

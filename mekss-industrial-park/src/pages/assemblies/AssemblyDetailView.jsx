@@ -13,6 +13,7 @@ import { AgendaSection } from './components/AgendaSection';
 import { BallotPanel } from './components/BallotPanel';
 import { MinutesSection } from './components/MinutesSection';
 import { PendingProxies, ResultsSection, Timeline } from './components/ResultsSection';
+import { BannerCarousel } from '../../components/dashboard/BannerCarousel';
 
 const LIVE_STATUSES = ['ADMISSION', 'IN_SESSION'];
 
@@ -84,6 +85,7 @@ export const AssemblyDetailView = ({ assemblyId, onHall = null }) => {
     return (
       <div className="flex flex-col gap-4">
         <Header data={data} onHall={null} />
+        <BannerCarousel placement="ASSEMBLY_PAGE" parkId={data.assembly?.parkId} />
         {data.view === 'WAITING' && (
           <>
             <Notice>نتایج پس از ختم جلسه و اعلام رئیس مجمع در همین صفحه و از طریق اعلان به شما ابلاغ می‌شود.</Notice>
@@ -104,6 +106,7 @@ export const AssemblyDetailView = ({ assemblyId, onHall = null }) => {
     <div className="flex flex-col gap-4">
       <Header data={data} onHall={onHall} />
       <BallotPanel assemblyId={assemblyId} portal={portal} />
+      <BannerCarousel placement="ASSEMBLY_HALL" parkId={data.assembly?.parkId} />
       <div className="flex items-center gap-2 overflow-x-auto pb-1" aria-label="بخش‌های پرونده">
         {TABS.map((item) => (
           <Button key={item.id} size="sm" variant={active === item.id ? 'primary' : 'tertiary'} className="shrink-0" onPress={() => setTab(item.id)}>

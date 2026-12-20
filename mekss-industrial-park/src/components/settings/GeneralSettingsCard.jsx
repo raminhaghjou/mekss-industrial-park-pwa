@@ -11,7 +11,7 @@ import { cleanPhoneList, phoneRows, splitPhones } from '../../utils/phoneList';
 
 /** @type {Array<{ key: string, label: string, dir?: string, inputMode?: any, placeholder: string }>} */
 const CONTACT_FIELDS = [
-  { key: 'email', label: 'ایمیل پشتیبانی', dir: 'ltr', inputMode: 'email', placeholder: 'support@karoum.ir' },
+  { key: 'email', label: 'ایمیل پشتیبانی', dir: 'ltr', inputMode: 'email', placeholder: 'support@karum.ir' },
   { key: 'instagram', label: 'اینستاگرام (آدرس کامل)', dir: 'ltr', placeholder: 'https://instagram.com/...' },
   { key: 'telegram', label: 'تلگرام (آدرس کامل)', dir: 'ltr', placeholder: 'https://t.me/...' },
   { key: 'address', label: 'نشانی دفتر', placeholder: '' },
@@ -63,7 +63,7 @@ const GeneralForm = ({ settings }) => {
         label="آدرس سایت"
         hint={`برای بازگشت از درگاه پرداخت و لینک‌ها استفاده می‌شود. خالی = مقدار سرور (${settings.siteUrlSource === 'env' ? settings.siteUrl : 'FRONTEND_URL'}).`}
       >
-        <Input aria-label="آدرس سایت" value={form.siteUrl} onChange={set('siteUrl')} dir="ltr" placeholder="https://karoum.ir" className="rounded-xl" />
+        <Input aria-label="آدرس سایت" value={form.siteUrl} onChange={set('siteUrl')} dir="ltr" placeholder="https://karum.ir" className="rounded-xl" />
       </SettingsField>
 
       <div>

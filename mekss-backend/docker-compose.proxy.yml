@@ -2,7 +2,7 @@
 # Caddy of another site). The frontend takes no public port; it joins the proxy's Docker network
 # under the name `karoum-frontend`, and the proxy serves the domain with its certificate:
 #
-#   karoum.ir {
+#   karum.ir {
 #     tls /data/karoum/origin.pem /data/karoum/origin.key
 #     reverse_proxy karoum-frontend:80
 #   }
@@ -22,8 +22,8 @@ services:
 
   backend:
     environment:
-      FRONTEND_URL: ${MEKSS_PUBLIC_URL:-https://karoum.ir}
-      CORS_ORIGINS: ${MEKSS_PUBLIC_URL:-https://karoum.ir}
+      FRONTEND_URL: ${MEKSS_PUBLIC_URL:-https://karum.ir}
+      CORS_ORIGINS: ${MEKSS_PUBLIC_URL:-https://karum.ir}
 
 networks:
   edge:

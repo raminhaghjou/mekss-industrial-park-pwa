@@ -1,8 +1,10 @@
+import { AD_PLACEMENTS, ASSEMBLY_AD_SLOTS } from './ad-placements';
 import { normalizePhoneList, PHONE_LIST_MAX, PHONE_PATTERN } from './phone-lists';
 import { Transform, TransformFnParams, Type } from 'class-transformer';
 import { PATTERN_TEMPLATE_KEYS, SMS_TEMPLATE_KEYS, SmsTemplateKey } from './sms/sms-templates';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsBoolean,
@@ -73,6 +75,11 @@ const normalizeLicensePlate = ({ value }: TransformFnParams) => {
 };
 
 export class OpaqueIdParamDto {
+  @IsString() @Matches(opaqueId) id!: string;
+}
+
+export class AdSlotClickParamDto {
+  @IsIn(ASSEMBLY_AD_SLOTS) slot!: string;
   @IsString() @Matches(opaqueId) id!: string;
 }
 
@@ -524,6 +531,7 @@ export class CreateBannerDto {
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsDateString() startsAt?: string | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsDateString() endsAt?: string | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @Matches(opaqueId) parkId?: string | null;
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(AD_PLACEMENTS.length) @IsIn(AD_PLACEMENTS, { each: true }) placements?: string[];
 }
 
 export class UpdateBannerDto {
@@ -539,6 +547,7 @@ export class UpdateBannerDto {
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsDateString() startsAt?: string | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsDateString() endsAt?: string | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @Matches(opaqueId) parkId?: string | null;
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(AD_PLACEMENTS.length) @IsIn(AD_PLACEMENTS, { each: true }) placements?: string[];
 }
 
 export class CreateRequestDto {
@@ -790,6 +799,19 @@ export class UpdateAssemblySettingsDto {
   @Type(() => Number) @IsOptional() @IsInt() @Min(1) @Max(30) otpTtlMinutes?: number;
   @Type(() => Number) @IsOptional() @IsInt() @Min(1) @Max(10) otpMaxAttempts?: number;
   @IsOptional() @IsObject() defaultRules?: Record<string, unknown> | null;
+}
+
+/** Settings → تبلیغات: the advertising slots of the voting section. */
+export class AdSlotSettingsDto {
+  @IsOptional() @IsBoolean() ASSEMBLY_LIST?: boolean;
+  @IsOptional() @IsBoolean() ASSEMBLY_PAGE?: boolean;
+  @IsOptional() @IsBoolean() ASSEMBLY_HALL?: boolean;
+}
+
+export class UpdateAdSettingsDto {
+  @IsOptional() @IsBoolean() enabled?: boolean;
+  @Type(() => Number) @IsOptional() @IsInt() @Min(3) @Max(60) rotationSeconds?: number;
+  @IsOptional() @ValidateNested() @Type(() => AdSlotSettingsDto) slots?: AdSlotSettingsDto;
 }
 
 export class SiteContactDto {

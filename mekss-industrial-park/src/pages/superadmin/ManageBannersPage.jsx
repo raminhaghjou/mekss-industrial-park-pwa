@@ -31,6 +31,7 @@ import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import JalaliDatePicker from '../../components/common/JalaliDatePicker';
 import { formatFaDateTime } from '../../utils/printHtml';
 import { BANNER_IMAGE_SPECS, bannerImageWarning, optimizeBannerImage } from '../../utils/bannerImage';
+import { AD_PLACEMENTS, placementLabel } from '../../constants/adPlacements';
 
 const MAX_BANNER_BYTES = 3 * 1024 * 1024;
 const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
@@ -61,6 +62,7 @@ const emptyForm = {
   startsAt: '',
   endsAt: '',
   parkId: '',
+  placements: ['DASHBOARD'],
 };
 
 const selectClass = 'h-11 w-full rounded-xl border border-default-200 bg-default-50 px-3 text-sm outline-none focus:ring-2 focus:ring-primary dark:border-white/10 dark:bg-white/5';
@@ -252,6 +254,7 @@ const ManageBannersPage = () => {
       startsAt: banner.startsAt || '',
       endsAt: banner.endsAt || '',
       parkId: banner.parkId || '',
+      placements: Array.isArray(banner.placements) && banner.placements.length ? banner.placements : ['DASHBOARD'],
     });
     setFormOpen(true);
   };
@@ -298,6 +301,10 @@ const ManageBannersPage = () => {
       fail('اولویت نمایش باید عددی بین ۰ تا ۱۰۰۰۰ باشد.');
       return;
     }
+    if (!form.placements.length) {
+      fail('حداقل یک محل نمایش برای بنر انتخاب کنید.');
+      return;
+    }
     if (form.startsAt && form.endsAt && new Date(form.endsAt).getTime() <= new Date(form.startsAt).getTime()) {
       fail('تاریخ پایان نمایش باید بعد از تاریخ شروع باشد.');
       return;
@@ -315,6 +322,7 @@ const ManageBannersPage = () => {
         startsAt: form.startsAt || null,
         endsAt: form.endsAt || null,
         parkId: form.parkId || null,
+        placements: form.placements,
       },
     });
   };
@@ -323,9 +331,9 @@ const ManageBannersPage = () => {
     <div className="flex flex-col gap-6">
       <div className="page-toolbar">
         <div>
-          <h1 className="text-xl font-bold text-foreground sm:text-2xl">بنرهای داشبورد</h1>
+          <h1 className="text-xl font-bold text-foreground sm:text-2xl">بنرها و تبلیغات</h1>
           <p className="mt-1 text-sm text-foreground-500">
-            بنرهای فعال هر ۶٫۵ ثانیه در بالای داشبورد کاربران می‌چرخند. برای هر بنر یک تصویر دسکتاپ و یک تصویر موبایل لازم است.
+            بنرها در داشبورد و جایگاه‌های تبلیغاتی بخش رأی‌گیری (مجامع) نمایش داده می‌شوند؛ محل نمایش هر بنر را در فرم آن انتخاب کنید. برای هر بنر یک تصویر دسکتاپ و یک تصویر موبایل لازم است.
           </p>
         </div>
         <Button variant="primary" className="rounded-xl font-bold gap-1" onPress={openCreate}>
@@ -372,6 +380,7 @@ const ManageBannersPage = () => {
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-foreground-500">
                   <span>محدوده: {banner.park?.name || 'همه شهرک‌ها'}</span>
+                  <span>محل نمایش: {(banner.placements?.length ? banner.placements : ['DASHBOARD']).map(placementLabel).join('، ')}</span>
                   <span>اولویت نمایش: {Number(banner.sortOrder || 0).toLocaleString('fa-IR')}</span>
                   <span>کلیک: {Number(banner.clickCount || 0).toLocaleString('fa-IR')}</span>
                   {banner.startsAt && <span>از {formatFaDateTime(banner.startsAt)}</span>}
@@ -429,6 +438,28 @@ const ManageBannersPage = () => {
                     />
                     <span className="text-[11px] text-foreground-500">لینک خارجی باید با https:// شروع شود؛ مسیر داخلی با / (مثلاً /announcements).</span>
                   </div>
+                  <fieldset className="flex flex-col gap-2 rounded-xl border border-default-200 p-3 dark:border-white/10">
+                    <legend className="px-1 text-xs font-medium text-foreground-600">محل نمایش <span className="text-danger">*</span></legend>
+                    {AD_PLACEMENTS.map((place) => (
+                      <label key={place.key} className="flex items-start gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={form.placements.includes(place.key)}
+                          onChange={(e) => set({
+                            placements: e.target.checked
+                              ? [...form.placements, place.key]
+                              : form.placements.filter((key) => key !== place.key),
+                          })}
+                        />
+                        <span>
+                          <span className="font-medium text-foreground">{place.label}</span>
+                          <span className="block text-[11px] text-foreground-500">{place.hint}</span>
+                        </span>
+                      </label>
+                    ))}
+                    <span className="text-[11px] text-foreground-500">روشن/خاموش کردن جایگاه‌های رأی‌گیری و سرعت چرخش: تنظیمات سامانه ← تبلیغات.</span>
+                  </fieldset>
                   <label className="flex items-center gap-2 text-sm">
                     <input type="checkbox" checked={form.openInNewTab} onChange={(e) => set({ openInNewTab: e.target.checked })} />
                     لینک خارجی در زبانهٔ جدید باز شود

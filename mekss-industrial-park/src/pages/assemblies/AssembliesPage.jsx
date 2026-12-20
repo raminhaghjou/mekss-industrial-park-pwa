@@ -10,6 +10,7 @@ import JalaliDatePicker from '../../components/common/JalaliDatePicker';
 import { assemblyKeys, useAssemblyAction } from './AssemblyContext';
 import { AreaField, CheckField, Field, Notice, Section, SelectField, StatusChip } from './components/ui';
 import { ASSEMBLY_STATUS, KIND_OPTIONS, faDateTime } from './assemblyLabels';
+import { BannerCarousel } from '../../components/dashboard/BannerCarousel';
 
 const emptyForm = {
   parkId: '',
@@ -132,6 +133,8 @@ export const AssembliesPage = () => {
           )}
         </div>
       </div>
+
+      <BannerCarousel placement="ASSEMBLY_LIST" />
 
       {creating && canCreate && (
         <CreateAssemblyForm companies={companies} assemblies={assemblies} onCreated={(id) => { setCreating(false); if (id) navigate(`/assemblies/${id}`); }} />

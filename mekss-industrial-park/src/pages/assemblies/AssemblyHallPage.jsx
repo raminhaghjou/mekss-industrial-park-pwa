@@ -5,6 +5,7 @@ import { assemblyApi } from '../../services/api/assembly.api';
 import { getErrorMessage } from '../../utils/apiError';
 import { assemblyKeys } from './AssemblyContext';
 import { AGENDA_STATUS, ASSEMBLY_STATUS, CONNECTION_STATUS, SESSION_STATUS, faDateTime, faDigits } from './assemblyLabels';
+import { BannerCarousel } from '../../components/dashboard/BannerCarousel';
 
 /**
  * Projector view for the hall: who chairs, which item is on the floor and whether a ballot is
@@ -42,6 +43,9 @@ const AssemblyHallPage = () => {
           رأی‌گیری دور {faDigits(data.ballot.roundNo)}: {data.ballot.status === 'OPEN' ? `باز تا ${faDateTime(data.ballot.deadlineAt)}` : 'معلق'}
         </p>
       )}
+      <div className="w-full max-w-4xl">
+        <BannerCarousel placement="ASSEMBLY_HALL" parkId={data.parkId} />
+      </div>
     </div>
   );
 };

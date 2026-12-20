@@ -674,6 +674,8 @@ model DashboardBanner {
   startsAt       DateTime?
   endsAt         DateTime?
   clickCount     Int       @default(0)
+  /// DASHBOARD and/or assembly (voting) ad slots; see src/core/ad-placements.ts.
+  placements     String[]  @default(["DASHBOARD"])
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { mobilesOf, replacePrimary, withFactoryPhoneColumns } from './phone-lists';
+import { AssemblyAdSlot, isAssemblyAdSlot, normalizePlacements } from './ad-placements';
 import { ConfigService } from '@nestjs/config';
 import { AdvertisementStatus, CargoType, EmergencyStatus, FactoryStatus, GatePassStatus, InvoiceAdjustmentType, InvoiceCategory, InvoiceItemType, InvoiceStatus, InvoiceTarget, MarketRateKey, MessageStatus, ParkStatus, PaymentStatus, PlateType, Prisma, RequestStatus, RequestType, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -4260,7 +4261,7 @@ export class ManagementService {
 
   async activeBanners(actor: AuthenticatedUser) {
     const items = await this.prisma.dashboardBanner.findMany({
-      where: await this.visibleBannerWhere(actor),
+      where: { ...(await this.visibleBannerWhere(actor)), placements: { has: 'DASHBOARD' } },
       select: { id: true, title: true, desktopImageId: true, mobileImageId: true, linkUrl: true, openInNewTab: true, sortOrder: true },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
       take: 20,
@@ -4321,6 +4322,7 @@ export class ManagementService {
         startsAt,
         endsAt,
         parkId: input.parkId || null,
+        placements: normalizePlacements(input.placements),
         createdById: actor.id,
       },
       include: { park: { select: { id: true, name: true } }, createdBy: { select: { id: true, name: true } } },
@@ -4345,6 +4347,7 @@ export class ManagementService {
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
         ...(input.parkId !== undefined ? { parkId: input.parkId || null } : {}),
+        ...(input.placements !== undefined ? { placements: normalizePlacements(input.placements) } : {}),
         startsAt,
         endsAt,
       },
@@ -4365,6 +4368,72 @@ export class ManagementService {
   async recordBannerClick(actor: AuthenticatedUser, id: string) {
     await this.prisma.dashboardBanner.updateMany({
       where: { id, ...(await this.visibleBannerWhere(actor)) },
+      data: { clickCount: { increment: 1 } },
+    });
+    return { ok: true };
+  }
+
+  /** Active banners for one advertising slot of the voting section (public: portal guests see them too). */
+  private publicAdWhere(slot: AssemblyAdSlot, parkId?: string | null): Prisma.DashboardBannerWhereInput {
+    const now = new Date();
+    return {
+      isActive: true,
+      placements: { has: slot },
+      AND: [
+        { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+        { OR: [{ endsAt: null }, { endsAt: { gte: now } }] },
+        { OR: [{ parkId: null }, ...(parkId ? [{ parkId }] : [])] },
+      ],
+    };
+  }
+
+  async publicAdSlot(slot: string, parkId?: string | null) {
+    const settings = await this.platform.ads();
+    if (!isAssemblyAdSlot(slot) || !settings.enabled || !settings.slots[slot]) {
+      return { enabled: false, rotationSeconds: settings.rotationSeconds, items: [] };
+    }
+    const items = await this.prisma.dashboardBanner.findMany({
+      where: this.publicAdWhere(slot, parkId),
+      select: { id: true, title: true, desktopImageId: true, mobileImageId: true, linkUrl: true, openInNewTab: true, sortOrder: true },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+      take: 10,
+    });
+    return {
+      enabled: true,
+      rotationSeconds: settings.rotationSeconds,
+      items: items.map((item) => ({
+        ...item,
+        desktopImageUrl: `/api/v1/files/public/ad-images/${item.desktopImageId}`,
+        mobileImageUrl: `/api/v1/files/public/ad-images/${item.mobileImageId}`,
+      })),
+    };
+  }
+
+  /** True when the image belongs to a banner currently shown in an enabled voting-section slot. */
+  async isPublicAdImage(fileId: string): Promise<boolean> {
+    const settings = await this.platform.ads();
+    if (!settings.enabled) return false;
+    const slots = (Object.keys(settings.slots) as AssemblyAdSlot[]).filter((slot) => settings.slots[slot]);
+    if (!slots.length) return false;
+    const now = new Date();
+    const count = await this.prisma.dashboardBanner.count({
+      where: {
+        isActive: true,
+        placements: { hasSome: slots },
+        OR: [{ desktopImageId: fileId }, { mobileImageId: fileId }],
+        AND: [
+          { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+          { OR: [{ endsAt: null }, { endsAt: { gte: now } }] },
+        ],
+      },
+    });
+    return count > 0;
+  }
+
+  async recordPublicAdClick(slot: string, id: string) {
+    if (!isAssemblyAdSlot(slot)) return { ok: true };
+    await this.prisma.dashboardBanner.updateMany({
+      where: { id, isActive: true, placements: { has: slot } },
       data: { clickCount: { increment: 1 } },
     });
     return { ok: true };

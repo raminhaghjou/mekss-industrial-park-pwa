@@ -23,6 +23,8 @@ import {
   InvoiceTemplateQueryDto,
   ResolveEmergencyDto,
   UpdateBannerDto,
+  UpdateAdSettingsDto,
+  AdSlotClickParamDto,
   AdvertisementAdminQueryDto,
   AdvertisementModerationDto,
   ApproveRegistrationDto,
@@ -101,6 +103,8 @@ export class ManagementController {
   @Put('settings/payment') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') updatePaymentSettings(@Req() req: AuthenticatedRequest, @Body() body: UpdatePaymentSettingsDto) { return this.platform.updatePayment(currentUser(req).id, body); }
   @Get('settings/assemblies') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') assemblySettings() { return this.platform.assembliesView(); }
   @Put('settings/assemblies') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') updateAssemblySettings(@Req() req: AuthenticatedRequest, @Body() body: UpdateAssemblySettingsDto) { return this.platform.updateAssemblies(currentUser(req).id, body); }
+  @Get('settings/ads') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') adSettings() { return this.platform.ads(); }
+  @Put('settings/ads') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') updateAdSettings(@Req() req: AuthenticatedRequest, @Body() body: UpdateAdSettingsDto) { return this.platform.updateAds(currentUser(req).id, body); }
   @Get('settings/general') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') generalSettings() { return this.platform.general(); }
   @Put('settings/general') @Roles(Role.SUPER_ADMIN) @ApiTags('Settings') updateGeneralSettings(@Req() req: AuthenticatedRequest, @Body() body: UpdateGeneralSettingsDto) { return this.platform.updateGeneral(currentUser(req).id, body); }
   @Public()
@@ -270,6 +274,15 @@ export class ManagementController {
   @Get('public/announcements') @ApiTags('Public') publicAnnouncements() { return this.management.publicAnnouncements(); }
   @Public()
   @Get('public/advertisements/featured') @ApiTags('Public') publicFeaturedAdvertisements() { return this.management.publicFeaturedAdvertisements(); }
+  @Public()
+  @Get('public/ad-slots/:slot') @ApiTags('Public') publicAdSlot(@Param('slot') slot: string, @Query('parkId') parkId?: string) {
+    return this.management.publicAdSlot(slot, parkId && /^[A-Za-z0-9_-]{1,128}$/.test(parkId) ? parkId : null);
+  }
+  @Public()
+  @Post('public/ad-slots/:slot/:id/click') @ApiTags('Public') async publicAdClick(@Req() req: Request, @Param() params: AdSlotClickParamDto) {
+    await this.rateLimit.consume('ad-click', [{ key: clientIp(req), rule: RATE_RULES.adClickPerIp }]);
+    return this.management.recordPublicAdClick(params.slot, params.id);
+  }
   @Public()
   @Get('public/parks') @ApiTags('Public') publicParks() { return this.management.publicParks(); }
   @Public()

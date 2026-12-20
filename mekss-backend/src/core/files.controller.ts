@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Optional,
   Param,
   Post,
   Query,
@@ -18,6 +19,7 @@ import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { AuthenticatedUser, JwtAuthGuard, Public } from './auth.guard';
 import { FilesService, MEDIA_DOMAINS } from './files.service';
+import { PlatformSettingsService } from './platform-settings.service';
 import { OpaqueIdParamDto } from './management.dto';
 import { FILE_UPLOAD_CONFIG } from '../shared/constants';
 
@@ -26,7 +28,10 @@ import { FILE_UPLOAD_CONFIG } from '../shared/constants';
 @UseGuards(JwtAuthGuard)
 @Controller('api/v1/files')
 export class FilesController {
-  constructor(private readonly files: FilesService) {}
+  constructor(
+    private readonly files: FilesService,
+    @Optional() private readonly platform?: PlatformSettingsService,
+  ) {}
 
   @Post('upload')
   @ApiConsumes('multipart/form-data')
@@ -69,6 +74,20 @@ export class FilesController {
   @Get('public/advertisement-images/:id')
   async publicAdvertisementImage(@Param() params: OpaqueIdParamDto, @Res() res: Response) {
     const payload = await this.files.getPublicAdvertisementImage(params.id);
+    res.setHeader('Content-Type', payload.contentType);
+    res.setHeader('Content-Length', String(payload.byteSize));
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(payload.buffer);
+  }
+
+  /** Banner images of the voting-section ad slots: public, so assembly-portal guests see them too. */
+  @Public()
+  @Get('public/ad-images/:id')
+  async publicAdImage(@Param() params: OpaqueIdParamDto, @Res() res: Response) {
+    const ads = this.platform ? await this.platform.ads() : null;
+    const slots = ads?.enabled ? Object.entries(ads.slots).filter(([, on]) => on).map(([slot]) => slot) : [];
+    const payload = await this.files.getPublicAdImage(params.id, slots);
     res.setHeader('Content-Type', payload.contentType);
     res.setHeader('Content-Length', String(payload.byteSize));
     res.setHeader('Cache-Control', 'public, max-age=300');

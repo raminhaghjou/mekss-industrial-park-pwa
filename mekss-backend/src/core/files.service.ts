@@ -292,6 +292,28 @@ export class FilesService {
     };
   }
 
+  /** Image of a banner currently shown in one of the given (enabled) voting-section ad slots. */
+  async getPublicAdImage(id: string, slots: string[]) {
+    if (!slots.length) throw new NotFoundException('فایل یافت نشد');
+    const asset = await this.prisma.mediaAsset.findUnique({ where: { id } });
+    if (!asset || asset.domain !== 'banner') throw new NotFoundException('فایل یافت نشد');
+    const now = new Date();
+    const shown = await this.prisma.dashboardBanner.count({
+      where: {
+        isActive: true,
+        placements: { hasSome: slots },
+        OR: [{ desktopImageId: id }, { mobileImageId: id }],
+        AND: [
+          { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+          { OR: [{ endsAt: null }, { endsAt: { gte: now } }] },
+        ],
+      },
+    });
+    if (!shown) throw new NotFoundException('فایل یافت نشد');
+    const buffer = await this.storage.getObjectBuffer(asset.bucket, asset.objectKey);
+    return { buffer, contentType: asset.contentType, originalName: asset.originalName, byteSize: asset.byteSize };
+  }
+
   async remove(actor: AuthenticatedUser, id: string) {
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id } });
     if (!asset) throw new NotFoundException('فایل یافت نشد');

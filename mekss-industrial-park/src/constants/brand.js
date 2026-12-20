@@ -12,8 +12,8 @@ export const brand = {
   tagline: 'مدیریت یکپارچه شهرک صنعتی',
   phone: '021-88888888',
   mobile: '09120000000',
-  email: 'support@karoum.ir',
-  website: 'https://karoum.ir',
+  email: 'support@karum.ir',
+  website: 'https://karum.ir',
   address: 'تهران، شهرک صنعتی — دفتر مرکزی سامانه کاروم',
   social: {
     instagram: 'https://instagram.com/karoum',

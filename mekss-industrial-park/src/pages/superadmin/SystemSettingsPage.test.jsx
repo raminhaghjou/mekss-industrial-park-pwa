@@ -61,13 +61,13 @@ describe('SystemSettingsPage', () => {
       activeGateway: 'mock',
       zarinpal: { enabled: false, merchantId: '', sandbox: true, configured: false },
       mock: { enabled: true, allowed: true },
-      callbacks: { invoice: 'https://karoum.ir/api/v1/invoices/payment/callback', wallet: 'https://karoum.ir/api/v1/wallet/payment/callback' },
+      callbacks: { invoice: 'https://karum.ir/api/v1/invoices/payment/callback', wallet: 'https://karum.ir/api/v1/wallet/payment/callback' },
       sources: { merchantId: 'env', zarinpalEnabled: 'env', sandbox: 'env', mockEnabled: 'env' },
     } });
     mocks.settings.updatePayment.mockImplementation(async (payload) => ({ data: { activeGateway: 'zarinpal', zarinpal: { enabled: true, merchantId: payload.zarinpalMerchantId, sandbox: true }, mock: { enabled: false, allowed: true }, callbacks: {}, sources: { merchantId: 'database' } } }));
     mocks.settings.getAssemblies.mockResolvedValue({ data: { enabled: false, enabledSource: 'env', portalTtlHours: 12, otpTtlMinutes: 5, otpMaxAttempts: 5, defaultRules: RULES, statutoryDefaults: RULES } });
     mocks.settings.updateAssemblies.mockImplementation(async (payload) => ({ data: { ...payload, defaultRules: RULES, statutoryDefaults: RULES } }));
-    mocks.settings.getGeneral.mockResolvedValue({ data: { siteUrl: 'http://localhost:5173', siteUrlSource: 'env', contact: { email: 'support@karoum.ir' } } });
+    mocks.settings.getGeneral.mockResolvedValue({ data: { siteUrl: 'http://localhost:5173', siteUrlSource: 'env', contact: { email: 'support@karum.ir' } } });
     mocks.settings.getGatePassWallet.mockResolvedValue({ data: { requireWalletBalance: false, fee: 0 } });
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -93,7 +93,7 @@ describe('SystemSettingsPage', () => {
   it('shows one tab per area and opens the one named in the address', async () => {
     await render('/superadmin/settings?tab=general');
     const tabs = [...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
-    expect(tabs).toEqual(['پیامک', 'درگاه پرداخت', 'مجامع', 'عمومی']);
+    expect(tabs).toEqual(['پیامک', 'درگاه پرداخت', 'مجامع', 'تبلیغات', 'عمومی']);
     await waitFor(() => expect(container.querySelector('[data-testid="general-settings"] input')).not.toBeNull());
     expect(container.textContent).toContain('تنظیماتی که فقط روی سرور انجام می‌شوند');
 

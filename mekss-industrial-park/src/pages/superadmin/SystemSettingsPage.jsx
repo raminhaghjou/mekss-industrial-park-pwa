@@ -1,15 +1,17 @@
 import { useSearchParams } from 'react-router-dom';
-import { CreditCard, Gavel, Globe2, Lock, MessageSquareText, SlidersHorizontal } from 'lucide-react';
+import { CreditCard, Gavel, Globe2, Lock, Megaphone, MessageSquareText, SlidersHorizontal } from 'lucide-react';
 import { SmsSettingsCard } from '../../components/settings/SmsSettingsCard';
 import { PaymentSettingsCard } from '../../components/settings/PaymentSettingsCard';
 import { AssemblySettingsCard } from '../../components/settings/AssemblySettingsCard';
 import { GeneralSettingsCard } from '../../components/settings/GeneralSettingsCard';
+import { AdSettingsCard } from '../../components/settings/AdSettingsCard';
 import { GatePassWalletSettingCard } from '../../components/settings/GatePassWalletSettingCard';
 
 const SETTINGS_TABS = [
   { id: 'sms', title: 'پیامک', icon: MessageSquareText },
   { id: 'payment', title: 'درگاه پرداخت', icon: CreditCard },
   { id: 'assemblies', title: 'مجامع', icon: Gavel },
+  { id: 'ads', title: 'تبلیغات', icon: Megaphone },
   { id: 'general', title: 'عمومی', icon: Globe2 },
 ];
 
@@ -91,6 +93,7 @@ export const SystemSettingsPage = ({ defaultTab = 'sms' }) => {
         {tab === 'sms' && <SmsSettingsCard />}
         {tab === 'payment' && <PaymentSettingsCard />}
         {tab === 'assemblies' && <AssemblySettingsCard />}
+        {tab === 'ads' && <AdSettingsCard />}
         {tab === 'general' && (
           <>
             <GeneralSettingsCard />

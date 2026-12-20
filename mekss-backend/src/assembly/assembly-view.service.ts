@@ -215,6 +215,7 @@ export class AssemblyViewService {
     ]);
     const chair = ctx.board.find((member) => member.role === 'CHAIR');
     return toWire({
+      parkId: ctx.assembly.parkId,
       title: ctx.assembly.title,
       typeTitle: assemblyTypeTitle(ctx.assembly.kind, ctx.assembly.ordinaryMode),
       callTitle: callTitle(ctx.assembly.call),

@@ -28,24 +28,24 @@ const serviceWith = (env: Record<string, string> = {}, prisma = settingsPrisma()
 
 describe('PlatformSettingsService — payment gateways', () => {
   it('keeps the .env behaviour when nothing was saved in the panel', async () => {
-    const { service } = serviceWith({ PAYMENT_PROVIDER: 'zarinpal', ZARINPAL_MERCHANT_ID: MERCHANT, ZARINPAL_SANDBOX: 'false', FRONTEND_URL: 'https://karoum.ir/' });
+    const { service } = serviceWith({ PAYMENT_PROVIDER: 'zarinpal', ZARINPAL_MERCHANT_ID: MERCHANT, ZARINPAL_SANDBOX: 'false', FRONTEND_URL: 'https://karum.ir/' });
     const payment = await service.payment();
     expect(payment.gateway).toBe('zarinpal');
     expect(payment.zarinpal).toEqual(expect.objectContaining({ merchantId: MERCHANT, sandbox: false, baseUrl: 'https://payment.zarinpal.com' }));
-    expect(payment.invoiceCallbackUrl).toBe('https://karoum.ir/api/v1/invoices/payment/callback');
-    expect(payment.walletCallbackUrl).toBe('https://karoum.ir/api/v1/wallet/payment/callback');
+    expect(payment.invoiceCallbackUrl).toBe('https://karum.ir/api/v1/invoices/payment/callback');
+    expect(payment.walletCallbackUrl).toBe('https://karum.ir/api/v1/wallet/payment/callback');
   });
 
   it('switches gateways from the panel and derives callbacks from the saved site address', async () => {
     const { service } = serviceWith({ PAYMENT_PROVIDER: 'mock', FRONTEND_URL: 'http://localhost:5173' });
     expect((await service.payment()).gateway).toBe('mock');
 
-    await service.updateGeneral('admin', { siteUrl: 'https://karoum.ir/' });
+    await service.updateGeneral('admin', { siteUrl: 'https://karum.ir/' });
     await service.updatePayment('admin', { zarinpalEnabled: true, zarinpalMerchantId: MERCHANT, zarinpalSandbox: true });
     const payment = await service.payment();
     expect(payment.gateway).toBe('zarinpal');
     expect(payment.zarinpal.baseUrl).toBe('https://sandbox.zarinpal.com');
-    expect(payment.invoiceCallbackUrl).toBe('https://karoum.ir/api/v1/invoices/payment/callback');
+    expect(payment.invoiceCallbackUrl).toBe('https://karum.ir/api/v1/invoices/payment/callback');
 
     await service.updatePayment('admin', { zarinpalEnabled: false, mockEnabled: false });
     expect((await service.payment()).gateway).toBeNull();
@@ -90,13 +90,13 @@ describe('PlatformSettingsService — assemblies and site details', () => {
 
   it('accepts only a bare site origin and merges contact details', async () => {
     const { service } = serviceWith({ FRONTEND_URL: 'http://localhost:5173' });
-    await expect(service.updateGeneral('admin', { siteUrl: 'karoum.ir' })).rejects.toBeInstanceOf(BadRequestException);
-    await expect(service.updateGeneral('admin', { siteUrl: 'https://karoum.ir/panel' })).rejects.toBeInstanceOf(BadRequestException);
-    await service.updateGeneral('admin', { siteUrl: 'https://karoum.ir', contact: { phone: '071-1234', email: 'info@karoum.ir' } });
+    await expect(service.updateGeneral('admin', { siteUrl: 'karum.ir' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.updateGeneral('admin', { siteUrl: 'https://karum.ir/panel' })).rejects.toBeInstanceOf(BadRequestException);
+    await service.updateGeneral('admin', { siteUrl: 'https://karum.ir', contact: { phone: '071-1234', email: 'info@karum.ir' } });
     await service.updateGeneral('admin', { contact: { phone: null } });
     const general = await service.general();
-    expect(general.siteUrl).toBe('https://karoum.ir');
-    expect(general.contact).toEqual(expect.objectContaining({ phone: '', email: 'info@karoum.ir' }));
+    expect(general.siteUrl).toBe('https://karum.ir');
+    expect(general.contact).toEqual(expect.objectContaining({ phone: '', email: 'info@karum.ir' }));
   });
 
   it('falls back to the environment when the settings table cannot be read', async () => {

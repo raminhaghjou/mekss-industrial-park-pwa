@@ -8,7 +8,7 @@
 ## ۱. ساخت گواهی در Cloudflare
 
 1. در داشبورد Cloudflare، دامنه را باز کنید و به **SSL/TLS ← Origin Server** بروید و **Create Certificate** را بزنید.
-2. گزینه پیش‌فرض (RSA، دامنه‌های `karoum.ir` و `*.karoum.ir`، اعتبار ۱۵ سال) را تایید کنید.
+2. گزینه پیش‌فرض (RSA، دامنه‌های `karum.ir` و `*.karum.ir`، اعتبار ۱۵ سال) را تایید کنید.
 3. دو متن نمایش داده می‌شود. **Origin Certificate** را در فایل `origin.pem` و **Private Key** را در
    فایل `origin.key` ذخیره کنید. کلید خصوصی فقط همین یک بار نمایش داده می‌شود.
 
@@ -28,7 +28,7 @@ sudo chmod 644 /etc/ssl/karoum/origin.pem && sudo chmod 600 /etc/ssl/karoum/orig
 
 ```
 MEKSS_LOCAL_FRONTEND_PORT=80
-MEKSS_PUBLIC_URL=https://karoum.ir
+MEKSS_PUBLIC_URL=https://karum.ir
 ```
 
 ## ۴. آزاد بودن پورت‌های 80 و 443 و اجرا
@@ -54,7 +54,7 @@ docker compose -f docker-compose.yml -f docker-compose.ssl.yml up -d --build
 
 - **SSL/TLS ← Overview:** حالت را روی **Full (strict)** بگذارید.
 - **SSL/TLS ← Edge Certificates:** گزینه **Always Use HTTPS** را روشن کنید.
-- **DNS:** رکورد `A` دامنه `karoum.ir` (و `www` در صورت استفاده) به IP سرور با ابر نارنجی (Proxied) باشد.
+- **DNS:** رکورد `A` دامنه `karum.ir` (و `www` در صورت استفاده) به IP سرور با ابر نارنجی (Proxied) باشد.
 - **Network:** گزینه **WebSockets** روشن باشد (برای پلاک‌خوانی زنده).
 - پس از عوض شدن لوگو یک بار **Caching ← Configuration ← Purge Everything** بزنید.
 
@@ -62,11 +62,11 @@ docker compose -f docker-compose.yml -f docker-compose.ssl.yml up -d --build
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.ssl.yml ps
-curl -k --resolve karoum.ir:443:127.0.0.1 https://karoum.ir/healthz      # باید ok برگرداند
+curl -k --resolve karum.ir:443:127.0.0.1 https://karum.ir/healthz      # باید ok برگرداند
 docker compose -f docker-compose.yml -f docker-compose.ssl.yml logs --tail=50 frontend
 ```
 
-سپس `https://karoum.ir` را در مرورگر باز کنید.
+سپس `https://karum.ir` را در مرورگر باز کنید.
 
 ## وقتی سایت دیگری روی سرور پورت 80 و 443 را دارد (مثلاً Caddy)
 
@@ -89,7 +89,7 @@ docker inspect my_caddy --format '{{range .Mounts}}{{.Source}} -> {{.Destination
    ```
 2. به انتهای Caddyfile (فایلی روی سرور که به `/etc/caddy/Caddyfile` وصل است) اضافه کنید:
    ```
-   karoum.ir, www.karoum.ir {
+   karum.ir, www.karum.ir {
    	tls /data/karoum/origin.pem /data/karoum/origin.key
    	reverse_proxy karoum-frontend:80
    }
@@ -97,7 +97,7 @@ docker inspect my_caddy --format '{{range .Mounts}}{{.Source}} -> {{.Destination
 3. در `mekss-backend/.env`:
    ```
    MEKSS_PROXY_NETWORK=<نام شبکه Caddy>
-   MEKSS_PUBLIC_URL=https://karoum.ir
+   MEKSS_PUBLIC_URL=https://karum.ir
    MEKSS_LOCAL_FRONTEND_PORT=127.0.0.1:5173
    MEKSS_LOCAL_BACKEND_PORT=127.0.0.1:3000
    ```
@@ -108,7 +108,7 @@ docker inspect my_caddy --format '{{range .Mounts}}{{.Source}} -> {{.Destination
    docker exec my_caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
    ```
 5. بررسی: `docker exec my_caddy wget -qO- http://karoum-frontend/healthz` باید `ok` بدهد و
-   `curl -k --resolve karoum.ir:443:127.0.0.1 https://karoum.ir/healthz` هم `ok`. سپس Cloudflare را روی
+   `curl -k --resolve karum.ir:443:127.0.0.1 https://karum.ir/healthz` هم `ok`. سپس Cloudflare را روی
    **Full (strict)** بگذارید. برای به‌روزرسانی‌های بعدی هم از همین دو فایل compose استفاده کنید.
 
 ## اولین ورود: ساخت سوپر ادمین

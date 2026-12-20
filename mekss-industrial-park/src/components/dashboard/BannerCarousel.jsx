@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { bannerApi, isAllowedBannerLink, isExternalBannerLink } from '../../services/api/banner.api';
 import { filesApi } from '../../services/api/files.api';
+import { publicApi } from '../../services/api/public.api';
 
 export const BANNER_INTERVAL_MS = 6500;
 export const MOBILE_BANNER_QUERY = '(max-width: 767px)';
@@ -76,21 +77,31 @@ const useBannerImageUrls = (fileIds) => {
 };
 
 /**
- * Rotating dashboard banners managed by the super admin.
+ * Rotating banners managed by the super admin.
  * Desktop images are 1920×480 (4:1), mobile images 1080×540 (2:1).
+ *
+ * Without `placement` this is the dashboard carousel. With an advertising slot of the voting section
+ * (ASSEMBLY_LIST / ASSEMBLY_PAGE / ASSEMBLY_HALL) it shows that slot's banners from the public
+ * endpoint, so assembly-portal guests without an account see them too; the super admin switches
+ * slots and the rotation speed in Settings → تبلیغات.
  */
-export const BannerCarousel = ({ intervalMs = BANNER_INTERVAL_MS }) => {
+export const BannerCarousel = ({ intervalMs = BANNER_INTERVAL_MS, placement = null, parkId = null, className = '' }) => {
   const navigate = useNavigate();
   const { data } = useQuery({
-    queryKey: ['banners', 'active'],
-    queryFn: () => bannerApi.getActive().then((response) => response.data),
+    queryKey: placement ? ['ad-slot', placement, parkId || null] : ['banners', 'active'],
+    queryFn: () => (placement
+      ? publicApi.getAdSlot(placement, parkId).then((response) => response.data)
+      : bannerApi.getActive().then((response) => response.data)),
     staleTime: 5 * 60_000,
   });
-  const banners = useMemo(() => (Array.isArray(data) ? data.filter((item) => item?.id) : []), [data]);
+  const slotItems = placement ? data?.items : data;
+  const banners = useMemo(() => (Array.isArray(slotItems) ? slotItems.filter((item) => item?.id) : []), [slotItems]);
+  const rotationMs = placement && Number(data?.rotationSeconds) > 0 ? Number(data.rotationSeconds) * 1000 : intervalMs;
   const isMobile = useMediaQuery(MOBILE_BANNER_QUERY);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const documentHidden = useDocumentHidden();
   const [index, setIndex] = useState(0);
+  const [brokenIds, setBrokenIds] = useState(/** @type {Record<string, boolean>} */ ({}));
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const touchStart = useRef(/** @type {number | null} */ (null));
@@ -110,9 +121,9 @@ export const BannerCarousel = ({ intervalMs = BANNER_INTERVAL_MS }) => {
   const paused = hovered || focused || documentHidden || reducedMotion;
   useEffect(() => {
     if (count <= 1 || paused) return undefined;
-    const timer = window.setTimeout(() => setIndex((current) => (current + 1) % count), intervalMs);
+    const timer = window.setTimeout(() => setIndex((current) => (current + 1) % count), rotationMs);
     return () => window.clearTimeout(timer);
-  }, [count, paused, intervalMs, safeIndex]);
+  }, [count, paused, rotationMs, safeIndex]);
 
   const imageKey = isMobile ? 'mobileImageId' : 'desktopImageId';
   const wantedIds = useMemo(() => {
@@ -121,7 +132,8 @@ export const BannerCarousel = ({ intervalMs = BANNER_INTERVAL_MS }) => {
     if (count > 1) ids.push(banners[(safeIndex + 1) % count]?.[imageKey]);
     return ids.filter(Boolean);
   }, [banners, count, imageKey, safeIndex]);
-  const imageUrls = useBannerImageUrls(wantedIds);
+  // Slot images are public URLs; dashboard images are private files fetched with the auth header.
+  const privateUrls = useBannerImageUrls(placement ? [] : wantedIds);
 
   if (!count) return null;
 
@@ -131,7 +143,7 @@ export const BannerCarousel = ({ intervalMs = BANNER_INTERVAL_MS }) => {
       event.preventDefault();
       return;
     }
-    bannerApi.recordClick(banner.id).catch(() => {});
+    (placement ? publicApi.recordAdClick(placement, banner.id) : bannerApi.recordClick(banner.id)).catch(() => {});
     if (!isExternalBannerLink(link)) {
       event.preventDefault();
       navigate(link);
@@ -156,9 +168,9 @@ export const BannerCarousel = ({ intervalMs = BANNER_INTERVAL_MS }) => {
     <section
       role="region"
       aria-roledescription="carousel"
-      aria-label="بنرهای اطلاع‌رسانی"
-      data-testid="banner-carousel"
-      className={`group relative w-full overflow-hidden rounded-2xl bg-default-100 shadow-sm ${isMobile ? 'aspect-[2/1]' : 'aspect-[4/1]'}`}
+      aria-label={placement ? 'تبلیغات' : 'بنرهای اطلاع‌رسانی'}
+      data-testid={placement ? `ad-slot-${placement}` : 'banner-carousel'}
+      className={`group relative w-full overflow-hidden rounded-2xl bg-default-100 shadow-sm ${isMobile ? 'aspect-[2/1]' : 'aspect-[4/1]'} ${className}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
@@ -171,16 +183,17 @@ export const BannerCarousel = ({ intervalMs = BANNER_INTERVAL_MS }) => {
       {banners.map((banner, i) => {
         const active = i === safeIndex;
         const imageId = banner[imageKey];
-        const url = imageUrls[imageId];
+        const url = placement ? banner[isMobile ? 'mobileImageUrl' : 'desktopImageUrl'] : privateUrls[imageId];
         const link = String(banner.linkUrl || '').trim();
         const hasLink = Boolean(link) && isAllowedBannerLink(link);
         const external = hasLink && isExternalBannerLink(link);
-        const content = url ? (
+        const content = url && !brokenIds[imageId] ? (
           <img
             src={url}
             alt={banner.title}
             className="h-full w-full object-cover"
             draggable={false}
+            onError={() => setBrokenIds((current) => ({ ...current, [imageId]: true }))}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-gradient-to-l from-[var(--color-brand)] to-[var(--color-brand-hover)] p-4 text-center text-base font-bold text-white sm:text-xl">
@@ -244,6 +257,9 @@ export const BannerCarousel = ({ intervalMs = BANNER_INTERVAL_MS }) => {
             ))}
           </div>
         </>
+      )}
+      {placement && (
+        <span className="pointer-events-none absolute left-2 top-2 z-20 rounded-md bg-black/45 px-1.5 py-0.5 text-[10px] font-semibold text-white">تبلیغات</span>
       )}
     </section>
   );

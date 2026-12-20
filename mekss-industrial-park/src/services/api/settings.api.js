@@ -9,6 +9,8 @@ export const settingsApi = {
   updatePayment: (payload) => apiClient.put('/settings/payment', payload),
   getAssemblies: () => apiClient.get('/settings/assemblies'),
   updateAssemblies: (payload) => apiClient.put('/settings/assemblies', payload),
+  getAds: () => apiClient.get('/settings/ads'),
+  updateAds: (payload) => apiClient.put('/settings/ads', payload),
   getGeneral: () => apiClient.get('/settings/general'),
   updateGeneral: (payload) => apiClient.put('/settings/general', payload),
 };

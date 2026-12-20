@@ -13,6 +13,7 @@ export const RATE_RULES = {
   otpPerPhone: { limit: 3, windowMs: 10 * 60_000 },
   otpVerifyPerIp: { limit: 30, windowMs: 10 * 60_000 },
   loginPerIp: { limit: 60, windowMs: 10 * 60_000 },
+  adClickPerIp: { limit: 60, windowMs: 10 * 60_000 },
 } satisfies Record<string, RateRule>;
 
 @Injectable()

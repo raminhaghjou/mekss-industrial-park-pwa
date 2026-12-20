@@ -8,13 +8,6 @@ import {
   TextArea,
   Button,
   Label,
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectIndicator,
-  SelectPopover,
-  ListBox,
-  ListBoxItem,
   Spinner,
 } from '@heroui/react';
 import { Building2 } from 'lucide-react';
@@ -25,6 +18,7 @@ import { getErrorMessage } from '../../utils/apiError';
 import { digitsOnly } from '../../utils/digits';
 import { PhoneListInput } from '../../components/common/PhoneListInput';
 import { cleanPhoneList, phoneListProblem } from '../../utils/phoneList';
+import { SearchablePicker } from '../../components/common/SearchablePicker';
 
 const emptyForm = {
   name: '',
@@ -33,6 +27,7 @@ const emptyForm = {
   activityType: '',
   address: '',
   phoneNumbers: [''],
+  tenantPhones: [''],
   landlines: [''],
   ceoPhones: [''],
   fax: '',
@@ -75,7 +70,8 @@ export const RegisterFactoryPage = () => {
       showNotification('لطفاً فیلدهای الزامی را تکمیل کنید', 'error');
       return;
     }
-    const phoneProblem = phoneListProblem(form.phoneNumbers, { required: true, label: 'شماره تماس' })
+    const phoneProblem = phoneListProblem(form.phoneNumbers, { required: true, label: 'تلفن همراه' })
+      || phoneListProblem(form.tenantPhones, { label: 'تلفن همراه مستاجر' })
       || phoneListProblem(form.landlines, { label: 'تلفن ثابت' })
       || phoneListProblem(form.ceoPhones, { label: 'شماره مدیر عامل' });
     if (phoneProblem) {
@@ -116,6 +112,7 @@ export const RegisterFactoryPage = () => {
       phoneNumbers,
       landlines: cleanPhoneList(form.landlines),
       ceoPhones: cleanPhoneList(form.ceoPhones),
+      tenantPhones: cleanPhoneList(form.tenantPhones),
       parkId: form.parkId,
     };
     ['fax', 'email', 'description', 'ceoName'].forEach((key) => {
@@ -152,34 +149,23 @@ export const RegisterFactoryPage = () => {
           <form onSubmit={submit} className="flex flex-col gap-6">
             <section className="grid gap-4 sm:grid-cols-2">
               <h2 className="sm:col-span-2 text-sm font-semibold text-[var(--color-brand)]">اطلاعات اصلی</h2>
-              <Field label="نام واحد" required>
+              <Field label="نام واحد صنعتی" required>
                 <Input value={form.name} onChange={(e) => update('name', e.target.value)} required className="rounded-xl" />
               </Field>
-              <Field label="شهرک صنعتی" required>
-                <Select
-                  value={form.parkId}
-                  onChange={(val) => update('parkId', String(val || ''))}
-                  isDisabled={loadingParks}
-                  isRequired
-                  className="rounded-xl"
-                  placeholder="انتخاب شهرک"
-                >
-                  <SelectTrigger><SelectValue /><SelectIndicator /></SelectTrigger>
-                  <SelectPopover>
-                    <ListBox>
-                      {parks.map((park) => (
-                        <ListBoxItem key={park.id} id={park.id}>
-                          {park.name} — {park.city}
-                        </ListBoxItem>
-                      ))}
-                    </ListBox>
-                  </SelectPopover>
-                </Select>
-              </Field>
-              <Field label="شماره قرارداد" required>
+              <SearchablePicker
+                label="شهرک صنعتی"
+                required
+                value={form.parkId}
+                onChange={(value) => update('parkId', String(value || ''))}
+                options={parks.map((park) => ({ value: park.id, label: park.name, hint: park.city || undefined }))}
+                disabled={loadingParks}
+                placeholder="انتخاب شهرک"
+                searchPlaceholder="جستجوی شهرک..."
+              />
+              <Field label="شماره قرارداد / مجوز" required>
                 <Input value={form.licenseNumber} onChange={(e) => update('licenseNumber', e.target.value)} required className="rounded-xl" />
               </Field>
-              <Field label="شناسه ملی" required>
+              <Field label="شناسه / شماره ملی" required>
                 <Input dir="ltr" value={form.nationalId} onChange={(e) => update('nationalId', digitsOnly(e.target.value, 11))} required className="rounded-xl" />
               </Field>
               <Field label="نوع فعالیت" required>
@@ -192,16 +178,25 @@ export const RegisterFactoryPage = () => {
 
             <section className="grid gap-4 sm:grid-cols-2">
               <h2 className="sm:col-span-2 text-sm font-semibold text-[var(--color-brand)]">تماس و آدرس</h2>
-              <Field label="آدرس" required className="sm:col-span-2">
+              <Field label="نشانی" required className="sm:col-span-2">
                 <TextArea value={form.address} onChange={(e) => update('address', e.target.value)} required rows={2} className="rounded-xl" />
               </Field>
               <div className="sm:col-span-2">
                 <PhoneListInput
-                  label="شماره‌های تماس (موبایل)"
+                  label="تلفن همراه"
                   required
                   values={form.phoneNumbers}
                   onChange={(values) => update('phoneNumbers', values)}
-                  addLabel="افزودن شماره تماس"
+                  addLabel="افزودن تلفن همراه"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <PhoneListInput
+                  label="تلفن همراه مستاجر"
+                  values={form.tenantPhones}
+                  onChange={(values) => update('tenantPhones', values)}
+                  addLabel="افزودن تلفن همراه مستاجر"
+                  hint="اختیاری"
                 />
               </div>
               <div className="sm:col-span-2">

@@ -405,6 +405,8 @@ model Factory {
   phoneNumbers    String[]      @default([])
   /// Every landline; landline is the first one.
   landlines       String[]      @default([])
+  /// Optional mobile numbers of the tenant running the unit.
+  tenantPhones    String[]      @default([])
   fax             String?
   email           String?
   website         String?

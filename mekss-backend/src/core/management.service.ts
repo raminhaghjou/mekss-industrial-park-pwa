@@ -142,6 +142,7 @@ const FACTORY_MANAGEMENT_SELECT = Prisma.validator<Prisma.FactorySelect>()({
   phoneNumbers: true,
   landlines: true,
   ceoPhones: true,
+  tenantPhones: true,
   fax: true,
   email: true,
   website: true,
@@ -817,10 +818,11 @@ export class ManagementService {
         action: 'FACTORY_CREATED',
         entity: 'Factory',
         entityId: (factory: FactoryManagementRecord) => factory.id,
-        changes: { parkId: input.parkId, managerId: input.managerId, status: FactoryStatus.PENDING },
+        changes: { parkId: input.parkId, managerId: input.managerId ?? null, status: FactoryStatus.PENDING },
       },
       async (tx) => {
-        await this.assertFactoryRelations(actor, input.parkId, input.managerId, tx);
+        const managerId = input.managerId || await this.factoryOwnerByMobile(input, tx);
+        await this.assertFactoryRelations(actor, input.parkId, managerId, tx);
         const created = await tx.factory.create({
           data: {
             name: input.name,
@@ -834,6 +836,7 @@ export class ManagementService {
             phoneNumbers: input.phoneNumbers,
             landlines: input.landlines,
             ceoPhones: input.ceoPhones ?? [],
+            tenantPhones: input.tenantPhones ?? [],
             fax: input.fax,
             email: input.email,
             website: input.website,
@@ -847,7 +850,7 @@ export class ManagementService {
             latitude: input.latitude,
             longitude: input.longitude,
             parkId: input.parkId,
-            managerId: input.managerId,
+            managerId,
             status: FactoryStatus.PENDING,
             isApproved: false,
           },
@@ -890,6 +893,7 @@ export class ManagementService {
             phoneNumbers: input.phoneNumbers,
             landlines: input.landlines,
             ceoPhones: input.ceoPhones ?? [],
+            tenantPhones: input.tenantPhones ?? [],
             fax: input.fax,
             email: input.email,
             website: input.website,
@@ -984,7 +988,7 @@ export class ManagementService {
     const sensitiveKeys = [
       'name', 'licenseNumber', 'nationalId', 'activityType', 'address',
       'phoneNumber', 'phoneNumber2', 'ceoName', 'landline',
-      'phoneNumbers', 'landlines', 'ceoPhones',
+      'phoneNumbers', 'landlines', 'ceoPhones', 'tenantPhones',
     ] as const;
 
     return this.auditedTransaction(
@@ -5981,6 +5985,39 @@ export class ManagementService {
     if (item) return item;
     if (user.role === Role.SUPER_ADMIN || user.role === Role.GOVERNMENT_OFFICIAL) throw new NotFoundException('Factory not found');
     throw new ForbiddenException('You do not have access to this factory');
+  }
+
+  /**
+   * A unit registered without a chosen owner is linked to the factory-owner account of its
+   * first mobile number; when that number has no account yet, one is opened for it. The owner
+   * signs in with a one-time SMS code (or "forgot password") and sets a password then.
+   */
+  private async factoryOwnerByMobile(input: CreateFactoryDto, tx: Prisma.TransactionClient): Promise<string> {
+    const mobile = mobilesOf(input.phoneNumbers, input.phoneNumber)[0];
+    if (!mobile) {
+      throw new BadRequestException('برای ثبت واحد بدون انتخاب مالک، تلفن همراه واحد باید یک شماره موبایل معتبر (۰۹...) باشد.');
+    }
+    const existing = await tx.user.findUnique({ where: { phoneNumber: mobile }, select: { id: true, role: true, isActive: true } });
+    if (existing) {
+      if (existing.role !== Role.FACTORY_OWNER || !existing.isActive) {
+        throw new BadRequestException(`شماره ${mobile} متعلق به کاربر دیگری است؛ لطفاً مالک / مدیر واحد را از فهرست انتخاب کنید.`);
+      }
+      await tx.user.update({ where: { id: existing.id }, data: { isApproved: true }, select: { id: true } });
+      return existing.id;
+    }
+    const created = await tx.user.create({
+      data: {
+        phoneNumber: mobile,
+        name: input.ceoName?.trim() || `مالک ${input.name}`.slice(0, 120),
+        password: await bcrypt.hash(randomBytes(24).toString('hex'), 12),
+        role: Role.FACTORY_OWNER,
+        isApproved: true,
+        isActive: true,
+        mustChangePassword: true,
+      },
+      select: { id: true },
+    });
+    return created.id;
   }
 
   private async assertFactoryRelations(actor: AuthenticatedUser, parkId: string, managerId: string, db: FactoryScopeDatabase): Promise<void> {

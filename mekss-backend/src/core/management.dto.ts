@@ -193,6 +193,7 @@ export class CreateFactoryDto {
   /** Every landline; the first one is stored as landline too. */
   @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) landlines?: string[];
   @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) ceoPhones?: string[];
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) tenantPhones?: string[];
   @Transform(lowercaseNullableString) @IsOptional() @IsEmail() @MaxLength(254) email?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsUrl({ require_protocol: true }) @MaxLength(300) website?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(2000) description?: string | null;
@@ -205,7 +206,8 @@ export class CreateFactoryDto {
   @IsOptional() @Type(() => Number) @IsNumber() @Min(-90) @Max(90) latitude?: number;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(-180) @Max(180) longitude?: number;
   @IsString() @Matches(opaqueId) parkId!: string;
-  @IsString() @Matches(opaqueId) managerId!: string;
+  /** Optional: without it the owner is found, or created, by the first mobile number. */
+  @IsOptional() @IsString() @Matches(opaqueId) managerId?: string;
 }
 
 /** Factory self-registration by FACTORY_OWNER — managerId is the authenticated actor. */
@@ -224,6 +226,7 @@ export class RegisterFactoryDto {
   /** Every landline; the first one is stored as landline too. */
   @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) landlines?: string[];
   @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) ceoPhones?: string[];
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) tenantPhones?: string[];
   @Transform(lowercaseNullableString) @IsOptional() @IsEmail() @MaxLength(254) email?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsUrl({ require_protocol: true }) @MaxLength(300) website?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(2000) description?: string | null;
@@ -254,6 +257,7 @@ export class UpdateFactoryDto {
   /** Every landline; the first one is stored as landline too. */
   @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) landlines?: string[];
   @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) ceoPhones?: string[];
+  @Transform(normalizePhoneList) @IsOptional() @IsArray() @ArrayMaxSize(PHONE_LIST_MAX) @IsString({ each: true }) @Matches(PHONE_PATTERN, { each: true }) tenantPhones?: string[];
   @Transform(lowercaseNullableString) @IsOptional() @IsEmail() @MaxLength(254) email?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsUrl({ require_protocol: true }) @MaxLength(300) website?: string | null;
   @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(2000) description?: string | null;

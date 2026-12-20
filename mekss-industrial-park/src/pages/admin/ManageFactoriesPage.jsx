@@ -60,6 +60,7 @@ import { useGatePassWallet } from '../../hooks/useGatePassWallet';
 import { PhoneListInput } from '../../components/common/PhoneListInput';
 import { allPhones, cleanPhoneList, phoneListProblem, phoneRows } from '../../utils/phoneList';
 import { PhoneLinks } from '../../components/common/PhoneLinks';
+import { SearchablePicker } from '../../components/common/SearchablePicker';
 
 const PAGE_SIZE = 12;
 const statusMeta = {
@@ -70,8 +71,16 @@ const statusMeta = {
 };
 
 const requiredCreateFields = [
-  'name', 'licenseNumber', 'nationalId', 'activityType', 'address', 'parkId', 'managerId',
+  'name', 'licenseNumber', 'nationalId', 'activityType', 'address', 'parkId',
 ];
+const REQUIRED_FIELD_LABELS = {
+  name: 'نام واحد صنعتی',
+  licenseNumber: 'شماره قرارداد / مجوز',
+  nationalId: 'شناسه / شماره ملی',
+  activityType: 'نوع فعالیت',
+  address: 'نشانی',
+  parkId: 'شهرک صنعتی',
+};
 const requiredProfileFields = ['name', 'licenseNumber', 'nationalId', 'activityType', 'address'];
 const optionalTextFields = ['fax', 'email', 'website', 'description', 'ceoName'];
 const profileFields = [...requiredProfileFields, ...optionalTextFields, 'employees'];
@@ -87,6 +96,7 @@ const emptyForm = {
   address: '',
   phoneNumbers: [''],
   landlines: [''],
+  tenantPhones: [''],
   ceoName: '',
   ceoPhones: [''],
   fax: '',
@@ -127,6 +137,7 @@ const phonePayload = (form) => {
     phoneNumber: phoneNumbers[0],
     phoneNumbers,
     landlines: cleanPhoneList(form.landlines),
+    tenantPhones: cleanPhoneList(form.tenantPhones),
     ceoPhones: cleanPhoneList(form.ceoPhones),
   };
 };
@@ -145,6 +156,7 @@ const toForm = (factory) => ({
   }), { ...emptyForm }),
   phoneNumbers: phoneRows(factory?.phoneNumbers, factory?.phoneNumber, factory?.phoneNumber2),
   landlines: phoneRows(factory?.landlines, factory?.landline),
+  tenantPhones: phoneRows(factory?.tenantPhones),
   ceoPhones: phoneRows(factory?.ceoPhones),
 });
 
@@ -161,9 +173,9 @@ const DetailRow = ({ label, children, ltr = false }) => (
   </div>
 );
 
-const FormSelect = ({ label, value, onChange, options, isDisabled = false, placeholder }) => (
+const FormSelect = ({ label, value, onChange, options, isDisabled = false, placeholder, required = false }) => (
   <div className="flex flex-col gap-1">
-    <Label className="text-xs font-medium text-foreground-600">{label}</Label>
+    <Label className="text-xs font-medium text-foreground-600">{label}{required && <span className="text-danger"> *</span>}</Label>
     <Select
       value={value}
       onChange={(key) => onChange(key == null ? '' : String(key))}
@@ -193,30 +205,41 @@ const FactoryFormFields = ({ form, setForm, editing, parks, owners, disabled }) 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div className="flex flex-col gap-1">
-        <label htmlFor={fieldId('name')} className="text-xs font-medium text-foreground-600">نام واحد صنعتی</label>
+        <label htmlFor={fieldId('name')} className="text-xs font-medium text-foreground-600">نام واحد صنعتی<span className="text-danger"> *</span></label>
         <Input id={fieldId('name')} value={form.name} onChange={(e) => setField('name', e.target.value)} disabled={disabled} maxLength={160} variant="primary" className="rounded-xl" />
       </div>
       <div className="flex flex-col gap-1">
-        <label htmlFor={fieldId('licenseNumber')} className="text-xs font-medium text-foreground-600">شماره قرارداد</label>
+        <label htmlFor={fieldId('licenseNumber')} className="text-xs font-medium text-foreground-600">شماره قرارداد / مجوز<span className="text-danger"> *</span></label>
         <Input id={fieldId('licenseNumber')} value={form.licenseNumber} onChange={(e) => setField('licenseNumber', e.target.value)} disabled={disabled} maxLength={80} variant="primary" className="rounded-xl" />
       </div>
       <div className="flex flex-col gap-1">
-        <label htmlFor={fieldId('nationalId')} className="text-xs font-medium text-foreground-600">شناسه ملی</label>
+        <label htmlFor={fieldId('nationalId')} className="text-xs font-medium text-foreground-600">شناسه / شماره ملی<span className="text-danger"> *</span></label>
         <Input id={fieldId('nationalId')} value={form.nationalId} onChange={(e) => setField('nationalId', e.target.value)} disabled={disabled} maxLength={11} variant="primary" dir="ltr" className="rounded-xl" />
       </div>
       <div className="flex flex-col gap-1">
-        <label htmlFor={fieldId('activityType')} className="text-xs font-medium text-foreground-600">نوع فعالیت</label>
+        <label htmlFor={fieldId('activityType')} className="text-xs font-medium text-foreground-600">نوع فعالیت<span className="text-danger"> *</span></label>
         <Input id={fieldId('activityType')} value={form.activityType} onChange={(e) => setField('activityType', e.target.value)} disabled={disabled} maxLength={120} variant="primary" className="rounded-xl" />
       </div>
       <div className="sm:col-span-2">
         <PhoneListInput
           id={fieldId('phoneNumber')}
-          label="شماره‌های تماس (موبایل)"
+          label="تلفن همراه"
           required
           values={form.phoneNumbers}
           onChange={(values) => setField('phoneNumbers', values)}
-          addLabel="افزودن شماره تماس"
-          hint="پیامک‌های برگ خروج به همه شماره‌های موبایل این فهرست ارسال می‌شود."
+          addLabel="افزودن تلفن همراه"
+          hint="پیامک‌های برگ خروج به همه شماره‌های این فهرست ارسال می‌شود."
+          disabled={disabled}
+        />
+      </div>
+      <div className="sm:col-span-2">
+        <PhoneListInput
+          id={fieldId('tenantPhones')}
+          label="تلفن همراه مستاجر"
+          values={form.tenantPhones}
+          onChange={(values) => setField('tenantPhones', values)}
+          addLabel="افزودن تلفن همراه مستاجر"
+          hint="اختیاری"
           disabled={disabled}
         />
       </div>
@@ -278,27 +301,36 @@ const FactoryFormFields = ({ form, setForm, editing, parks, owners, disabled }) 
         <Input id={fieldId('employees')} type="number" value={form.employees} onChange={(e) => setField('employees', e.target.value)} disabled={disabled} variant="primary" className="rounded-xl" />
       </div>
       {!editing && (
-        <FormSelect
+        <SearchablePicker
           label="شهرک صنعتی"
+          required
           value={form.parkId}
           onChange={(value) => setField('parkId', String(value || ''))}
-          options={parks.map((park) => ({ value: park.id, label: park.name }))}
-          isDisabled={disabled}
+          options={parks.map((park) => ({ value: park.id, label: park.name, hint: park.city || undefined }))}
+          disabled={disabled}
           placeholder="انتخاب شهرک..."
+          searchPlaceholder="جستجوی شهرک..."
+          testId="factory-park-picker"
         />
       )}
       {!editing && (
-        <FormSelect
+        <SearchablePicker
           label="مالک / مدیر واحد"
           value={form.managerId}
           onChange={(value) => setField('managerId', String(value || ''))}
-          options={owners.map((owner) => ({ value: owner.id, label: owner.name || owner.phoneNumber }))}
-          isDisabled={disabled}
-          placeholder="انتخاب مالک / مدیر..."
+          options={[
+            { value: '', label: 'بدون انتخاب', hint: 'حساب مالک با تلفن همراه اول ساخته یا پیدا می‌شود' },
+            ...owners.map((owner) => ({ value: owner.id, label: owner.name || owner.phoneNumber, hint: owner.name ? owner.phoneNumber : undefined, keywords: [owner.phoneNumber].filter(Boolean) })),
+          ]}
+          disabled={disabled}
+          placeholder="اختیاری"
+          searchPlaceholder="جستجوی نام یا شماره..."
+          helper="اگر انتخاب نشود، حساب مالک با «تلفن همراه» اول ساخته یا پیدا می‌شود."
+          testId="factory-owner-picker"
         />
       )}
       <div className="sm:col-span-2 flex flex-col gap-1">
-        <label htmlFor={fieldId('address')} className="text-xs font-medium text-foreground-600">نشانی</label>
+        <label htmlFor={fieldId('address')} className="text-xs font-medium text-foreground-600">نشانی<span className="text-danger"> *</span></label>
         <TextArea
           id={fieldId('address')}
           rows={2}
@@ -515,13 +547,14 @@ const ManageFactoriesPage = () => {
     event.preventDefault();
     if (!online || mutationLockRef.current) return;
     const missingRequired = requiredCreateFields
-      .filter((field) => !editing || !['parkId', 'managerId'].includes(field))
-      .some((field) => !String(form[field] || '').trim());
-    if (missingRequired) {
-      showNotification('لطفاً همه فیلدهای الزامی را تکمیل کنید.', 'error');
+      .filter((field) => !editing || field !== 'parkId')
+      .filter((field) => !String(form[field] || '').trim());
+    if (missingRequired.length) {
+      showNotification(`لطفاً این فیلدها را تکمیل کنید: ${missingRequired.map((field) => REQUIRED_FIELD_LABELS[field]).join('، ')}`, 'error');
       return;
     }
-    const phoneProblem = phoneListProblem(form.phoneNumbers, { required: true, label: 'شماره تماس' })
+    const phoneProblem = phoneListProblem(form.phoneNumbers, { required: true, label: 'تلفن همراه' })
+      || phoneListProblem(form.tenantPhones, { label: 'تلفن همراه مستاجر' })
       || phoneListProblem(form.landlines, { label: 'تلفن ثابت' })
       || phoneListProblem(form.ceoPhones, { label: 'شماره مدیر عامل' });
     if (phoneProblem) {
@@ -888,13 +921,14 @@ const ManageFactoriesPage = () => {
                       </Alert>
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-default-50 dark:bg-default-100/30">
-                      <DetailRow label="شماره قرارداد">{detailQuery.data.licenseNumber}</DetailRow>
-                      <DetailRow label="شناسه ملی">{detailQuery.data.nationalId}</DetailRow>
+                      <DetailRow label="شماره قرارداد / مجوز">{detailQuery.data.licenseNumber}</DetailRow>
+                      <DetailRow label="شناسه / شماره ملی">{detailQuery.data.nationalId}</DetailRow>
                       <DetailRow label="نوع فعالیت">{detailQuery.data.activityType}</DetailRow>
                       <DetailRow label="تعداد کارکنان">{detailQuery.data.employees === 0 ? '۰' : detailQuery.data.employees}</DetailRow>
                       <DetailRow label="شهرک صنعتی">{detailQuery.data.park?.name}</DetailRow>
                       <DetailRow label="مالک / مدیر">{detailQuery.data.manager?.name || detailQuery.data.owner?.name}</DetailRow>
-                      <DetailRow label="شماره‌های تماس"><PhoneLinks phones={allPhones(detailQuery.data.phoneNumbers, detailQuery.data.phoneNumber, detailQuery.data.phoneNumber2)} /></DetailRow>
+                      <DetailRow label="تلفن همراه"><PhoneLinks phones={allPhones(detailQuery.data.phoneNumbers, detailQuery.data.phoneNumber, detailQuery.data.phoneNumber2)} /></DetailRow>
+                      <DetailRow label="تلفن همراه مستاجر"><PhoneLinks phones={allPhones(detailQuery.data.tenantPhones)} /></DetailRow>
                       <DetailRow label="تلفن‌های ثابت"><PhoneLinks phones={allPhones(detailQuery.data.landlines, detailQuery.data.landline)} /></DetailRow>
                       <DetailRow label="مدیر عامل">{detailQuery.data.ceoName}</DetailRow>
                       <DetailRow label="شماره‌های مدیر عامل"><PhoneLinks phones={allPhones(detailQuery.data.ceoPhones)} /></DetailRow>
@@ -943,11 +977,11 @@ const ManageFactoriesPage = () => {
                       </AlertContent>
                     </Alert>
                   )}
-                  {!editing && !scopeQuery.isLoading && (parks.length === 0 || owners.length === 0) && (
+                  {!editing && !scopeQuery.isLoading && parks.length === 0 && (
                     <Alert status="warning">
                       <AlertContent>
                         <AlertTitle>هشدار</AlertTitle>
-                        <AlertDescription>شهرک یا مالک مجازی برای ثبت واحد جدید در محدوده شما وجود ندارد.</AlertDescription>
+                        <AlertDescription>شهرک فعالی برای ثبت واحد جدید در محدوده شما وجود ندارد.</AlertDescription>
                       </AlertContent>
                     </Alert>
                   )}

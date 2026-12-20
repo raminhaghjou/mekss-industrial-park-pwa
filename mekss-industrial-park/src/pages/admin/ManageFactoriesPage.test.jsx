@@ -126,11 +126,17 @@ const setValue = async (element, value) => {
 const choose = async (label, option) => {
   const labelElement = [...document.querySelectorAll('label')].filter((element) => element.textContent?.replace(/[\s*]+$/, '').trim() === label).at(-1);
   const select = labelElement?.htmlFor ? document.getElementById(labelElement.htmlFor) : labelElement?.closest('button') || labelElement?.parentElement?.querySelector('button');
-  if (select) {
-    await act(async () => select.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  // Touch-friendly pickers: a text label followed by a trigger button that opens a sheet.
+  const pickerTrigger = [...document.querySelectorAll('button[aria-haspopup="dialog"]')]
+    .find((element) => element.previousElementSibling?.textContent?.replace(/[\s*]+$/, '').trim() === label);
+  const trigger = select || pickerTrigger;
+  if (trigger) {
+    await act(async () => trigger.dispatchEvent(new MouseEvent('click', { bubbles: true })));
     await flush();
   }
-  const item = [...document.querySelectorAll('[role="option"], li')].find((element) => element.textContent?.trim() === option);
+  const pickerOption = [...document.querySelectorAll('[role="option"] button')]
+    .find((element) => element.querySelector('.truncate')?.textContent?.trim() === option);
+  const item = pickerOption || [...document.querySelectorAll('[role="option"], li')].find((element) => element.textContent?.trim() === option);
   if (item) await click(item);
 };
 const typeReason = async (value) => {
@@ -180,7 +186,7 @@ describe('ManageFactoriesPage', () => {
     expect(mocks.getManagedFactories).toHaveBeenCalledWith({ page: 1, pageSize: 12 });
     await click(button('جزئیات'));
     await waitFor(() => expect(mocks.getManagedFactory).toHaveBeenCalledWith('factory-1'));
-    expect(document.body.textContent).toContain('شناسه ملی');
+    expect(document.body.textContent).toContain('شناسه / شماره ملی');
     expect(document.body.textContent).toContain('factory@example.com');
   });
 
@@ -304,10 +310,11 @@ describe('ManageFactoriesPage', () => {
     await click(button('ثبت واحد جدید'));
     const values = {
       'نام واحد صنعتی': 'واحد جدید',
-      'شماره قرارداد': 'NEW-LIC',
-      'شناسه ملی': '0987654321',
+      'شماره قرارداد / مجوز': 'NEW-LIC',
+      'شناسه / شماره ملی': '0987654321',
       'نوع فعالیت': 'بسته‌بندی',
-      'شماره‌های تماس (موبایل)': '09123333333',
+      'تلفن همراه': '09123333333',
+      'تلفن همراه مستاجر': '09125555555',
       'تلفن‌های ثابت': '02111111111',
       'نمابر': '02122222222',
       'ایمیل': 'new@example.com',
@@ -318,8 +325,8 @@ describe('ManageFactoriesPage', () => {
     };
     for (const [label, value] of Object.entries(values)) await setValue(field(label), value);
     // «+» adds a second number box.
-    await click(button('افزودن شماره تماس'));
-    await setValue(field('شماره‌های تماس (موبایل) — ۲'), '۰۹۱۲۴۴۴۴۴۴۴');
+    await click(button('افزودن تلفن همراه'));
+    await setValue(field('تلفن همراه — ۲'), '۰۹۱۲۴۴۴۴۴۴۴');
     await choose('شهرک صنعتی', 'شهرک آزمون');
     await choose('مالک / مدیر واحد', 'مالک آزمون');
     await click(button('ثبت واحد صنعتی'));
@@ -327,7 +334,7 @@ describe('ManageFactoriesPage', () => {
     expect(mocks.createFactory).toHaveBeenCalledWith({
       name: 'واحد جدید', licenseNumber: 'NEW-LIC', nationalId: '0987654321', activityType: 'بسته‌بندی',
       address: 'نشانی واحد جدید', phoneNumber: '09123333333', phoneNumbers: ['09123333333', '09124444444'],
-      landlines: ['02111111111'], ceoPhones: [], fax: '02122222222', email: 'new@example.com', website: 'https://new.example.com',
+      landlines: ['02111111111'], tenantPhones: ['09125555555'], ceoPhones: [], fax: '02122222222', email: 'new@example.com', website: 'https://new.example.com',
       description: 'توضیحات جدید', employees: 18, parkId: 'park-1', managerId: 'owner-1',
     });
 
@@ -352,6 +359,7 @@ describe('ManageFactoriesPage', () => {
       phoneNumber: pendingFactory.phoneNumber,
       phoneNumbers: [pendingFactory.phoneNumber, pendingFactory.phoneNumber2],
       landlines: [pendingFactory.landline],
+      tenantPhones: [],
       ceoPhones: [],
       ceoName: null,
       fax: pendingFactory.fax,

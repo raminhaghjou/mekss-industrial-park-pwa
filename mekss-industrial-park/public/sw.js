@@ -1,4 +1,4 @@
-const CACHE_NAME = 'karoum-static-v8';
+const CACHE_NAME = 'karoum-static-v9';
 /** Large, rarely changing OCR runtime + models: runtime-cached on first use, kept across app releases. */
 const MODEL_CACHE = 'mekss-ocr-models-v1';
 const APP_SHELL = [

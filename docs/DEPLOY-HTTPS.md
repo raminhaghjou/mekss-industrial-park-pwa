@@ -111,6 +111,31 @@ docker inspect my_caddy --format '{{range .Mounts}}{{.Source}} -> {{.Destination
    `curl -k --resolve karum.ir:443:127.0.0.1 https://karum.ir/healthz` هم `ok`. سپس Cloudflare را روی
    **Full (strict)** بگذارید. برای به‌روزرسانی‌های بعدی هم از همین دو فایل compose استفاده کنید.
 
+## بدون Cloudflare: DNS هاست ایران و گواهی رایگان Let's Encrypt
+
+وقتی NS دامنه روی هاست ایران است (مثلاً `ns1.hostiran.net`)، ترافیک از Cloudflare رد نمی‌شود و گواهی Origin کلادفلر
+در مرورگر معتبر نیست. Caddy خودش گواهی رایگان Let's Encrypt می‌گیرد و تمدید می‌کند:
+
+1. در پنل DNS هاست ایران، رکورد `A` برای `karum.ir` و `www` (یا CNAME به `karum.ir`) را روی IP سرور بگذارید.
+   IP سرور: `curl -4 ifconfig.me` روی خود سرور.
+2. پورت‌های 80 و 443 سرور باید از اینترنت (از جمله خارج از ایران) باز باشند؛ Let's Encrypt از خارج بررسی می‌کند.
+3. در Caddyfile بلوک دامنه بدون خط `tls` باشد:
+   ```
+   karum.ir, www.karum.ir {
+   	reverse_proxy karoum-frontend:80
+   }
+   ```
+4. بارگذاری دوباره و دیدن نتیجه گرفتن گواهی:
+   ```bash
+   docker exec my_caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   docker exec my_caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+   docker logs --since 5m my_caddy 2>&1 | grep -iE "karum|certificate|acme|error"
+   ```
+   پیام `certificate obtained successfully` یعنی گواهی گرفته شد. اگر خطای `timeout` یا `connection refused` آمد،
+   IP رکورد `A` یا باز بودن پورت‌ها (فایروال سرور و دیتاسنتر) را بررسی کنید.
+5. اگر دسترسی بین‌الملل سرور محدود است و Let's Encrypt کار نکرد، یک گواهی SSL معتبر (مثلاً از همان هاست ایران) بگیرید
+   و مثل بخش قبل با `tls /مسیر/cert.pem /مسیر/key.pem` به Caddy بدهید.
+
 ## اولین ورود: ساخت سوپر ادمین
 
 سرویس `migrate` بعد از migrationها `prisma/bootstrap.ts` را اجرا می‌کند که فقط در اولین اجرا سوپر ادمین

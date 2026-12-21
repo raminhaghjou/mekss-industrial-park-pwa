@@ -67,7 +67,11 @@ describe('management DTO validation', () => {
     await expect(validate(CreateBannerDto, { ...base, linkUrl: 'https://example.com/page' })).resolves.toMatchObject({ linkUrl: 'https://example.com/page' });
     await expect(validate(CreateBannerDto, { ...base, linkUrl: '/advertisements' })).resolves.toMatchObject({ linkUrl: '/advertisements' });
     await expect(validate(CreateBannerDto, { ...base, linkUrl: '' })).resolves.toMatchObject({ linkUrl: null });
-    for (const linkUrl of ['javascript:alert(1)', 'http://example.com', '//evil.example', 'data:text/html,x']) {
+    // Phone keyboards: invisible direction marks, "Https", http:// and a bare domain are cleaned up.
+    await expect(validate(CreateBannerDto, { ...base, linkUrl: '\u200fHttps://rafixai.com/' })).resolves.toMatchObject({ linkUrl: 'https://rafixai.com/' });
+    await expect(validate(CreateBannerDto, { ...base, linkUrl: 'http://example.com' })).resolves.toMatchObject({ linkUrl: 'https://example.com' });
+    await expect(validate(CreateBannerDto, { ...base, linkUrl: 'rafixai.com' })).resolves.toMatchObject({ linkUrl: 'https://rafixai.com' });
+    for (const linkUrl of ['javascript:alert(1)', 'ftp://example.com', '//evil.example', 'data:text/html,x', 'https://bad host.com']) {
       await expect(validate(CreateBannerDto, { ...base, linkUrl })).rejects.toBeInstanceOf(BadRequestException);
     }
   });

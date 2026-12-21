@@ -105,8 +105,8 @@ export const AssemblyDetailView = ({ assemblyId, onHall = null }) => {
   return (
     <div className="flex flex-col gap-4">
       <Header data={data} onHall={onHall} />
-      <BallotPanel assemblyId={assemblyId} portal={portal} />
       <BannerCarousel placement="ASSEMBLY_HALL" parkId={data.assembly?.parkId} />
+      <BallotPanel assemblyId={assemblyId} portal={portal} />
       <div className="flex items-center gap-2 overflow-x-auto pb-1" aria-label="بخش‌های پرونده">
         {TABS.map((item) => (
           <Button key={item.id} size="sm" variant={active === item.id ? 'primary' : 'tertiary'} className="shrink-0" onPress={() => setTab(item.id)}>

@@ -518,12 +518,23 @@ export class ResolveEmergencyDto {
 
 // Backslashes are rejected: browsers treat `/\host` like `//host` (off-site).
 const bannerLink = /^(https:\/\/[^\s<>"'\\]+|\/(?![/\\])[^\s<>"'\\]*)$/;
+/** Same clean-up as the panel: invisible direction marks, "Https", http:// and bare domains. */
+const normalizeBannerLink = ({ value }: TransformFnParams) => {
+  if (value === null || value === undefined) return value;
+  if (typeof value !== 'string') return value;
+  let link = value.replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim();
+  if (!link) return null;
+  link = link.replace(/^[a-z]+:\/\//i, (scheme) => scheme.toLowerCase());
+  if (link.startsWith('http://')) link = `https://${link.slice(7)}`;
+  if (!link.startsWith('https://') && !link.startsWith('/') && /^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(link)) link = `https://${link}`;
+  return link;
+};
 
 export class CreateBannerDto {
   @Transform(trimString) @IsString() @Length(2, 120) title!: string;
   @IsString() @Matches(opaqueId) desktopImageId!: string;
   @IsString() @Matches(opaqueId) mobileImageId!: string;
-  @Transform(trimNullableString) @IsOptional() @IsString() @MaxLength(500)
+  @Transform(normalizeBannerLink) @IsOptional() @IsString() @MaxLength(500)
   @Matches(bannerLink, { message: 'لینک باید با https:// یا / شروع شود' }) linkUrl?: string | null;
   @IsOptional() @IsBoolean() openInNewTab?: boolean;
   @IsOptional() @IsBoolean() isActive?: boolean;
@@ -539,7 +550,7 @@ export class UpdateBannerDto {
   @Transform(trimString) @ValidateIf((_, v) => v !== undefined) @IsString() @Length(2, 120) title?: string;
   @ValidateIf((_, v) => v !== undefined) @IsString() @Matches(opaqueId) desktopImageId?: string;
   @ValidateIf((_, v) => v !== undefined) @IsString() @Matches(opaqueId) mobileImageId?: string;
-  @Transform(trimNullableString) @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(500)
+  @Transform(normalizeBannerLink) @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(500)
   @Matches(bannerLink, { message: 'لینک باید با https:// یا / شروع شود' }) linkUrl?: string | null;
   @ValidateIf((_, v) => v !== undefined) @IsBoolean() openInNewTab?: boolean;
   @ValidateIf((_, v) => v !== undefined) @IsBoolean() isActive?: boolean;

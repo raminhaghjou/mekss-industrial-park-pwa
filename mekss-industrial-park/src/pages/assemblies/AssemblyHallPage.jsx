@@ -22,7 +22,10 @@ const AssemblyHallPage = () => {
   if (error || !data) return <p className="p-8 text-center text-danger">{getErrorMessage(error, 'نمایش سالن در دسترس نیست')}</p>;
   const sessionLabel = data.sessionStatus ? SESSION_STATUS[data.sessionStatus] : ASSEMBLY_STATUS[data.status]?.label;
   return (
-    <div className="flex min-h-[80vh] flex-col items-center justify-center gap-6 p-6 text-center">
+    <div className="flex min-h-[80vh] flex-col items-center justify-start gap-6 p-6 text-center">
+      <div className="w-full max-w-4xl">
+        <BannerCarousel placement="ASSEMBLY_HALL" parkId={data.parkId} />
+      </div>
       <h1 className="text-3xl font-bold sm:text-5xl">{data.title}</h1>
       <p className="text-lg text-foreground-500 sm:text-2xl">{data.typeTitle} — {data.callTitle}{data.sessionSequence > 1 ? ` — جلسه ${faDigits(data.sessionSequence)}` : ''}</p>
       <p className="rounded-2xl bg-default-100 px-6 py-3 text-xl font-semibold sm:text-3xl dark:bg-white/10">{sessionLabel}</p>
@@ -43,9 +46,6 @@ const AssemblyHallPage = () => {
           رأی‌گیری دور {faDigits(data.ballot.roundNo)}: {data.ballot.status === 'OPEN' ? `باز تا ${faDateTime(data.ballot.deadlineAt)}` : 'معلق'}
         </p>
       )}
-      <div className="w-full max-w-4xl">
-        <BannerCarousel placement="ASSEMBLY_HALL" parkId={data.parkId} />
-      </div>
     </div>
   );
 };

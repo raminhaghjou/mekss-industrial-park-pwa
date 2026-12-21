@@ -20,7 +20,7 @@ import {
   AlertDescription,
 } from '@heroui/react';
 import { Edit2, Image as ImageIcon, Plus, Trash2, Upload } from 'lucide-react';
-import { bannerApi, isAllowedBannerLink } from '../../services/api/banner.api';
+import { bannerApi, isAllowedBannerLink, normalizeBannerLink } from '../../services/api/banner.api';
 import { filesApi } from '../../services/api/files.api';
 import { parkApi } from '../../services/api/park.api';
 import { useNotification } from '../../providers/NotificationProvider';
@@ -291,9 +291,9 @@ const ManageBannersPage = () => {
       fail(`${missing} بارگذاری نشده است؛ برای هر بنر هر دو تصویر الزامی است.`);
       return;
     }
-    const linkUrl = form.linkUrl.trim();
+    const linkUrl = normalizeBannerLink(form.linkUrl);
     if (!isAllowedBannerLink(linkUrl)) {
-      fail('لینک باید با https:// یا / (مسیر داخلی سامانه) شروع شود.');
+      fail(`لینک «${linkUrl}» معتبر نیست؛ باید با https:// یا / (مسیر داخلی سامانه) شروع شود و فاصله نداشته باشد.`);
       return;
     }
     const sortOrder = Number(form.sortOrder || 0);
@@ -433,6 +433,12 @@ const ManageBannersPage = () => {
                       dir="ltr"
                       placeholder="https://example.com یا /ads"
                       onChange={(e) => set({ linkUrl: e.target.value })}
+                      onBlur={() => set({ linkUrl: normalizeBannerLink(form.linkUrl) })}
+                      type="url"
+                      inputMode="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       variant="primary"
                       className="rounded-xl"
                     />

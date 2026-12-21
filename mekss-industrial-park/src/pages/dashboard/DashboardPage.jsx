@@ -337,6 +337,8 @@ export const DashboardPage = () => {
         )}
       </header>
 
+      {!searching && <BannerCarousel />}
+
       <section aria-labelledby="dashboard-stats-title" className="flex flex-col gap-2.5">
         <div className="flex items-center px-1">
           <h2 id="dashboard-stats-title" className="flex items-center gap-2 text-[15px] font-bold tracking-tight text-foreground">
@@ -447,8 +449,6 @@ export const DashboardPage = () => {
 
       {!searching && (
         <>
-          <BannerCarousel />
-
           {showAds && <HomeFeedSlider items={feedItems} />}
 
           {user?.role === 'SUPER_ADMIN' && <GatePassWalletSettingCard />}

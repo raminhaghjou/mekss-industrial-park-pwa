@@ -305,3 +305,36 @@
   animation: tileIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
+
+/*
+ * Popups on phones: the dialog never grows past the visible screen. Header, footer (buttons) and
+ * any error message keep their place, and only the body scrolls. Many forms wrap the dialog's
+ * header/body/footer in a <form>, so it joins the same column layout.
+ */
+.modal__dialog {
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 2rem);
+  min-height: 0;
+}
+.modal__dialog > form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+}
+.modal__dialog .modal__header,
+.modal__dialog .modal__footer,
+.modal__dialog > form > [role='alert'],
+.modal__dialog > form > .alert {
+  flex-shrink: 0;
+}
+.modal__dialog .modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.modal__dialog .modal__footer {
+  flex-wrap: wrap;
+}

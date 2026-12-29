@@ -22,3 +22,21 @@ export const guildPositionLabels = {
   STAFF: 'کارمند',
   SERVICE_COMPANY_OFFICER: 'مسئول شرکت‌های خدماتی',
 };
+
+export const END_REASONS = {
+  TERM_ENDED: 'پایان دورهٔ مأموریت',
+  RESIGNED: 'استعفا',
+  DISMISSED: 'عزل',
+  DECEASED: 'فوت',
+  MISTAKE: 'ثبت اشتباه',
+  OTHER: 'سایر',
+};
+
+export const DOCUMENT_KINDS = {
+  ASSEMBLY_NOTICE: 'آگهی دعوت مجمع',
+  ASSEMBLY_MINUTES: 'صورتجلسهٔ مجمع عمومی',
+  BOARD_MINUTES: 'صورتجلسهٔ هیات مدیره',
+  FINANCIAL_STATEMENT: 'صورت‌های مالی',
+  INSPECTOR_REPORT: 'گزارش بازرس (حسابرس)',
+  OTHER: 'سایر اسناد',
+};

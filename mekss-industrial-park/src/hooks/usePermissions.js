@@ -10,12 +10,14 @@ export const usePermissions = () => {
   const { user } = useAuth();
   const { data } = useQuery({
     queryKey: ['me', 'permissions', user?.id],
-    queryFn: () => permissionsApi.mine().then((res) => res.data?.permissions),
+    queryFn: () => permissionsApi.mine().then((res) => res.data ?? null),
     enabled: Boolean(user),
   });
-  const granted = Array.isArray(data) ? data : null;
+  const granted = Array.isArray(data?.permissions) ? data.permissions : null;
   return {
     permissions: granted,
+    /** Board or inspector seats this account signs in for. */
+    seats: data?.seats ?? [],
     can: (permission) => !permission || !granted || granted.includes(permission),
   };
 };

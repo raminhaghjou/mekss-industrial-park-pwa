@@ -48,6 +48,8 @@ import { factoryApi } from '../../services/api/factory.api';
 import { roleLabels as sharedRoleLabels } from '../../constants/persianLabels';
 import { useNotification } from '../../providers/NotificationProvider';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
+import { ImpactList } from '../../components/common/ImpactList';
+import { useImpact } from '../../hooks/useImpact';
 import { PasswordInput } from '../../components/common/PasswordInput';
 import { getErrorMessage } from '../../utils/apiError';
 import { ResponsiveTable } from '../../components/common/ResponsiveTable';
@@ -155,6 +157,20 @@ const ManageUsersPage = () => {
     onError: (err) => showNotification(getErrorMessage(err, 'بازنشانی رمز عبور ناموفق بود.'), 'error'),
   });
 
+  const [roleChange, setRoleChange] = React.useState(null);
+  const removalId = deleteTarget || forceDelete?.id;
+  const { impact, loading: impactLoading } = useImpact(['user', removalId], () => userApi.getDeletionImpact?.(removalId), Boolean(removalId));
+  const blocked = Boolean(impact?.items?.some((item) => item.effect === 'BLOCK'));
+
+  /** A change of role is shown with its consequences before it is saved. */
+  const saveUser = async (id, payload) => {
+    if (payload.role && payload.role !== editing.role) {
+      const preview = await Promise.resolve(userApi.getRoleImpact?.(id, payload.role)).then((res) => res?.data).catch(() => null);
+      if (preview?.items?.length) { setRoleChange({ id, payload, ...preview }); return; }
+    }
+    updateMutation.mutate({ id, payload });
+  };
+
   const startCreate = () => { setEditing(null); setForm(emptyForm); setOwnedFactories([]); setFormOpen(true); };
   const startEdit = (user) => {
     setEditing(user);
@@ -196,7 +212,7 @@ const ManageUsersPage = () => {
         ...(editing.role === 'GUILD' ? {} : { role, ...assignmentsFor(form) }),
         ...(mustTransfer ? { transferFactoriesToId: form.transferFactoriesToId } : {}),
       });
-      updateMutation.mutate({ id: editing.id, payload });
+      saveUser(editing.id, payload);
     } else {
       const assignments = Object.fromEntries(Object.entries(assignmentsFor(form)).filter(([, value]) => value && value.length));
       const payload = { phoneNumber: normalizeStaffPhone(phoneNumber), name: name.trim(), password, email, role, ...assignments };
@@ -340,7 +356,7 @@ const ManageUsersPage = () => {
                         required
                         disabled={Boolean(editing)}
                         placeholder="۰۹۱۲۳۴۵۶۷۸۹"
-                        value={form.phoneNumber}
+                        value={editing ? accountPhone(editing) : form.phoneNumber}
                         onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })}
                         variant="primary"
                         dir="ltr"
@@ -488,9 +504,12 @@ const ManageUsersPage = () => {
         confirmLabel="حذف"
         confirmColor="danger"
         loading={deleteMutation.isPending}
+        disabled={blocked}
         onConfirm={() => deleteMutation.mutate({ id: deleteTarget })}
         onClose={() => setDeleteTarget(null)}
-      />
+      >
+        <ImpactList items={impact?.items} loading={impactLoading} />
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={Boolean(forceDelete)}
@@ -499,9 +518,25 @@ const ManageUsersPage = () => {
         confirmLabel="حذف و بایگانی"
         confirmColor="danger"
         loading={deleteMutation.isPending}
+        disabled={blocked}
         onConfirm={() => deleteMutation.mutate({ id: forceDelete.id, force: true })}
         onClose={() => setForceDelete(null)}
-      />
+      >
+        <ImpactList items={impact?.items} loading={impactLoading} />
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(roleChange)}
+        title="تغییر نقش کاربر"
+        description={roleChange ? `نقش «${roleChange.name}» به «${roleLabels[roleChange.payload.role]}» تغییر کند؟` : ''}
+        confirmLabel="ثبت تغییر نقش"
+        loading={updateMutation.isPending}
+        disabled={roleChange?.allowed === false}
+        onConfirm={() => { updateMutation.mutate({ id: roleChange.id, payload: roleChange.payload }); setRoleChange(null); }}
+        onClose={() => setRoleChange(null)}
+      >
+        <ImpactList items={roleChange?.items} />
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={Boolean(resetTarget)}

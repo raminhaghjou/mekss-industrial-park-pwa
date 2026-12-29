@@ -1,4 +1,4 @@
-import { OfficerPosition } from '@prisma/client';
+import { OfficerEndReason, OfficerPosition, OrganizationDocumentKind } from '@prisma/client';
 
 /** orgKey of the guild association; a service company's orgKey is its park id. */
 export const GUILD_ORG_KEY = 'GUILD';
@@ -18,7 +18,7 @@ export const OFFICER_POSITION_LABELS: Record<OfficerPosition, string> = {
 };
 
 export const INSPECTOR_POSITIONS: readonly OfficerPosition[] = [OfficerPosition.INSPECTOR_MAIN, OfficerPosition.INSPECTOR_ALTERNATE];
-/** Seats that receive letters and therefore get an account. */
+/** Seats that receive letters; their holder must be given a sign-in. */
 export const CORRESPONDENT_POSITIONS: readonly OfficerPosition[] = [OfficerPosition.CEO, OfficerPosition.CHAIRMAN, ...INSPECTOR_POSITIONS];
 /** Seats only one person can hold at a time. */
 export const SINGLE_SEAT_POSITIONS: readonly OfficerPosition[] = [
@@ -37,3 +37,27 @@ export const isMobile = (value: string | null | undefined): value is string => /
 
 /** Midnight UTC today: a term ending today is still running. */
 export const startOfToday = (now = new Date()) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+
+/** Accounts opened for a seat or for the guild keep an internal placeholder instead of a mobile. */
+export const COMPANY_PHONE_PREFIX = 'company-';
+export const GUILD_PHONE_PREFIX = 'guild-';
+export const isPlaceholderPhone = (value: string | null | undefined) =>
+  Boolean(value) && (value!.startsWith(COMPANY_PHONE_PREFIX) || value!.startsWith(GUILD_PHONE_PREFIX));
+
+export const END_REASON_LABELS: Record<OfficerEndReason, string> = {
+  TERM_ENDED: 'پایان دورهٔ مأموریت',
+  RESIGNED: 'استعفا',
+  DISMISSED: 'عزل',
+  DECEASED: 'فوت',
+  MISTAKE: 'ثبت اشتباه',
+  OTHER: 'سایر',
+};
+
+export const DOCUMENT_KIND_LABELS: Record<OrganizationDocumentKind, string> = {
+  ASSEMBLY_NOTICE: 'آگهی دعوت مجمع',
+  ASSEMBLY_MINUTES: 'صورتجلسهٔ مجمع عمومی',
+  BOARD_MINUTES: 'صورتجلسهٔ هیات مدیره',
+  FINANCIAL_STATEMENT: 'صورت‌های مالی',
+  INSPECTOR_REPORT: 'گزارش بازرس (حسابرس)',
+  OTHER: 'سایر اسناد',
+};

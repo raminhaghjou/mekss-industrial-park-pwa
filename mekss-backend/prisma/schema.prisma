@@ -1859,12 +1859,16 @@ model OrganizationOfficer {
   position   OfficerPosition
   termStart  DateTime
   termEnd    DateTime
-  /// Account that receives letters addressed to this seat.
+  /// The seat's own sign-in, separate from the holder's personal or factory account.
   userId     String?
+  /// A seat is never deleted: ending it keeps who held it, when and why it ended.
+  endedAt     DateTime?
+  endReason   OfficerEndReason?
+  endNote     String?
+  endedByName String?
   createdAt  DateTime        @default(now())
   updatedAt  DateTime        @updatedAt
 
-  @@unique([orgKey, nationalId, position])
   @@index([orgKey, position])
   @@index([userId])
 }
@@ -1879,4 +1883,67 @@ model PermissionOverride {
   updatedById String?
 
   @@id([subjectType, subjectId, permission])
+}
+
+enum OfficerEndReason {
+  TERM_ENDED
+  RESIGNED
+  DISMISSED
+  DECEASED
+  MISTAKE
+  OTHER
+}
+
+enum OrganizationDocumentKind {
+  ASSEMBLY_NOTICE
+  ASSEMBLY_MINUTES
+  BOARD_MINUTES
+  FINANCIAL_STATEMENT
+  INSPECTOR_REPORT
+  OTHER
+}
+
+/// Append-only history of a service company or the guild.
+model OrganizationEvent {
+  id        String   @id @default(cuid())
+  orgKey    String
+  type      String
+  title     String
+  details   Json?
+  actorId   String?
+  actorName String
+  createdAt DateTime @default(now())
+
+  @@index([orgKey, createdAt])
+}
+
+/// Minutes, statements and inspector reports; kept for every year.
+model OrganizationDocument {
+  id             String                   @id @default(cuid())
+  orgKey         String
+  kind           OrganizationDocumentKind
+  title          String
+  fiscalYear     String?
+  fileId         String
+  uploadedById   String?
+  uploadedByName String
+  createdAt      DateTime                 @default(now())
+
+  @@index([orgKey, createdAt])
+}
+
+/// What a deleted record looked like, with everything that went with it.
+model ArchiveRecord {
+  id            String   @id @default(cuid())
+  entity        String
+  entityId      String
+  title         String
+  parkId        String?
+  summary       Json?
+  snapshot      Json
+  deletedById   String?
+  deletedByName String
+  deletedAt     DateTime @default(now())
+
+  @@index([entity, deletedAt])
 }

@@ -26,7 +26,8 @@ import {
 } from './invoice-billing';
 import { buildImportTemplate, ImportTarget, parseImportWorkbook } from './invoice-import';
 import { PrismaService } from './prisma.service';
-import { CORRESPONDENT_POSITIONS, GUILD_PRESIDENT_ADDRESSEE, isMobile, OFFICER_POSITION_LABELS, serviceCompanyName, startOfToday } from './organization';
+import { CORRESPONDENT_POSITIONS, GUILD_PRESIDENT_ADDRESSEE, isMobile, OFFICER_POSITION_LABELS, serviceCompanyName, COMPANY_PHONE_PREFIX, isPlaceholderPhone } from './organization';
+import { archiveAccount, archiveFactory } from './archive';
 import { currentCorrelationId } from './request-context';
 import { SmsGateway } from './sms.gateway';
 import { EffectivePayment, PlatformSettingsService } from './platform-settings.service';
@@ -267,6 +268,9 @@ const PARK_STAFF_USER_SELECT = Prisma.validator<Prisma.UserSelect>()({
   updatedAt: true,
 });
 
+export type ImpactItem = { effect: 'DELETE' | 'REMOVE' | 'TRANSFER' | 'KEEP' | 'BLOCK'; label: string; count?: number; detail: string };
+export type DeletionImpact = { name: string; allowed: boolean; needsForce: boolean; items: ImpactItem[] };
+
 @Injectable()
 export class ManagementService {
   private readonly logger = new Logger(ManagementService.name);
@@ -392,6 +396,9 @@ export class ManagementService {
       }
 
       if (existing.deletedAt) throw new NotFoundException('User not found');
+      if (finalRole !== existing.role && existing.phoneNumber?.startsWith(COMPANY_PHONE_PREFIX)) {
+        throw new ConflictException('نقش این حساب از سمت آن در شرکت خدماتی تعیین می‌شود؛ سمت را در صفحهٔ «شرکت خدماتی» تغییر دهید.');
+      }
       if (finalRole !== existing.role && (finalRole === Role.GUILD || existing.role === Role.GUILD)) {
         throw new ConflictException('کاربران انجمن صنفی فقط از بخش «انجمن صنفی» مدیریت می‌شوند.');
       }
@@ -546,6 +553,7 @@ export class ManagementService {
         if (this.isActiveApprovedSuperAdmin(target)) await this.assertAnotherActiveSuperAdmin(tx, id);
         const blockers = await this.userDeleteBlockers(tx, id);
         if (!blockers.length) {
+          await archiveAccount(tx, actor, id);
           await this.detachAccount(tx, id);
           await tx.user.delete({ where: { id } });
           return { result: { id, deleted: true }, audit: { action: 'USER_DELETED' } };
@@ -555,6 +563,7 @@ export class ManagementService {
         if (owned.length) {
           throw new ConflictException(`این کاربر مدیر واحد ${owned.map((item) => `«${item.name}»`).join('، ')} است؛ ابتدا مدیر واحد را تغییر دهید یا واحد را حذف کنید.`);
         }
+        await archiveAccount(tx, actor, id);
         await this.archiveUser(tx, id);
         return { result: { id, deleted: true, archived: true }, audit: { action: 'USER_ARCHIVED', changes: { blockers, phoneNumber: target.phoneNumber, name: target.name } } };
       });
@@ -565,8 +574,9 @@ export class ManagementService {
   }
 
   /** Erases an account, or archives it when records still point at it. */
-  async removeAccount(userId: string): Promise<void> {
+  async removeAccount(userId: string, actor: AuthenticatedUser): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
+      await archiveAccount(tx, actor, userId);
       if ((await this.userDeleteBlockers(tx, userId)).length) await this.archiveUser(tx, userId);
       else {
         await this.detachAccount(tx, userId);
@@ -4799,7 +4809,7 @@ export class ManagementService {
     });
     await Promise.all(validRecipients.map(async (recipient) => {
       const mobile = recipient.contactPhone ?? recipient.phoneNumber;
-      if (mobile && !mobile.startsWith('deleted-') && !mobile.startsWith('guild-')) await this.safeSendSms(mobile, 'MESSAGE_RECEIVED', [subject]);
+      if (mobile && !mobile.startsWith('deleted-')) await this.safeSendSms(mobile, 'MESSAGE_RECEIVED', [subject]);
     }));
     return { sentCount: created.length, excludedCount };
   }
@@ -5019,7 +5029,7 @@ export class ManagementService {
       where: {
         orgKey: { in: parkIds },
         position: { in: [...CORRESPONDENT_POSITIONS] },
-        termEnd: { gte: startOfToday() },
+        endedAt: null,
         userId: { not: null },
       },
       orderBy: { position: 'asc' },
@@ -5042,7 +5052,7 @@ export class ManagementService {
   private async correspondentParkIds(actor: AuthenticatedUser): Promise<string[]> {
     if (actor.role === Role.COMPANY_OFFICER) {
       const officer = await this.prisma.user.findUnique({ where: { id: actor.id }, select: { employeeOfParkId: true } });
-      const seats = await this.prisma.organizationOfficer?.findMany({ where: { userId: actor.id }, select: { orgKey: true } }) ?? [];
+      const seats = await this.prisma.organizationOfficer?.findMany({ where: { userId: actor.id, endedAt: null }, select: { orgKey: true } }) ?? [];
       return [...new Set([officer?.employeeOfParkId, ...seats.map((seat) => seat.orgKey)].filter((id): id is string => Boolean(id)))];
     }
     return this.actorParkIds(actor);
@@ -5347,6 +5357,7 @@ export class ManagementService {
 
     const blockers = await this.userDeleteBlockers(this.prisma, userId);
     if (blockers.length) {
+      await archiveAccount(this.prisma, actor, userId);
       await this.archiveUser(this.prisma, userId);
       await this.audit.record({
         userId: actor.id,
@@ -5358,6 +5369,7 @@ export class ManagementService {
       return { id: userId, deleted: false, deactivated: true, blockers };
     }
     try {
+      await archiveAccount(this.prisma, actor, userId);
       await this.prisma.user.delete({ where: { id: userId } });
     } catch (error) {
       if (this.prismaErrorCode(error) === 'P2003') throw this.userDeleteConflict([]);
@@ -5518,6 +5530,7 @@ export class ManagementService {
     const blockers = await this.userDeleteBlockers(this.prisma, userId);
     if (blockers.length) {
       // Archive when a hard delete would orphan business records.
+      await archiveAccount(this.prisma, actor, userId);
       await this.archiveUser(this.prisma, userId);
       await this.audit.record({
         userId: actor.id,
@@ -5530,6 +5543,7 @@ export class ManagementService {
     }
 
     try {
+      await archiveAccount(this.prisma, actor, userId);
       await this.prisma.user.delete({ where: { id: userId } });
     } catch (error) {
       if (this.prismaErrorCode(error) === 'P2003') throw this.userDeleteConflict([]);
@@ -6266,6 +6280,10 @@ export class ManagementService {
    * Personal cascade data (notifications, favorites, sessions) never blocks deletion.
    */
   private async userDeleteBlockers(tx: Prisma.TransactionClient, userId: string): Promise<string[]> {
+    return (await this.userHistory(tx, userId)).map(([label]) => label);
+  }
+
+  private async userHistory(tx: Prisma.TransactionClient, userId: string): Promise<Array<[string, number]>> {
     const checks: Array<[string, Promise<number>]> = [
       ['واحد صنعتی تحت مدیریت', tx.factory.count({ where: { managerId: userId } })],
       ['شهرک تحت مدیریت', tx.industrialPark.count({ where: { managers: { some: { id: userId } } } })],
@@ -6285,7 +6303,128 @@ export class ManagementService {
       ['بازخورد', tx.feedback.count({ where: { senderId: userId } })],
     ];
     const counts = await Promise.all(checks.map(([, count]) => count));
-    return checks.filter((_check, index) => counts[index] > 0).map(([label]) => label);
+    return checks.map(([label], index): [string, number] => [label, counts[index]]).filter(([, count]) => count > 0);
+  }
+
+  /** What deleting this account changes, in the words of the people using the system. */
+  async userDeletionImpact(actor: AuthenticatedUser, id: string): Promise<DeletionImpact> {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        name: true, role: true, deletedAt: true,
+        managedFactories: { select: { name: true } },
+        managedParks: { select: { name: true } },
+        employeeOfFactory: { select: { name: true } },
+        employeeOfPark: { select: { name: true } },
+      },
+    });
+    if (!user || user.deletedAt) throw new NotFoundException('User not found');
+    const [history, seats, guardPosts] = await Promise.all([
+      this.userHistory(this.prisma, id),
+      this.prisma.organizationOfficer.findMany({ where: { userId: id, endedAt: null }, select: { position: true } }),
+      this.prisma.securityGuard.count({ where: { userId: id, isActive: true } }),
+    ]);
+    const items: ImpactItem[] = [{ effect: 'DELETE', label: 'حساب کاربری', detail: `ورود «${user.name}» به سامانه بسته می‌شود و شماره و نام کاربری آزاد می‌شود.` }];
+    const units = user.managedFactories.map((unit) => `«${unit.name}»`).join('، ');
+    if (units) items.push({ effect: 'BLOCK', label: 'واحدهای تحت مدیریت', count: user.managedFactories.length, detail: `ابتدا مدیر ${units} را عوض کنید.` });
+    if (user.managedParks.length) items.push({ effect: 'REMOVE', label: 'مدیریت شهرک', count: user.managedParks.length, detail: `${user.managedParks.map((park) => `«${park.name}»`).join('، ')} بدون این مدیر می‌ماند.` });
+    if (seats.length) items.push({ effect: 'REMOVE', label: 'سمت فعال', count: seats.length, detail: `${seats.map((seat) => OFFICER_POSITION_LABELS[seat.position]).join('، ')} بدون حساب ورود می‌ماند؛ نام او در سوابق باقی است.` });
+    const work = user.employeeOfFactory?.name ?? user.employeeOfPark?.name;
+    if (work) items.push({ effect: 'REMOVE', label: 'همکاری', detail: `از فهرست کارمندان «${work}» خارج می‌شود.` });
+    if (guardPosts) items.push({ effect: 'REMOVE', label: 'پست نگهبانی', detail: 'دیگر در نگهبانی شهرک تعریف نیست.' });
+    for (const [label, count] of history) {
+      if (label === 'واحد صنعتی تحت مدیریت' || label === 'شهرک تحت مدیریت') continue;
+      items.push({ effect: 'KEEP', label, count, detail: 'با نام او در سوابق می‌ماند.' });
+    }
+    return { name: user.name, allowed: !units && (!history.length || actor.role === Role.SUPER_ADMIN), needsForce: history.length > 0, items };
+  }
+
+  /** What moving this account to another role changes. */
+  async roleChangeImpact(id: string, role: string): Promise<DeletionImpact> {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        name: true, role: true, deletedAt: true, phoneNumber: true,
+        managedFactories: { select: { name: true } },
+        managedParks: { select: { name: true } },
+        employeeOfFactory: { select: { name: true } },
+        employeeOfPark: { select: { name: true } },
+      },
+    });
+    if (!user || user.deletedAt) throw new NotFoundException('User not found');
+    const items: ImpactItem[] = [];
+    let allowed = true;
+    if (role !== user.role) {
+      if (user.phoneNumber?.startsWith(COMPANY_PHONE_PREFIX)) {
+        allowed = false;
+        items.push({ effect: 'BLOCK', label: 'حساب سمت', detail: 'نقش این حساب از سمت آن در شرکت خدماتی تعیین می‌شود.' });
+      }
+      items.push({ effect: 'REMOVE', label: 'دسترسی‌های نقش فعلی', detail: `منوها و اختیارات «${user.name}» با نقش جدید جایگزین می‌شود.` });
+      if (role !== 'PARK_MANAGER' && user.managedParks.length) {
+        items.push({ effect: 'REMOVE', label: 'مدیریت شهرک', count: user.managedParks.length, detail: `${user.managedParks.map((park) => `«${park.name}»`).join('، ')} بدون این مدیر می‌ماند.` });
+      }
+      if (role !== 'FACTORY_OWNER' && user.managedFactories.length) {
+        items.push({ effect: 'TRANSFER', label: 'واحدهای صنعتی', count: user.managedFactories.length, detail: `${user.managedFactories.map((unit) => `«${unit.name}»`).join('، ')} با همهٔ سوابق به مدیر جدیدی که انتخاب می‌کنید منتقل می‌شود.` });
+      }
+      const work = user.employeeOfFactory?.name ?? (role === 'EMPLOYEE' || role === 'COMPANY_OFFICER' ? undefined : user.employeeOfPark?.name);
+      if (work && role !== 'EMPLOYEE') items.push({ effect: 'REMOVE', label: 'همکاری', detail: `از فهرست کارمندان «${work}» خارج می‌شود.` });
+      if (user.role === 'SECURITY_GUARD') items.push({ effect: 'REMOVE', label: 'پست نگهبانی', detail: 'دیگر در نگهبانی شهرک تعریف نیست.' });
+      items.push({ effect: 'KEEP', label: 'سوابق', detail: 'برگ‌ها، صورتحساب‌ها، نامه‌ها و درخواست‌های ثبت‌شده با نام او می‌ماند.' });
+    }
+    return { name: user.name, allowed, needsForce: false, items };
+  }
+
+  /** What deleting this unit changes. */
+  async factoryDeletionImpact(actor: AuthenticatedUser, id: string): Promise<DeletionImpact> {
+    const factory = await this.factoryRecord(actor, id, this.prisma);
+    const where = { factoryId: id };
+    const [gatePasses, invoices, unpaid, requests, announcements, staff, registered, topUps, detail] = await Promise.all([
+      this.prisma.gatePass.count({ where }),
+      this.prisma.invoice.count({ where }),
+      this.prisma.invoice.count({ where: { ...where, status: { notIn: ['PAID', 'CANCELLED'] } } }),
+      this.prisma.request.count({ where }),
+      this.prisma.announcement.count({ where }),
+      this.prisma.user.count({ where: { employeeOfFactoryId: id } }),
+      this.prisma.factoryEmployee.count({ where }),
+      this.prisma.walletTopUp.count({ where }),
+      this.prisma.factory.findUnique({ where: { id }, select: { gatePassWalletBalance: true, manager: { select: { name: true } } } }),
+    ]);
+    const balance = Number(detail?.gatePassWalletBalance || 0);
+    const items: ImpactItem[] = [{ effect: 'DELETE', label: 'واحد صنعتی', detail: `«${factory.name}» از فهرست واحدهای شهرک برداشته می‌شود.` }];
+    const removed: Array<[string, number, string]> = [
+      ['برگ خروج', gatePasses, 'از فهرست‌ها و نگهبانی حذف می‌شود.'],
+      ['صورتحساب', invoices, unpaid ? `${unpaid.toLocaleString('fa-IR')} مورد هنوز تسویه نشده است و دیگر پیگیری نمی‌شود.` : 'از گزارش‌های مالی جاری حذف می‌شود.'],
+      ['درخواست', requests, 'از کارتابل‌ها حذف می‌شود.'],
+      ['اطلاعیه', announcements, 'دیگر نمایش داده نمی‌شود.'],
+      ['حساب کارمند', staff, 'ورود کارمندان این واحد بسته می‌شود.'],
+      ['پرسنل ثبت‌شده', registered, 'از فهرست پرسنل حذف می‌شود.'],
+      ['تراکنش کیف پول', topUps, 'از گزارش کیف پول حذف می‌شود.'],
+    ];
+    for (const [label, count, detailText] of removed) if (count) items.push({ effect: 'DELETE', label, count, detail: detailText });
+    if (balance > 0) items.push({ effect: 'DELETE', label: 'موجودی کیف پول', detail: `${balance.toLocaleString('fa-IR')} ریال موجودی از بین می‌رود؛ پیش از حذف تسویه کنید.` });
+    items.push({ effect: 'KEEP', label: 'حساب مدیر واحد', detail: `حساب «${detail?.manager?.name ?? '—'}» باقی می‌ماند.` });
+    items.push({ effect: 'KEEP', label: 'بایگانی', detail: 'نسخه‌ای از واحد و همهٔ سوابق بالا در «بایگانی حذف‌شده‌ها» نگهداری می‌شود.' });
+    const history = [gatePasses, invoices, requests, announcements, staff, registered, topUps].some(Boolean) || balance > 0;
+    return { name: factory.name, allowed: !history || actor.role === Role.SUPER_ADMIN, needsForce: history, items };
+  }
+
+  async archiveRecords(input: { entity?: string; search?: string; page?: number }) {
+    const page = Math.max(1, Math.trunc(input.page || 1));
+    const where: Prisma.ArchiveRecordWhereInput = {
+      ...(input.entity ? { entity: input.entity } : {}),
+      ...(input.search ? { title: { contains: input.search, mode: 'insensitive' } } : {}),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.archiveRecord.findMany({
+        where,
+        select: { id: true, entity: true, title: true, summary: true, deletedByName: true, deletedAt: true },
+        orderBy: { deletedAt: 'desc' },
+        skip: (page - 1) * 20,
+        take: 20,
+      }),
+      this.prisma.archiveRecord.count({ where }),
+    ]);
+    return { items, total, page, pageSize: 20 };
   }
 
   private userDeleteConflict(blockers: string[]) {
@@ -6504,8 +6643,9 @@ export class ManagementService {
           const blockers = await this.factoryDeleteBlockers(tx, id);
           if (blockers.length) {
             if (!force || actor.role !== Role.SUPER_ADMIN) throw this.factoryDeleteConflict(blockers);
-            await this.purgeFactoryHistory(tx, id);
           }
+          await archiveFactory(tx, actor, id);
+          if (blockers.length) await this.purgeFactoryHistory(tx, id);
           await tx.factory.delete({ where: { id } });
         },
       );
@@ -6876,6 +7016,12 @@ export class ManagementService {
 
   /** Informational SMS: a delivery failure is logged and never breaks the action that triggered it. */
   private async safeSendSms(phoneNumber: string, key: SmsTemplateKey, args: ReadonlyArray<string | number | null | undefined>) {
+    // Seat and guild accounts carry a placeholder; their real mobile is the contact phone.
+    if (isPlaceholderPhone(phoneNumber)) {
+      const account = await this.prisma.user.findUnique({ where: { phoneNumber }, select: { contactPhone: true } });
+      if (!account?.contactPhone) return;
+      phoneNumber = account.contactPhone;
+    }
     try {
       await this.sms.sendTemplate(phoneNumber, key, args);
     } catch (error) {

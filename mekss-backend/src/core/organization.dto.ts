@@ -1,4 +1,4 @@
-import { GuildPosition, OfficerPosition, Role } from '@prisma/client';
+import { GuildPosition, OfficerEndReason, OfficerPosition, OrganizationDocumentKind, Role } from '@prisma/client';
 import { Transform, TransformFnParams, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -36,6 +36,21 @@ export class OfficerDto {
   @IsEnum(OfficerPosition) position!: OfficerPosition;
   @IsDateString() termStart!: string;
   @IsDateString() termEnd!: string;
+  /** Sign-in of the seat, separate from any personal account. */
+  @Transform(lowercase) @IsOptional() @Matches(usernamePattern, { message: 'نام کاربری فقط حروف کوچک انگلیسی، عدد و . _ - (۳ تا ۶۴ کاراکتر).' }) username?: string;
+  @IsOptional() @IsString() @Matches(strongPassword, { message: 'password must be 10-128 characters and contain letters and numbers' }) password?: string;
+}
+
+export class EndOfficerDto {
+  @IsEnum(OfficerEndReason) reason!: OfficerEndReason;
+  @Transform(trim) @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+
+export class OrganizationDocumentDto {
+  @IsEnum(OrganizationDocumentKind) kind!: OrganizationDocumentKind;
+  @Transform(trim) @IsString() @Length(2, 200) title!: string;
+  @Transform(trim) @IsOptional() @IsString() @MaxLength(20) fiscalYear?: string;
+  @Matches(opaqueId) fileId!: string;
 }
 
 export class OrganizationProfileDto {

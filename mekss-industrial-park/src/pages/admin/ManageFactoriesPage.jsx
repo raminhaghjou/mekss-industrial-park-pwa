@@ -51,6 +51,8 @@ import {
 import { factoryApi } from '../../services/api/factory.api';
 import { useNotification } from '../../providers/NotificationProvider';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
+import { ImpactList } from '../../components/common/ImpactList';
+import { useImpact } from '../../hooks/useImpact';
 import { getErrorMessage } from '../../utils/apiError';
 import { toAsciiDigits } from '../../utils/digits';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
@@ -516,6 +518,16 @@ const ManageFactoriesPage = () => {
   });
 
   const mutationPending = mutation.isPending || mutationLocked;
+  // The same preview serves the delete, the forced delete and the change of manager.
+  const impactTarget = deleteTarget || forceTarget || ownerTarget;
+  const { impact, loading: impactLoading } = useImpact(
+    ['factory', impactTarget?.id],
+    () => factoryApi.getDeletionImpact?.(impactTarget.id),
+    Boolean(impactTarget),
+  );
+  const movedWithOwner = (impact?.items || [])
+    .filter((item) => item.effect === 'DELETE' && item.count)
+    .map((item) => ({ effect: 'TRANSFER', label: item.label, count: item.count, detail: 'همراه واحد در اختیار مدیر جدید قرار می‌گیرد.' }));
   const runMutation = (/** @type {FactoryOperation} */ operation) => {
     if (!online || mutationLockRef.current) return;
     mutationLockRef.current = true;
@@ -1058,25 +1070,29 @@ const ManageFactoriesPage = () => {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="حذف واحد صنعتی"
-        description={deleteTarget ? `«${deleteTarget.name}» برای همیشه حذف شود؟ حذف فقط برای واحدی ممکن است که هیچ سابقه‌ای (برگ خروج، قبض، درخواست، کارمند یا موجودی کیف پول) ندارد؛ در غیر این صورت از «مسدودسازی» استفاده کنید.` : ''}
+        description={deleteTarget ? `«${deleteTarget.name}» برای همیشه حذف شود؟ اگر واحد سابقه داشته باشد، حذف فقط با تأیید دوبارهٔ مدیر سامانه انجام می‌شود؛ برای توقف موقت از «مسدودسازی» استفاده کنید.` : ''}
         confirmLabel="حذف دائمی"
         confirmColor="danger"
         loading={mutationPending}
         disabled={!online}
         onConfirm={() => { if (deleteTarget) runMutation({ type: 'delete', id: deleteTarget.id }); }}
         onClose={() => { if (!mutationPending) setDeleteTarget(null); }}
-      />
+      >
+        <ImpactList items={impact?.items} loading={impactLoading} />
+      </ConfirmDialog>
       <ConfirmDialog
         open={Boolean(forceTarget)}
         title="حذف کامل واحد همراه با سوابق"
-        description={forceTarget ? `${forceTarget.message} با ادامه، «${forceTarget.name}» همراه با برگ‌های خروج، قبض‌ها، درخواست‌ها، اطلاعیه‌ها و حساب کارمندانش برای همیشه حذف می‌شود و قابل بازگشت نیست.` : ''}
+        description={forceTarget ? `${forceTarget.message} با ادامه، «${forceTarget.name}» همراه با برگ‌های خروج، قبض‌ها، درخواست‌ها، اطلاعیه‌ها و حساب کارمندانش از سامانه حذف می‌شود؛ فقط یک نسخهٔ بایگانی باقی می‌ماند و بازگرداندن خودکار ندارد.` : ''}
         confirmLabel="حذف همه"
         confirmColor="danger"
         loading={mutationPending}
         disabled={!online}
         onConfirm={() => { if (forceTarget) runMutation({ type: 'delete', id: forceTarget.id, force: true }); }}
         onClose={() => { if (!mutationPending) setForceTarget(null); }}
-      />
+      >
+        <ImpactList items={impact?.items} loading={impactLoading} />
+      </ConfirmDialog>
       <ConfirmDialog
         open={Boolean(ownerTarget)}
         title="تغییر مالک / مدیر واحد"
@@ -1087,6 +1103,13 @@ const ManageFactoriesPage = () => {
         onConfirm={() => { if (ownerTarget && nextOwnerId) runMutation({ type: 'changeOwner', id: ownerTarget.id, managerId: nextOwnerId }); }}
         onClose={() => { if (!mutationPending) setOwnerTarget(null); }}
       >
+        {ownerTarget && impact && (
+          <ImpactList items={[
+            { effect: 'REMOVE', label: 'دسترسی مدیر فعلی', detail: `«${ownerTarget.manager?.name || '—'}» دیگر این واحد را نمی‌بیند و مدیریت نمی‌کند.` },
+            ...movedWithOwner,
+            { effect: 'KEEP', label: 'حساب مدیر فعلی', detail: 'حساب کاربری او حذف نمی‌شود.' },
+          ]} />
+        )}
         {ownerTarget && (
           owners.filter((owner) => owner.id !== ownerTarget.managerId).length === 0 ? (
             <p className="text-sm text-warning">کاربر «مالک واحد» تاییدشده دیگری در محدوده شما وجود ندارد؛ ابتدا حساب مالک جدید را ایجاد و تایید کنید.</p>

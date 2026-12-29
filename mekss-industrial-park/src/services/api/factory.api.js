@@ -21,6 +21,7 @@ export const factoryApi = {
   deleteFactory: (id, { force = false } = {}) => (force
     ? apiClient.delete(`/factories/${id}`, { params: { force: true } })
     : apiClient.delete(`/factories/${id}`)),
+  getDeletionImpact: (id) => apiClient.get(`/factories/${id}/deletion-impact`),
   getStaff: (id) => apiClient.get(`/factories/${id}/staff`),
   createStaff: (id, data) => apiClient.post(`/factories/${id}/staff`, data),
   updateStaff: (id, userId, data) => apiClient.patch(`/factories/${id}/staff/${userId}`, data),

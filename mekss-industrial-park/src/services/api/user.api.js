@@ -12,6 +12,8 @@ export const userApi = {
   deleteUser: (id, { force = false } = {}) => (force
     ? apiClient.delete(`/users/${id}`, { params: { force: true } })
     : apiClient.delete(`/users/${id}`)),
+  getDeletionImpact: (id) => apiClient.get(`/users/${id}/deletion-impact`),
+  getRoleImpact: (id, role) => apiClient.get(`/users/${id}/role-impact`, { params: { role } }),
   activateUser: (id) => apiClient.post(`/users/${id}/activate`),
   deactivateUser: (id) => apiClient.post(`/users/${id}/deactivate`),
   resetPassword: (id, newPassword) => apiClient.post(`/users/${id}/reset-password`, { newPassword }),

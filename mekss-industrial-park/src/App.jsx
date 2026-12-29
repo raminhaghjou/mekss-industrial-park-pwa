@@ -105,6 +105,7 @@ const ManageBannersPage = lazyPage(() => import('./pages/superadmin/ManageBanner
 const ServiceCompanyPage = lazyPage(() => import('./pages/company/ServiceCompanyPage'));
 const GuildPage = lazyPage(() => import('./pages/guild/GuildPage'));
 const PermissionsPage = lazyPage(() => import('./pages/superadmin/PermissionsPage'));
+const ArchivePage = lazyPage(() => import('./pages/superadmin/ArchivePage'));
 const SelectFactoryPage = lazyPage(() => import('./pages/factory/SelectFactoryPage'));
 const AssembliesPage = lazyPage(() => import('./pages/assemblies/AssembliesPage'));
 const AssemblyCompaniesPage = lazyPage(() => import('./pages/assemblies/AssemblyCompaniesPage'));
@@ -361,6 +362,11 @@ function AppRoutes() {
         <Route path="guild" element={
           <RoleRoute roles={['SUPER_ADMIN', 'GUILD']}>
             <GuildPage />
+          </RoleRoute>
+        } />
+        <Route path="superadmin/archive" element={
+          <RoleRoute roles={['SUPER_ADMIN']}>
+            <ArchivePage />
           </RoleRoute>
         } />
         <Route path="superadmin/permissions" element={

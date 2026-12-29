@@ -64,6 +64,7 @@ const preservedRoutePaths = [
   'superadmin/settings',
   'superadmin/banners',
   'superadmin/permissions',
+  'superadmin/archive',
   'company',
   'guild',
   '*',

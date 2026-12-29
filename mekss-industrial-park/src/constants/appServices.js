@@ -11,6 +11,7 @@ import {
   HardHat,
   House,
   IdCard,
+  Archive,
   KeyRound,
   Network,
   Images,
@@ -157,6 +158,7 @@ export const appServices = [
   { id: 'system-settings', path: '/superadmin/settings', title: 'تنظیمات سامانه', shortTitle: 'تنظیمات سامانه', description: 'پیامک، درگاه پرداخت، مجامع و اطلاعات سایت', icon: SlidersHorizontal, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['اس ام اس', 'sms', 'پیامک', 'ملی پیامک', 'الگو', 'درگاه', 'پرداخت', 'زرین پال', 'مرچنت', 'مجمع', 'تنظیمات'] },
 
   { id: 'permissions', path: '/superadmin/permissions', title: 'سطح دسترسی', shortTitle: 'سطح دسترسی', description: 'دسترسی نقش‌ها و کاربران', icon: KeyRound, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['مجوز', 'دسترسی', 'نقش'] },
+  { id: 'archive', path: '/superadmin/archive', title: 'بایگانی حذف‌شده‌ها', shortTitle: 'بایگانی', description: 'سوابق واحدها و کاربران حذف‌شده', icon: Archive, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['حذف', 'سوابق', 'تاریخچه'] },
 
   // Tools
   { id: 'market-rates', path: '/market-rates', title: 'نرخ بازار', shortTitle: 'نرخ بازار', description: 'ارز، طلا، سکه و فلزات', icon: TrendingUp, group: 'tools', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'GOVERNMENT_OFFICIAL'], keywords: ['دلار', 'طلا', 'سکه', 'قیمت'] },

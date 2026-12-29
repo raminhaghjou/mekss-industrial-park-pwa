@@ -10,6 +10,7 @@ import { guildPositionLabels, officerPositionLabels } from '../../constants/orga
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { OfficersBoard } from '../../components/organization/OfficersBoard';
 import { OrganizationPapers } from '../../components/organization/OrganizationPapers';
+import { OrganizationDocuments, OrganizationHistory } from '../../components/organization/OrganizationRecords';
 import { PermissionSheet } from '../../components/permissions/PermissionSheet';
 import { inputClass } from '../../components/organization/fields';
 
@@ -192,11 +193,12 @@ const AccountsTab = () => {
 
 const BoardTab = () => {
   const queryClient = useQueryClient();
+  const { permissions } = usePermissions();
   const guild = useQuery({ queryKey: ['organization', 'guild'], queryFn: () => organizationApi.guild().then((res) => res.data) });
   if (guild.isLoading) return loading;
   if (guild.isError) return failed(guild.error, 'دریافت اطلاعات انجمن ناموفق بود.');
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['organization', 'guild'] });
-  const { officers, limits, profile, canManageBoard } = guild.data;
+  const { officers, formerOfficers, documents, history, limits, profile, canManageBoard, isInspector } = guild.data;
 
   return (
     <div className="flex flex-col gap-4">
@@ -204,11 +206,14 @@ const BoardTab = () => {
         officers={officers}
         limits={limits}
         canManage={canManageBoard}
+        canSetAccounts={canManageBoard && Boolean(permissions?.includes('guild.users.manage'))}
         onSave={(data, id) => organizationApi.saveGuildOfficer(data, id)}
-        onDelete={(id) => organizationApi.deleteGuildOfficer(id)}
+        onEnd={(id, data) => organizationApi.endGuildOfficer(id, data)}
         onChanged={refresh}
       />
       <OrganizationPapers profile={profile} parkId={undefined} canManage={canManageBoard} onSave={(data) => organizationApi.saveGuildProfile(data)} onChanged={refresh} />
+      <OrganizationDocuments documents={documents} canManage={canManageBoard} isInspector={isInspector} onAdd={(data) => organizationApi.addGuildDocument(data)} onChanged={refresh} />
+      <OrganizationHistory formerOfficers={formerOfficers} history={history} />
     </div>
   );
 };

@@ -1,7 +1,9 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetadata, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Optional, SetMetadata, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Role } from '@prisma/client';
+import { PermissionKey, PERMISSION_KEY_METADATA } from './permissions';
+import { PermissionsService } from './permissions.service';
 import { PrismaService } from './prisma.service';
 
 export const PUBLIC_ROUTE_KEY = 'publicRoute';
@@ -80,15 +82,24 @@ export class JwtAuthGuard implements CanActivate {
 
 @Injectable()
 export class RolesGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  constructor(
+    private readonly reflector: Reflector,
+    @Optional() private readonly permissions?: PermissionsService,
+  ) {}
 
-  canActivate(context: ExecutionContext): boolean {
-    const roles = this.reflector.getAllAndOverride<Role[]>(ROLES_KEY, [context.getHandler(), context.getClass()]);
-    if (!roles?.length) return true;
+  /** `@Roles` bounds who may ever call a route; `@RequirePermission` is what the panel switches. */
+  canActivate(context: ExecutionContext): boolean | Promise<boolean> {
+    const targets = [context.getHandler(), context.getClass()];
+    const roles = this.reflector.getAllAndOverride<Role[]>(ROLES_KEY, targets);
     const request = context.switchToHttp().getRequest();
-    if (!roles.includes(request.user?.role)) {
+    if (roles?.length && !roles.includes(request.user?.role)) {
       throw new ForbiddenException('You do not have permission to perform this action');
     }
-    return true;
+    const permission = this.reflector.getAllAndOverride<PermissionKey>(PERMISSION_KEY_METADATA, targets);
+    if (!permission || !this.permissions) return true;
+    return this.permissions.can(request.user, permission).then((allowed) => {
+      if (!allowed) throw new ForbiddenException('دسترسی شما به این بخش توسط مدیر سامانه بسته شده است.');
+      return true;
+    });
   }
 }

@@ -149,7 +149,7 @@ export const RequestsPage = () => {
                         <TableCell>{typeLabels[req.type] || req.type}</TableCell>
                         <TableCell>{req.title}</TableCell>
                         <TableCell className="text-sm text-foreground-500">
-                          {req.isToParkManager ? 'مدیر عامل شهرک' : 'داخلی واحد'}
+                          {req.isToParkManager ? 'شرکت خدماتی شهرک' : 'داخلی واحد'}
                         </TableCell>
                         <TableCell>{new Date(req.createdAt).toLocaleDateString('fa-IR-u-ca-persian')}</TableCell>
                         <TableCell className="text-sm text-foreground-600">

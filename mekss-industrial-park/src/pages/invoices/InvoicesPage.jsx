@@ -47,7 +47,7 @@ export const InvoicesPage = () => {
     if (outcome !== 'success' && outcome !== 'failed') return;
     const ref = searchParams.get('ref');
     if (outcome === 'success') {
-      showNotification(`پرداخت انجام شد${ref ? ` (کد پیگیری ${ref})` : ''} و پس از تایید مدیر عامل شهرک، قبض پرداخت‌شده ثبت می‌شود.`, 'success');
+      showNotification(`پرداخت انجام شد${ref ? ` (کد پیگیری ${ref})` : ''} و پس از تایید شرکت خدماتی شهرک، قبض پرداخت‌شده ثبت می‌شود.`, 'success');
     } else {
       showNotification('پرداخت انجام نشد یا لغو شد. در صورت کسر مبلغ، طی ۷۲ ساعت به حساب شما برمی‌گردد.', 'error');
     }

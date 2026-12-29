@@ -58,7 +58,7 @@
       { "method": "POST", "path": "emergency", "roles": ["SUPER_ADMIN", "PARK_MANAGER", "FACTORY_OWNER", "SECURITY_GUARD", "EMPLOYEE"] },
       { "method": "POST", "path": "emergency/:id/acknowledge", "roles": ["SUPER_ADMIN", "PARK_MANAGER", "SECURITY_GUARD"] },
       { "method": "POST", "path": "emergency/:id/resolve", "roles": ["SUPER_ADMIN", "PARK_MANAGER", "FACTORY_OWNER", "SECURITY_GUARD", "EMPLOYEE"] },
-      { "method": "GET", "path": "analytics/dashboard", "roles": ["SUPER_ADMIN", "PARK_MANAGER", "FACTORY_OWNER", "SECURITY_GUARD", "GOVERNMENT_OFFICIAL"] }
+      { "method": "GET", "path": "analytics/dashboard", "roles": ["SUPER_ADMIN", "PARK_MANAGER", "FACTORY_OWNER", "SECURITY_GUARD", "GOVERNMENT_OFFICIAL", "EMPLOYEE", "GUILD", "COMPANY_OFFICER"] }
     ],
     "scopePolicyTokens": [
       "user.role === Role.SUPER_ADMIN || user.role === Role.GOVERNMENT_OFFICIAL",

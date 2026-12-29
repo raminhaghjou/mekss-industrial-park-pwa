@@ -40,6 +40,7 @@ import { useGatePassWallet } from '../../hooks/useGatePassWallet';
 import { roleLabels } from '../../constants/persianLabels';
 import { featuredServicesForRole, searchServices, serviceTones, servicesForRole } from '../../constants/appServices';
 import { useFeatures } from '../../hooks/useFeatures';
+import { usePermissions } from '../../hooks/usePermissions';
 import { compactFaAmount } from '../../utils/compactAmount';
 
 const FIRE_ROLES = ['FACTORY_OWNER', 'PARK_MANAGER', 'SECURITY_GUARD'];
@@ -107,28 +108,39 @@ const StatCard = ({ icon, label, value, color = 'primary', onClick, badge = null
   );
 };
 
-const buildRoleStats = (role, data, navigate) => {
+const buildRoleStats = (role, data, navigate, { unread = 0, announcements = 0 } = {}) => {
   const pendingPasses = data?.pendingWork?.gatePasses || 0;
   const pendingRequests = data?.pendingWork?.requests || 0;
   const pendingAds = data?.pendingWork?.advertisements || 0;
   const openEmergencies = data?.openEmergencies || 0;
   const pendingLabel = (count, suffix = 'در انتظار') => (count ? `${count.toLocaleString('fa-IR')} ${suffix}` : undefined);
+  const go = (path) => () => navigate(path);
+
+  // Every figure is counted by the server inside what this person is allowed to see.
+  const factories = (path, label = 'واحدهای صنعتی') => ({ icon: Building2, label, value: data?.factories ?? 0, color: 'primary', onClick: go(path) });
+  const people = (label, path) => ({ icon: Users, label, value: data?.users ?? 0, color: 'secondary', onClick: go(path) });
+  const parks = (path) => ({ icon: Landmark, label: 'شهرک‌های صنعتی', value: data?.parks ?? 0, color: 'primary', onClick: go(path) });
+  const messages = { icon: MessageSquare, label: 'پیام خوانده‌نشده', value: unread, color: 'secondary', onClick: go('/messages') };
+  const news = { icon: Bell, label: 'اطلاعیه‌ها', value: announcements, color: 'warning', onClick: go('/announcements') };
+  const emergencies = { icon: AlertTriangle, label: 'هشدار اضطراری باز', value: openEmergencies, color: 'danger', onClick: go('/emergency') };
 
   const stats = {
     SECURITY_GUARD: [
-      { icon: ShieldCheck, label: 'برگ خروج در انتظار', value: pendingPasses, color: 'success', onClick: () => navigate('/guard/gate-passes') },
-      { icon: Ticket, label: 'کل برگ‌های خروج', value: data?.gatePasses ?? 0, color: 'primary', onClick: () => navigate('/guard/gate-passes') },
-      { icon: AlertTriangle, label: 'هشدار اضطراری باز', value: openEmergencies, color: 'danger', onClick: () => navigate('/emergency') },
-      { icon: ScanLine, label: 'اسکن QR', value: 'آماده', color: 'secondary', onClick: () => navigate('/guard/scan') },
+      { icon: ShieldCheck, label: 'برگ خروج در انتظار', value: pendingPasses, color: 'success', onClick: go('/guard/gate-passes') },
+      { icon: Ticket, label: 'کل برگ‌های خروج', value: data?.gatePasses ?? 0, color: 'primary', onClick: go('/guard/gate-passes') },
+      emergencies,
+      { icon: ScanLine, label: 'اسکن QR', value: 'آماده', color: 'secondary', onClick: go('/guard/scan') },
     ],
     FACTORY_OWNER: [
-      { icon: Receipt, label: 'قبض‌ها', value: data?.invoices ?? 0, color: 'warning', onClick: () => navigate('/invoices') },
-      { icon: Ticket, label: 'برگ‌های خروج', value: data?.gatePasses ?? 0, color: 'success', badge: pendingLabel(pendingPasses), onClick: () => navigate('/gate-passes') },
-      { icon: FileText, label: 'درخواست‌ها', value: data?.requests ?? 0, color: 'secondary', badge: pendingLabel(pendingRequests), onClick: () => navigate('/requests') },
-      { icon: Building2, label: 'واحدهای صنعتی', value: data?.factories ?? 0, color: 'primary', onClick: () => navigate('/factory/register') },
+      { icon: Receipt, label: 'قبض‌ها', value: data?.invoices ?? 0, color: 'warning', onClick: go('/invoices') },
+      { icon: Ticket, label: 'برگ‌های خروج', value: data?.gatePasses ?? 0, color: 'success', badge: pendingLabel(pendingPasses), onClick: go('/gate-passes') },
+      { icon: FileText, label: 'درخواست‌ها', value: data?.requests ?? 0, color: 'secondary', badge: pendingLabel(pendingRequests), onClick: go('/requests') },
+      factories('/factory/register'),
+      people('کارمندان واحد', '/factory/staff'),
+      messages,
     ],
     PARK_MANAGER: [
-      { icon: Building2, label: 'واحدهای صنعتی', value: data?.factories ?? 0, color: 'primary', onClick: () => navigate('/admin/factories') },
+      factories('/admin/factories'),
       {
         icon: Receipt,
         label: 'بدهی واحدها (ریال)',
@@ -136,29 +148,35 @@ const buildRoleStats = (role, data, navigate) => {
         compact: true,
         color: 'danger',
         badge: pendingLabel(Number(data?.unitsWithDebtCount || 0), 'واحد بدهکار'),
-        onClick: () => navigate('/admin/finance'),
+        onClick: go('/admin/finance'),
       },
-      { icon: Ticket, label: 'برگ‌های خروج', value: data?.gatePasses ?? 0, color: 'success', badge: pendingLabel(pendingPasses, 'در انتظار تایید شما'), onClick: () => navigate('/admin/gate-passes') },
-      { icon: FileText, label: 'درخواست‌ها', value: data?.requests ?? 0, color: 'warning', badge: pendingLabel(pendingRequests), onClick: () => navigate('/admin/requests') },
+      { icon: Ticket, label: 'برگ‌های خروج', value: data?.gatePasses ?? 0, color: 'success', badge: pendingLabel(pendingPasses, 'در انتظار تایید شما'), onClick: go('/admin/gate-passes') },
+      { icon: FileText, label: 'درخواست‌ها', value: data?.requests ?? 0, color: 'warning', badge: pendingLabel(pendingRequests), onClick: go('/admin/requests') },
+      people('کاربران شهرک', '/admin/park-staff'),
+      messages,
     ],
     SUPER_ADMIN: [
-      { icon: Landmark, label: 'شهرک‌ها / واحدها', value: data?.factories ?? 0, color: 'primary', onClick: () => navigate('/superadmin/parks') },
-      { icon: Users, label: 'کاربران و دسترسی', value: data?.requests ?? 0, color: 'secondary', onClick: () => navigate('/superadmin/users') },
-      { icon: Megaphone, label: 'آگهی در انتظار', value: pendingAds, color: 'warning', onClick: () => navigate('/superadmin/advertisements') },
-      { icon: AlertTriangle, label: 'هشدار اضطراری باز', value: openEmergencies, color: 'danger', onClick: () => navigate('/emergency') },
+      parks('/superadmin/parks'),
+      factories('/admin/factories'),
+      people('کاربران سایت', '/superadmin/users'),
+      messages,
+      { icon: Megaphone, label: 'آگهی در انتظار', value: pendingAds, color: 'warning', onClick: go('/superadmin/advertisements') },
+      emergencies,
     ],
     GOVERNMENT_OFFICIAL: [
-      { icon: Building2, label: 'واحدهای صنعتی', value: data?.factories ?? 0, color: 'primary', onClick: () => navigate('/admin/reports') },
-      { icon: Ticket, label: 'برگ‌های خروج', value: data?.gatePasses ?? 0, color: 'success', onClick: () => navigate('/admin/reports') },
-      { icon: LineChart, label: 'نرخ بازار', value: '—', color: 'secondary', onClick: () => navigate('/market-rates') },
-      { icon: Bell, label: 'اطلاعیه‌ها', value: '—', color: 'warning', onClick: () => navigate('/announcements') },
+      parks('/admin/reports'),
+      factories('/admin/reports'),
+      people('کاربران سایت', '/admin/reports'),
+      { icon: Ticket, label: 'برگ‌های خروج', value: data?.gatePasses ?? 0, color: 'success', onClick: go('/admin/reports') },
     ],
     EMPLOYEE: [
-      { icon: FileText, label: 'درخواست‌های من', value: data?.requests ?? 0, color: 'warning', onClick: () => navigate('/requests') },
-      { icon: MessageSquare, label: 'پیام‌ها', value: '—', color: 'primary', onClick: () => navigate('/messages') },
-      { icon: Bell, label: 'اطلاعیه‌ها', value: '—', color: 'secondary', onClick: () => navigate('/announcements') },
-      { icon: AlertTriangle, label: 'هشدار اضطراری', value: openEmergencies, color: 'danger', onClick: () => navigate('/emergency') },
+      { icon: FileText, label: 'درخواست‌های من', value: data?.requests ?? 0, color: 'warning', onClick: go('/requests') },
+      messages,
+      news,
+      emergencies,
     ],
+    GUILD: [parks('/guild'), factories('/guild'), people('کاربران سایت', '/messages'), messages],
+    COMPANY_OFFICER: [factories('/company'), messages, news, { ...people('کاربران شهرک', '/company') }],
   };
 
   return stats[role] || stats.EMPLOYEE;
@@ -231,10 +249,19 @@ export const DashboardPage = () => {
 
   const { showWalletUi } = useGatePassWallet(user?.role);
   const { features } = useFeatures();
-  const services = useMemo(() => servicesForRole(user?.role, { showWalletUi, features }), [user?.role, showWalletUi, features]);
-  const featured = useMemo(() => featuredServicesForRole(user?.role, { showWalletUi, features }), [user?.role, showWalletUi, features]);
+  const { can, permissions } = usePermissions();
+  const parkStaff = Boolean(user?.employeeOfParkId);
+  // `permissions` is listed so the menu follows the list once it arrives.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const services = useMemo(() => servicesForRole(user?.role, { showWalletUi, features, can, parkStaff }), [user?.role, showWalletUi, features, permissions, parkStaff]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const featured = useMemo(() => featuredServicesForRole(user?.role, { showWalletUi, features, can, parkStaff }), [user?.role, showWalletUi, features, permissions, parkStaff]);
   const visibleServices = useMemo(() => searchServices(services, query), [services, query]);
-  const stats = useMemo(() => buildRoleStats(user?.role, data, navigate), [user?.role, data, navigate]);
+  const unreadMessageCount = Number(unreadData?.messages ?? data?.unreadMessages ?? 0);
+  const stats = useMemo(
+    () => buildRoleStats(user?.role, data, navigate, { unread: unreadMessageCount, announcements: announcements.length }),
+    [user?.role, data, navigate, unreadMessageCount, announcements.length],
+  );
 
   const badges = useMemo(() => ({
     pendingGatePasses: Number(data?.pendingWork?.gatePasses || 0),
@@ -349,7 +376,7 @@ export const DashboardPage = () => {
             وضعیت امروز
           </h2>
         </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className={`grid grid-cols-2 gap-3 ${stats.length > 4 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
           {stats.map((stat) => <StatCard key={stat.label} {...stat} />)}
         </div>
       </section>

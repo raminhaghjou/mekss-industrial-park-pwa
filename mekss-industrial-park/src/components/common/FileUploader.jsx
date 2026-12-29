@@ -20,6 +20,7 @@ const DEFAULT_ACCEPT = {
 /**
  * Reusable upload control for MinIO-backed media.
  * onUploaded(fileDto) receives { id, url, originalName, contentType, ... }
+ * @param {any} props
  */
 export const FileUploader = ({
   domain = 'document',

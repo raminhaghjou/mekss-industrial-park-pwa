@@ -28,7 +28,7 @@ export type PublicUser = Pick<
   | 'canApproveRequestTypes'
   | 'messagingRestricted'
   | 'defaultDriver'
->;
+> & Partial<Pick<User, 'contactPhone' | 'guildPosition' | 'employeeOfParkId'>>;
 
 type TokenDatabase = Pick<Prisma.TransactionClient, 'refreshToken'>;
 
@@ -574,6 +574,8 @@ export class AuthService {
       canApproveRequestTypes: user.canApproveRequestTypes,
       messagingRestricted: user.messagingRestricted,
       defaultDriver: user.defaultDriver,
+      ...(user.employeeOfParkId ? { employeeOfParkId: user.employeeOfParkId } : {}),
+      ...(user.role === Role.GUILD ? { contactPhone: user.contactPhone, guildPosition: user.guildPosition } : {}),
     };
   }
 

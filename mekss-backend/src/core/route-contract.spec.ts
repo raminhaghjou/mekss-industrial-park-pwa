@@ -18,6 +18,7 @@ import { CoreModule } from './core.module';
 import { HealthController } from './health.controller';
 import { ManagementController, PaymentCallbackController, WalletPaymentCallbackController } from './management.controller';
 import { FilesController } from './files.controller';
+import { OrganizationController } from './organization.controller';
 
 type ControllerType = {
   name: string;
@@ -115,6 +116,7 @@ describe('active backend route contract', () => {
       AuthController,
       HealthController,
       FeaturesController,
+      OrganizationController,
       ManagementController,
       PaymentCallbackController,
       WalletPaymentCallbackController,
@@ -191,6 +193,29 @@ describe('active backend route contract', () => {
         'GET /api/v1/invoices/payment/callback',
         'GET /api/v1/market-rates',
         'GET /api/v1/market-rates/history',
+        'GET /api/v1/me/permissions',
+        'GET /api/v1/permissions/roles',
+        'PUT /api/v1/permissions/roles/:role',
+        'GET /api/v1/permissions/users/:id',
+        'PUT /api/v1/permissions/users/:id',
+        'GET /api/v1/organizations/company-parks',
+        'GET /api/v1/organizations/company/:id',
+        'PUT /api/v1/organizations/company/:id/profile',
+        'POST /api/v1/organizations/company/:id/officers',
+        'PUT /api/v1/organizations/company/:id/officers/:officerId',
+        'DELETE /api/v1/organizations/company/:id/officers/:officerId',
+        'GET /api/v1/organizations/guild',
+        'PUT /api/v1/organizations/guild/profile',
+        'POST /api/v1/organizations/guild/officers',
+        'PUT /api/v1/organizations/guild/officers/:id',
+        'DELETE /api/v1/organizations/guild/officers/:id',
+        'GET /api/v1/organizations/guild/parks',
+        'GET /api/v1/organizations/guild/users',
+        'POST /api/v1/organizations/guild/users',
+        'PATCH /api/v1/organizations/guild/users/:id',
+        'DELETE /api/v1/organizations/guild/users/:id',
+        'GET /api/v1/organizations/guild/users/:id/permissions',
+        'PUT /api/v1/organizations/guild/users/:id/permissions',
         'GET /api/v1/messages/inbox',
         'GET /api/v1/messages/recipients',
         'GET /api/v1/messages/sent',

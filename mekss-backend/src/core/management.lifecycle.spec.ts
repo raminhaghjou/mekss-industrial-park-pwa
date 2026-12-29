@@ -290,6 +290,7 @@ describe('ManagementService factory staff', () => {
       refreshToken: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     };
     for (const model of blockerModels) prisma[model] = { count: jest.fn().mockResolvedValue(historyCount) };
+    prisma.securityGuard.deleteMany = jest.fn().mockResolvedValue({ count: 0 });
     // Ownership check (id + managerId) passes; "units managed by this user" follows the history count.
     prisma.factory.count = jest.fn().mockImplementation(({ where }: any) => Promise.resolve(where.id ? 1 : historyCount));
     return prisma;
@@ -310,7 +311,7 @@ describe('ManagementService factory staff', () => {
 
     await expect(service.deleteFactoryStaff(owner, 'factory-1', 'staff-1')).resolves.toEqual(expect.objectContaining({ deleted: false, deactivated: true }));
     expect(prisma.user.delete).not.toHaveBeenCalled();
-    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 'staff-1' }, data: { isActive: false, sessionVersion: { increment: 1 } } });
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 'staff-1' }, data: expect.objectContaining({ isActive: false, deletedAt: expect.any(Date), sessionVersion: { increment: 1 } }) });
     expect(prisma.refreshToken.updateMany).toHaveBeenCalled();
   });
 

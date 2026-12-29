@@ -11,6 +11,7 @@ export const MEDIA_DOMAINS = [
   'message',
   'announcement',
   'banner',
+  'organization',
 ];
 
 const MIME_EXTENSIONS = {

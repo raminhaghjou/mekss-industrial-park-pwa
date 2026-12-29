@@ -21,6 +21,7 @@ import { messageApi } from '../../services/api/message.api';
 import { filesApi } from '../../services/api/files.api';
 import { FileUploader } from '../../components/common/FileUploader';
 import { useAuth } from '../../providers/AuthProvider';
+import { usePermissions } from '../../hooks/usePermissions';
 import { useNotification } from '../../providers/NotificationProvider';
 import { getErrorMessage } from '../../utils/apiError';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -28,12 +29,18 @@ import { messageStatusLabels } from '../../constants/persianLabels';
 import JalaliDatePicker from '../../components/common/JalaliDatePicker';
 
 const roleRecipientLabels = {
-  PARK_MANAGER: 'مدیر عامل شهرک',
+  PARK_MANAGER: 'شرکت خدماتی شهرک',
   FACTORY_OWNER: 'مدیر واحد',
   EMPLOYEE: 'کارمند',
   SUPER_ADMIN: 'ادمین',
   SECURITY_GUARD: 'نگهبان',
+  GOVERNMENT_OFFICIAL: 'نماینده دولت',
+  GUILD: 'انجمن صنفی',
+  COMPANY_OFFICER: 'ارکان شرکت خدماتی',
 };
+
+/** One person can be listed twice (as themselves and as an office), so both make the key. */
+const recipientKey = (person) => `${person.id}|${person.addressee || ''}`;
 
 const audienceOptionsByRole = {
   SUPER_ADMIN: [
@@ -51,6 +58,19 @@ const audienceOptionsByRole = {
   ],
   EMPLOYEE: [
     { value: 'DIRECT', label: 'یک نفر مشخص' },
+  ],
+  SECURITY_GUARD: [
+    { value: 'DIRECT', label: 'یک نفر مشخص' },
+  ],
+  GOVERNMENT_OFFICIAL: [
+    { value: 'DIRECT', label: 'یک نفر مشخص' },
+  ],
+  COMPANY_OFFICER: [
+    { value: 'DIRECT', label: 'یک نفر مشخص' },
+  ],
+  GUILD: [
+    { value: 'DIRECT', label: 'یک نفر مشخص' },
+    { value: 'SYSTEM_ALL', label: 'همه کاربران سامانه' },
   ],
 };
 
@@ -94,8 +114,8 @@ export const MessagesPage = () => {
   }), [messageSearch, messageFromDate, messageToDate]);
 
   const audienceOptions = audienceOptionsByRole[user?.role] || audienceOptionsByRole.EMPLOYEE;
-  /** Guards and government officials are receive-only on the server (POST /messages is role-gated). */
-  const canSendMessages = Boolean(audienceOptionsByRole[user?.role]);
+  const { can } = usePermissions();
+  const canSendMessages = Boolean(audienceOptionsByRole[user?.role]) && can('messages.send');
   const [tabBootstrapped, setTabBootstrapped] = useState(false);
 
   const unreadQuery = useQuery({
@@ -205,10 +225,12 @@ export const MessagesPage = () => {
   });
 
   const sendMutation = useMutation({
-    mutationFn: (payload) => {
+    mutationFn: (/** @type {any} */ payload) => {
       if (payload.audience === 'DIRECT') {
+        const [receiverId, addressee] = payload.receiverId.split('|');
         return messageApi.sendMessage({
-          receiverId: payload.receiverId,
+          receiverId,
+          ...(addressee ? { addressee } : {}),
           subject: payload.subject,
           body: payload.body,
           attachments: payload.attachmentIds?.length ? payload.attachmentIds : undefined,
@@ -258,7 +280,7 @@ export const MessagesPage = () => {
       : selectedMessage.receiverId || selectedMessage.receiver?.id;
     setCompose({
       audience: 'DIRECT',
-      receiverId: receiverId || '',
+      receiverId: receiverId ? `${receiverId}|` : '',
       factoryId: '',
       subject: selectedMessage.subject?.startsWith('باز:') ? selectedMessage.subject : `باز: ${selectedMessage.subject || ''}`,
       body: '',
@@ -269,7 +291,7 @@ export const MessagesPage = () => {
 
   const startCompose = (audience = 'DIRECT') => {
     setSelectedId(null);
-    setCompose({ audience, receiverId: '', factoryId: '', subject: '', body: '' });
+    setCompose({ audience, receiverId: '', factoryId: '', subject: '', body: '', attachmentIds: [] });
     setComposeOpen(true);
   };
 
@@ -550,15 +572,16 @@ export const MessagesPage = () => {
                       className="h-11 w-full rounded-xl border border-default-200 bg-default-50 px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--color-brand)]"
                     >
                       <option value="">انتخاب از لیست مجاز نقش شما</option>
+                      {compose.receiverId.endsWith('|') && !recipients.some((person) => recipientKey(person) === compose.receiverId) && (
+                        <option value={compose.receiverId}>فرستندهٔ پیام</option>
+                      )}
                       {recipients.map((person) => (
-                        <option key={person.id} value={person.id}>
+                        <option key={recipientKey(person)} value={recipientKey(person)}>
+                          {person.addressee ? `خطاب به ${person.addressee} — ` : ''}
                           {person.name}
                           {person.factoryName ? ` · ${person.factoryName}` : ''}
-                          {' — '}
-                          {roleRecipientLabels[person.role] || person.role}
-                          {' ('}
-                          {person.phoneNumber}
-                          {')'}
+                          {person.addressee ? '' : ` — ${roleRecipientLabels[person.role] || person.role}`}
+                          {person.phoneNumber ? ` (${person.phoneNumber})` : ''}
                         </option>
                       ))}
                     </select>
@@ -690,6 +713,9 @@ export const MessagesPage = () => {
                       {' · '}
                       {new Date(selectedMessage.createdAt).toLocaleString('fa-IR-u-ca-persian')}
                     </p>
+                    {selectedMessage.addressee && (
+                      <p className="mt-1 text-sm font-semibold">خطاب به: {selectedMessage.addressee}</p>
+                    )}
                   </div>
                   {canSendMessages && (
                     <Button size="sm" variant="tertiary" className="gap-1.5" onPress={startReply}>

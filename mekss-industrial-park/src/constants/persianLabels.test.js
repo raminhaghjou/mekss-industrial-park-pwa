@@ -21,7 +21,7 @@ import {
 describe('canonical Persian enum labels', () => {
   it('covers every canonical role from the backend Role enum', () => {
     expect(Object.keys(roleLabels).sort()).toEqual([
-      'EMPLOYEE', 'FACTORY_OWNER', 'GOVERNMENT_OFFICIAL', 'PARK_MANAGER', 'SECURITY_GUARD', 'SUPER_ADMIN',
+      'COMPANY_OFFICER', 'EMPLOYEE', 'FACTORY_OWNER', 'GOVERNMENT_OFFICIAL', 'GUILD', 'PARK_MANAGER', 'SECURITY_GUARD', 'SUPER_ADMIN',
     ].sort());
   });
 

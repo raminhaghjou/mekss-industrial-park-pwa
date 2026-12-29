@@ -156,9 +156,14 @@ export class CreateManagedUserDto {
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ArrayUnique() @Matches(opaqueId, { each: true }) managedParkIds?: string[];
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ArrayUnique() @Matches(opaqueId, { each: true }) managedFactoryIds?: string[];
   @Transform(trimNullableString) @IsOptional() @Matches(opaqueId) employeeOfFactoryId?: string | null;
+  @Transform(trimNullableString) @IsOptional() @Matches(opaqueId) employeeOfParkId?: string | null;
+  /** Gate the security guard is posted at. */
+  @Transform(trimNullableString) @IsOptional() @Matches(opaqueId) guardParkId?: string | null;
 }
 
 export class UpdateManagedUserDto {
+  /** New manager of this user's units, required when a factory owner gets another role. */
+  @IsOptional() @IsString() @Matches(opaqueId) transferFactoriesToId?: string;
   @Transform(normalizeIranianPhone) @IsOptional() @Matches(iranianPhone) phoneNumber?: string;
   @Transform(trimString) @IsOptional() @IsString() @Length(2, 120) name?: string;
   @Transform(lowercaseNullableString) @IsOptional() @IsEmail() @MaxLength(254) email?: string | null;
@@ -170,6 +175,9 @@ export class UpdateManagedUserDto {
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ArrayUnique() @Matches(opaqueId, { each: true }) managedParkIds?: string[];
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ArrayUnique() @Matches(opaqueId, { each: true }) managedFactoryIds?: string[];
   @Transform(trimNullableString) @IsOptional() @Matches(opaqueId) employeeOfFactoryId?: string | null;
+  @Transform(trimNullableString) @IsOptional() @Matches(opaqueId) employeeOfParkId?: string | null;
+  /** Gate the security guard is posted at. */
+  @Transform(trimNullableString) @IsOptional() @Matches(opaqueId) guardParkId?: string | null;
 }
 
 export class ResetPasswordAdminDto {
@@ -351,6 +359,8 @@ export class SendDirectMessageDto {
   @IsString() @Matches(opaqueId) receiverId!: string;
   @IsString() @Length(2, 200) subject!: string;
   @IsString() @Length(2, 4000) body!: string;
+  /** Office the letter is addressed to, as listed by GET /messages/recipients. */
+  @IsOptional() @IsString() @MaxLength(200) addressee?: string;
   @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) @MaxLength(500, { each: true }) attachments?: string[];
 }
 

@@ -109,7 +109,7 @@ export const ParkStaffPage = () => {
     onSuccess: (res) => {
       const deactivated = res?.data?.deactivated;
       showNotification(
-        deactivated ? 'کارمند به‌خاطر وابستگی‌های سیستمی فقط غیرفعال شد' : 'کارمند حذف شد',
+        deactivated ? 'کارمند حذف شد؛ سوابقش بایگانی ماند' : 'کارمند حذف شد',
         'success',
       );
       setDeleteTarget(null);
@@ -416,7 +416,7 @@ export const ParkStaffPage = () => {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="حذف کارمند"
-        description={`کارمند «${deleteTarget?.name || ''}» حذف می‌شود. در صورت وجود وابستگی سیستمی، حساب فقط غیرفعال خواهد شد.`}
+        description={`کارمند «${deleteTarget?.name || ''}» حذف می‌شود. سوابق ثبت‌شدهٔ او بایگانی می‌ماند.`}
         confirmLabel="حذف"
         confirmColor="danger"
         loading={deleteMutation.isPending}

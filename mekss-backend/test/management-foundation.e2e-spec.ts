@@ -538,9 +538,10 @@ describe('Scoped dashboard contract (e2e)', () => {
     expect(inactiveResponse.body).not.toHaveProperty('factories');
 
     await prisma.user.update({ where: { id: managerBId }, data: { isActive: true, role: Role.EMPLOYEE } });
+    // Employees have their own dashboard; the old park scope must be gone with the old role.
     const changedRoleResponse = await dashboard(managerBToken, 'dashboard-role-changed');
-    expect(changedRoleResponse.status).toBe(403);
-    expect(changedRoleResponse.body).not.toHaveProperty('factories');
+    expect(changedRoleResponse.status).toBe(200);
+    expect(changedRoleResponse.body).toMatchObject({ factories: 0, gatePasses: 0, requests: 0, users: 0, parks: 0 });
   });
 
   it('returns the stable 5xx envelope instead of partial or fabricated metrics on a real read failure', async () => {

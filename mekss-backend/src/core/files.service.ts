@@ -23,6 +23,8 @@ export const MEDIA_DOMAINS = [
   'message',
   'announcement',
   'banner',
+  /** Budget file and gazette notices of a service company or the guild. */
+  'organization',
 ] as const;
 
 export type MediaDomain = (typeof MEDIA_DOMAINS)[number];
@@ -84,6 +86,12 @@ const DOMAIN_RULES: Record<
     maxBytes: 5 * 1024 * 1024,
     mimeTypes: [...FILE_UPLOAD_CONFIG.ALLOWED_IMAGE_TYPES, ...FILE_UPLOAD_CONFIG.ALLOWED_DOCUMENT_TYPES],
     personalOk: false,
+  },
+  organization: {
+    bucket: 'documents',
+    maxBytes: FILE_UPLOAD_CONFIG.MAX_FILE_SIZE,
+    mimeTypes: ['application/pdf', ...FILE_UPLOAD_CONFIG.ALLOWED_IMAGE_TYPES],
+    personalOk: true,
   },
   banner: {
     bucket: 'media',
@@ -185,12 +193,26 @@ export class FilesService {
     if (actor.role === Role.SUPER_ADMIN) return true;
     if (asset.uploadedById === actor.id) return true;
     if (PUBLIC_READ_DOMAINS.includes(asset.domain)) return true;
+    if (asset.domain === 'organization') return this.canReadOrganizationFile(actor, asset.parkId);
     try {
       await this.assertScopeAccess(actor, asset.parkId, asset.factoryId);
       return true;
     } catch {
       return false;
     }
+  }
+
+  /** Guild papers belong to the guild; a company's papers to the people running that company. */
+  private async canReadOrganizationFile(actor: AuthenticatedUser, parkId: string | null): Promise<boolean> {
+    if (!parkId) return actor.role === Role.GUILD;
+    if (actor.role === Role.PARK_MANAGER) {
+      return (await this.prisma.industrialPark.count({ where: { id: parkId, managers: { some: { id: actor.id } } } })) > 0;
+    }
+    if (actor.role === Role.COMPANY_OFFICER || actor.role === Role.EMPLOYEE) {
+      return (await this.prisma.user.count({ where: { id: actor.id, employeeOfParkId: parkId } })) > 0
+        || (await this.prisma.organizationOfficer.count({ where: { userId: actor.id, orgKey: parkId } })) > 0;
+    }
+    return false;
   }
 
   async upload(
@@ -207,12 +229,18 @@ export class FilesService {
       throw new ForbiddenException('فقط مدیر سامانه می‌تواند تصویر بنر بارگذاری کند');
     }
     this.assertFile(domain, file);
+    if (domain === 'organization') {
+      const uploaders: Role[] = [Role.SUPER_ADMIN, Role.PARK_MANAGER, Role.GUILD, Role.COMPANY_OFFICER, Role.EMPLOYEE];
+      if (!uploaders.includes(actor.role) || (input.parkId && actor.role !== Role.SUPER_ADMIN && !(await this.canReadOrganizationFile(actor, input.parkId)))) {
+        throw new ForbiddenException('بارگذاری این فایل برای شما مجاز نیست');
+      }
+    }
 
     if (!rules.personalOk && !input.factoryId && !input.parkId && actor.role !== Role.SUPER_ADMIN) {
       throw new BadRequestException('برای این نوع فایل باید شهرک یا واحد صنعتی مشخص شود');
     }
 
-    await this.assertScopeAccess(actor, input.parkId, input.factoryId);
+    if (domain !== 'organization') await this.assertScopeAccess(actor, input.parkId, input.factoryId);
 
     const id = uuidv4().replace(/-/g, '').slice(0, 24);
     const originalName = this.sanitizeFilename(file.originalname);

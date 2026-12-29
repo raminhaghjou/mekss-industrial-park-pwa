@@ -285,13 +285,13 @@ export const ManageParksPage = () => {
                   />
                   <div className="flex flex-col gap-3 rounded-2xl border border-default-200 p-3 dark:border-white/10">
                     <div className="flex flex-col gap-1">
-                      <label htmlFor="park-ceo-name" className="text-xs font-medium text-foreground-600">نام مدیر عامل شهرک</label>
+                      <label htmlFor="park-ceo-name" className="text-xs font-medium text-foreground-600">نام شرکت خدماتی شهرک</label>
                       <Input id="park-ceo-name" value={formData.ceoName} onChange={(e) => setField('ceoName', e.target.value)} variant="primary" maxLength={120} placeholder="اختیاری" aria-invalid={visibleErrors.ceoName ? true : undefined} />
                       <FieldError message={visibleErrors.ceoName} />
                     </div>
                     <PhoneListInput
                       id="park-ceo-phone"
-                      label="شماره‌های مدیر عامل شهرک"
+                      label="شماره‌های شرکت خدماتی شهرک"
                       values={formData.ceoPhones}
                       onChange={(values) => setField('ceoPhones', values)}
                       addLabel="افزودن شماره مدیر عامل"

@@ -14,6 +14,32 @@ enum Role {
   SECURITY_GUARD
   GOVERNMENT_OFFICIAL
   EMPLOYEE
+  /// Accounts of the guild association of industrial-park operators (انجمن صنفی).
+  GUILD
+  /// Officer of a park service company (chairman, inspector, …) who has no other account.
+  COMPANY_OFFICER
+}
+
+/// Seat of a guild-association account.
+enum GuildPosition {
+  PRESIDENT
+  SECRETARY
+  BOARD_MEMBER
+  INSPECTOR
+  STAFF
+  SERVICE_COMPANY_OFFICER
+}
+
+/// Seat on the board of a service company or of the guild association.
+enum OfficerPosition {
+  CEO
+  CHAIRMAN
+  VICE_CHAIRMAN
+  BOARD_MEMBER
+  ALTERNATE_FIRST
+  ALTERNATE_SECOND
+  INSPECTOR_MAIN
+  INSPECTOR_ALTERNATE
 }
 
 enum RequestType {
@@ -278,6 +304,12 @@ model User {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   lastLoginAt        DateTime?
+  /// Removed from the panel but kept so letters, invoices and audit rows keep their author.
+  deletedAt          DateTime?
+  /// Guild accounts sign in with a username; their real mobile lives here because the same
+  /// person may already own a service-company account under that number.
+  contactPhone       String?
+  guildPosition      GuildPosition?
 
   // Sub-user support (section 8): an employee registers under a specific
   // factory, is approved by that factory's owner, and is restricted to the
@@ -748,6 +780,8 @@ model Message {
   subject     String
   body        String        @db.Text
   attachments String[]      @default([])
+  /// «خطاب به»: the office the letter is addressed to, e.g. the guild president.
+  addressee   String?
   status      MessageStatus @default(UNREAD)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
@@ -1799,4 +1833,50 @@ model AssemblyPortalSession {
   revokedAt  DateTime?
 
   @@index([assemblyId, phone])
+}
+
+/// Public particulars of a service company (orgKey = park id) or of the guild (orgKey = "GUILD").
+model OrganizationProfile {
+  orgKey                String   @id
+  newspaperName         String?
+  fiscalYear            String?
+  budgetAmount          Decimal? @db.Decimal(20, 0)
+  budgetFileId          String?
+  /// Up to four official-gazette notices of the board election.
+  electionNoticeFileIds String[] @default([])
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  updatedById           String?
+}
+
+/// Board members and inspectors, with their term of office.
+model OrganizationOfficer {
+  id         String          @id @default(cuid())
+  orgKey     String
+  fullName   String
+  nationalId String
+  mobile     String
+  position   OfficerPosition
+  termStart  DateTime
+  termEnd    DateTime
+  /// Account that receives letters addressed to this seat.
+  userId     String?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@unique([orgKey, nationalId, position])
+  @@index([orgKey, position])
+  @@index([userId])
+}
+
+/// Super-admin override of a default permission, for a whole role or one user.
+model PermissionOverride {
+  subjectType String
+  subjectId   String
+  permission  String
+  allowed     Boolean
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+
+  @@id([subjectType, subjectId, permission])
 }

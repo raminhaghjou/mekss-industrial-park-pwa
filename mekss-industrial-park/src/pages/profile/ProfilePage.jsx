@@ -1,3 +1,4 @@
+import { accountPhone } from '../../utils/accountPhone';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../providers/AuthProvider';
@@ -186,7 +187,7 @@ export const ProfilePage = () => {
                 <Phone className="pointer-events-none absolute right-3 h-4 w-4 text-default-400" />
                 <Input
                   type="tel"
-                  value={formData.phoneNumber}
+                  value={accountPhone({ ...user, phoneNumber: formData.phoneNumber })}
                   variant="primary"
                   dir="ltr"
                   readOnly
@@ -218,7 +219,7 @@ export const ProfilePage = () => {
               >
                 <div>
                   <p className="text-sm font-medium">محدود کردن پیام واحدها</p>
-                  <p className="text-xs text-foreground-500">در صورت فعال بودن، مدیران واحد نمی‌توانند پیام مستقیم بفرستند (مدیر عامل شهرک همچنان می‌تواند).</p>
+                  <p className="text-xs text-foreground-500">در صورت فعال بودن، مدیران واحد نمی‌توانند پیام مستقیم بفرستند (شرکت خدماتی شهرک همچنان می‌تواند).</p>
                 </div>
                 <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${formData.messagingRestricted ? 'bg-warning-500' : 'bg-default-300'}`}>
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${formData.messagingRestricted ? '-translate-x-0.5 start-0' : 'translate-x-0.5 end-0'}`} />

@@ -84,7 +84,7 @@ export const FactoryStaffPage = () => {
     onSuccess: (response) => {
       showNotification(
         response?.data?.deactivated
-          ? 'این کارمند سابقه کاری در سامانه دارد؛ برای حفظ سوابق، حساب او حذف نشد و غیرفعال شد.'
+          ? 'کارمند از فهرست حذف و حساب او غیرفعال شد؛ سوابقش برای پیگیری بایگانی ماند.'
           : 'کارمند حذف شد.',
         response?.data?.deactivated ? 'warning' : 'success',
       );
@@ -464,7 +464,7 @@ export const FactoryStaffPage = () => {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="حذف کارمند"
-        description={deleteTarget ? `حساب «${deleteTarget.name}» حذف شود؟ اگر این کارمند سابقه‌ای (درخواست، پیام یا عملیات ثبت‌شده) داشته باشد، برای حفظ سوابق فقط غیرفعال می‌شود.` : ''}
+        description={deleteTarget ? `حساب «${deleteTarget.name}» حذف شود؟ اگر سابقه‌ای (درخواست، پیام یا عملیات ثبت‌شده) داشته باشد، از فهرست حذف می‌شود و سوابق بایگانی می‌ماند.` : ''}
         confirmLabel="حذف"
         confirmColor="danger"
         loading={deleteMutation.isPending}

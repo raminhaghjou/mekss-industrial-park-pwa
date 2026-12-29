@@ -165,6 +165,8 @@ describe('ManagementService transactional foundation', () => {
       request: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]), groupBy: jest.fn().mockResolvedValue([]) },
       emergencyAlert: { count: jest.fn().mockResolvedValue(2) },
       advertisement: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
+      user: { count: jest.fn().mockResolvedValue(0) },
+      message: { count: jest.fn().mockResolvedValue(0) },
     } as any);
     const service = new ManagementService(prisma, { record: jest.fn() } as any, config);
 
@@ -206,6 +208,8 @@ describe('ManagementService transactional foundation', () => {
 
   it('applies park scope before pagination and returns only safe deterministic priority projections', async () => {
     const prisma = readTransaction({
+      user: { count: jest.fn().mockResolvedValue(0) },
+      message: { count: jest.fn().mockResolvedValue(0) },
       industrialPark: {
         findMany: jest.fn().mockResolvedValue([{ id: 'park-1' }]),
         findFirst: jest.fn().mockResolvedValue({ id: 'park-1', name: 'Scoped park', logo: null }),
@@ -290,6 +294,8 @@ describe('ManagementService transactional foundation', () => {
 
   it('keeps super-admin aggregation global and advertises every currently routed review capability', async () => {
     const prisma = readTransaction({
+      user: { count: jest.fn().mockResolvedValue(0) },
+      message: { count: jest.fn().mockResolvedValue(0) },
       industrialPark: { findMany: jest.fn() },
       factory: { findMany: jest.fn(), count: jest.fn().mockResolvedValue(2) },
       gatePass: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
@@ -530,7 +536,7 @@ describe('ManagementService industrial-park CRUD contract', () => {
 describe('ManagementService user protected-delete matrix', () => {
   const protectedModels = [
     'factory', 'industrialPark', 'gatePass', 'invoice', 'invoiceAdjustment', 'invoiceImportBatch', 'message',
-    'request', 'announcement', 'advertisement', 'dashboardBanner', 'securityGuard', 'emergencyAlert',
+    'request', 'announcement', 'advertisement', 'dashboardBanner', 'emergencyAlert',
     'paymentTransaction', 'scopedFile', 'mediaAsset', 'feedback',
   ] as const;
 
@@ -567,6 +573,8 @@ describe('ManagementService user protected-delete matrix', () => {
       },
       notification: { count: jest.fn().mockResolvedValue(25) },
       advertisementFavorite: { count: jest.fn().mockResolvedValue(3) },
+      // A guard post is an assignment, not history: it is released with the account.
+      securityGuard: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
     };
     for (const model of protectedModels) tx[model] = { count: jest.fn().mockResolvedValue(0) };
     const audit = { record: jest.fn() } as any;
@@ -1481,7 +1489,7 @@ describe('ManagementService messaging contract', () => {
   it('creates exactly one durable message per resolved active recipient and reports excluded recipients without disclosing them', async () => {
     const user = { findMany: jest.fn().mockResolvedValue([{ id: 'user-1' }, { id: 'user-2' }]) };
     const message = { create: jest.fn().mockResolvedValueOnce({ id: 'msg-1' }).mockResolvedValueOnce({ id: 'msg-2' }) };
-    const prisma = { user, message, $transaction: jest.fn((operations: Promise<unknown>[]) => Promise.all(operations)) } as any;
+    const prisma = { user, message: { ...message, findMany: jest.fn().mockResolvedValue([]) }, industrialPark: { findMany: jest.fn().mockResolvedValue([]) }, $transaction: jest.fn((operations: Promise<unknown>[]) => Promise.all(operations)) } as any;
     const audit = { record: jest.fn().mockResolvedValue(undefined) } as any;
     const service = new ManagementService(prisma, audit, config);
 
@@ -1495,7 +1503,7 @@ describe('ManagementService messaging contract', () => {
   it('rejects a batch with zero resolvable recipients without creating a transaction', async () => {
     const user = { findMany: jest.fn().mockResolvedValue([]) };
     const message = { create: jest.fn() };
-    const prisma = { user, message, $transaction: jest.fn() } as any;
+    const prisma = { user, message: { ...message, findMany: jest.fn().mockResolvedValue([]) }, industrialPark: { findMany: jest.fn().mockResolvedValue([]) }, $transaction: jest.fn() } as any;
     const service = new ManagementService(prisma, { record: jest.fn() } as any, config);
 
     await expect(service.sendMessage(actor(Role.SUPER_ADMIN), ['missing-1'], 'Subject', 'Body')).rejects.toBeInstanceOf(BadRequestException);
@@ -1505,7 +1513,7 @@ describe('ManagementService messaging contract', () => {
   it('deduplicates repeated recipient ids into a single resolved message', async () => {
     const user = { findMany: jest.fn().mockResolvedValue([{ id: 'user-1' }]) };
     const message = { create: jest.fn().mockResolvedValue({ id: 'msg-1' }) };
-    const prisma = { user, message, $transaction: jest.fn((operations: Promise<unknown>[]) => Promise.all(operations)) } as any;
+    const prisma = { user, message: { ...message, findMany: jest.fn().mockResolvedValue([]) }, industrialPark: { findMany: jest.fn().mockResolvedValue([]) }, $transaction: jest.fn((operations: Promise<unknown>[]) => Promise.all(operations)) } as any;
     const service = new ManagementService(prisma, { record: jest.fn() } as any, config);
 
     await expect(service.sendMessage(actor(Role.SUPER_ADMIN), ['user-1', 'user-1'], 'Subject', 'Body'))

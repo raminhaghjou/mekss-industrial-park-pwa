@@ -26,6 +26,7 @@ import {
 } from './invoice-billing';
 import { buildImportTemplate, ImportTarget, parseImportWorkbook } from './invoice-import';
 import { PrismaService } from './prisma.service';
+import { CORRESPONDENT_POSITIONS, GUILD_PRESIDENT_ADDRESSEE, isMobile, OFFICER_POSITION_LABELS, serviceCompanyName, startOfToday } from './organization';
 import { currentCorrelationId } from './request-context';
 import { SmsGateway } from './sms.gateway';
 import { EffectivePayment, PlatformSettingsService } from './platform-settings.service';
@@ -33,6 +34,17 @@ import { SmsTemplateKey } from './sms/sms-templates';
 import { GatePassEvents } from './gate-pass-events';
 import { buildSemanticContainsOr } from '../shared/utils/semantic-search.util';
 import { canonicalPlateOrRaw, normalizePlate } from '../anpr/plate-grammar';
+
+export type MessageRecipient = {
+  id: string;
+  name: string;
+  role: Role;
+  phoneNumber: string | null;
+  factoryId: string | null;
+  factoryName: string | null;
+  /** Office the letter is addressed to; null for a personal contact. */
+  addressee: string | null;
+};
 
 type AuditPlan<T> = {
   action: string;
@@ -82,6 +94,9 @@ const USER_LIST_SELECT = Prisma.validator<Prisma.UserSelect>()({
   mustChangePassword: true,
   avatar: true,
   employeeOfFactoryId: true,
+  employeeOfParkId: true,
+  guildPosition: true,
+  contactPhone: true,
   canApproveRequestTypes: true,
   messagingRestricted: true,
   createdAt: true,
@@ -95,6 +110,7 @@ const USER_DETAIL_SELECT = Prisma.validator<Prisma.UserSelect>()({
   employeeOfFactory: { select: { id: true, name: true, parkId: true } },
   managedFactories: { select: { id: true, name: true, parkId: true, status: true, isApproved: true }, orderBy: { id: 'asc' } },
   managedParks: { select: { id: true, code: true, name: true, status: true }, orderBy: { id: 'asc' } },
+  securityShifts: { select: { parkId: true, isActive: true } },
 });
 
 type UserListRecord = Prisma.UserGetPayload<{ select: typeof USER_LIST_SELECT }>;
@@ -267,11 +283,13 @@ export class ManagementService {
   async users(query?: { page?: number; pageSize?: number; search?: string }) {
     const page = Math.max(1, Number(query?.page) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(query?.pageSize) || 20));
-    const where: Prisma.UserWhereInput =
-      buildSemanticContainsOr<Prisma.UserWhereInput>(
-        ['name', 'phoneNumber', 'email', 'username', 'nationalId'],
+    const where: Prisma.UserWhereInput = {
+      deletedAt: null,
+      ...(buildSemanticContainsOr<Prisma.UserWhereInput>(
+        ['name', 'phoneNumber', 'contactPhone', 'email', 'username', 'nationalId'],
         query?.search,
-      ) || {};
+      ) || {}),
+    };
     return this.prisma.$transaction(async (tx) => {
       const [records, total] = await Promise.all([
         tx.user.findMany({
@@ -294,12 +312,15 @@ export class ManagementService {
   }
 
   async createUser(actor: AuthenticatedUser, input: CreateManagedUserDto) {
+    if (input.role === Role.GUILD) throw new BadRequestException('کاربران انجمن صنفی از بخش «انجمن صنفی» ساخته می‌شوند.');
+    this.assertParkPlacement(input.role, input.employeeOfParkId ?? null, input.guardParkId ?? null, input.employeeOfFactoryId ?? null);
     const password = await bcrypt.hash(input.password, 12);
     const created = await this.userLifecycleTransaction(actor, undefined, async (tx) => {
       const managedParkIds = this.uniqueIds(input.managedParkIds ?? [], 'managedParkIds');
       const managedFactoryIds = this.uniqueIds(input.managedFactoryIds ?? [], 'managedFactoryIds');
       this.assertCreateAssignmentCompatibility(input.role, managedParkIds, managedFactoryIds, input.employeeOfFactoryId ?? null);
       await this.assertAssignmentTargets(tx, managedParkIds, managedFactoryIds, input.employeeOfFactoryId ?? null);
+      await this.assertParksExist(tx, [input.employeeOfParkId, input.guardParkId]);
 
       const created = await tx.user.create({
         data: {
@@ -317,9 +338,11 @@ export class ManagementService {
           ...(managedParkIds.length ? { managedParks: { connect: managedParkIds.map((id) => ({ id })) } } : {}),
           ...(managedFactoryIds.length ? { managedFactories: { connect: managedFactoryIds.map((id) => ({ id })) } } : {}),
           ...(input.employeeOfFactoryId ? { employeeOfFactory: { connect: { id: input.employeeOfFactoryId } } } : {}),
+          ...(input.employeeOfParkId ? { employeeOfPark: { connect: { id: input.employeeOfParkId } } } : {}),
         },
         select: USER_DETAIL_SELECT,
       });
+      if (input.guardParkId) await this.assignGuardPark(tx, created.id, input.guardParkId);
       return {
         result: this.safeUserDetail(created),
         audit: {
@@ -368,45 +391,65 @@ export class ManagementService {
         await this.assertAnotherActiveSuperAdmin(tx, id);
       }
 
+      if (existing.deletedAt) throw new NotFoundException('User not found');
+      if (finalRole !== existing.role && (finalRole === Role.GUILD || existing.role === Role.GUILD)) {
+        throw new ConflictException('کاربران انجمن صنفی فقط از بخش «انجمن صنفی» مدیریت می‌شوند.');
+      }
+
+      // A role change drops the assignments of the old role; only assignments sent explicitly can conflict.
       const currentParkIds = existing.managedParks.map(({ id: parkId }) => parkId).sort();
       const currentFactoryIds = existing.managedFactories.map(({ id: factoryId }) => factoryId).sort();
-      const desiredParkIds = input.managedParkIds === undefined ? currentParkIds : this.uniqueIds(input.managedParkIds, 'managedParkIds');
-      const requestedFactoryIds = input.managedFactoryIds === undefined ? currentFactoryIds : this.uniqueIds(input.managedFactoryIds, 'managedFactoryIds');
-      const desiredEmployeeFactoryId = input.employeeOfFactoryId === undefined ? existing.employeeOfFactoryId : input.employeeOfFactoryId;
+      const desiredParkIds = input.managedParkIds !== undefined
+        ? this.uniqueIds(input.managedParkIds, 'managedParkIds')
+        : finalRole === Role.PARK_MANAGER ? currentParkIds : [];
+      let desiredEmployeeFactoryId = input.employeeOfFactoryId !== undefined
+        ? input.employeeOfFactoryId
+        : finalRole === Role.EMPLOYEE ? existing.employeeOfFactoryId : null;
+      const staffRole = finalRole === Role.EMPLOYEE || finalRole === Role.COMPANY_OFFICER;
+      let desiredEmployeeParkId = input.employeeOfParkId !== undefined
+        ? input.employeeOfParkId
+        : staffRole ? existing.employeeOfParkId ?? null : null;
+      // An employee works either in a unit or in a park office, never both.
+      if (input.employeeOfParkId) desiredEmployeeFactoryId = input.employeeOfFactoryId ?? null;
+      else if (input.employeeOfFactoryId) desiredEmployeeParkId = null;
+      this.assertParkPlacement(finalRole, desiredEmployeeParkId, input.guardParkId ?? null, desiredEmployeeFactoryId);
+
+      let requestedFactoryIds = input.managedFactoryIds !== undefined
+        ? this.uniqueIds(input.managedFactoryIds, 'managedFactoryIds')
+        : finalRole === Role.FACTORY_OWNER ? currentFactoryIds : [];
+      let transferredFactoryIds: string[] = [];
 
       if (finalRole !== Role.PARK_MANAGER && desiredParkIds.length) {
         throw new ConflictException('Park assignments must be cleared before changing to this role');
       }
-      if (finalRole !== Role.FACTORY_OWNER && (currentFactoryIds.length || requestedFactoryIds.length)) {
-        throw new ConflictException('Factory ownership must be reassigned before changing to this role');
+      if (finalRole !== Role.FACTORY_OWNER) {
+        if (requestedFactoryIds.length) throw new ConflictException('Factory ownership must be reassigned before changing to this role');
+        if (currentFactoryIds.length) {
+          if (!input.transferFactoriesToId) {
+            throw new ConflictException('این کاربر مدیر واحد صنعتی است؛ برای تغییر نقش، مدیر جدید واحدهای او را انتخاب کنید.');
+          }
+          await this.transferFactories(tx, id, input.transferFactoriesToId);
+          transferredFactoryIds = currentFactoryIds;
+        }
       }
       if (finalRole !== Role.EMPLOYEE && desiredEmployeeFactoryId) {
         throw new ConflictException('Employee factory assignment must be cleared before changing to this role');
       }
-      if (finalRole === Role.PARK_MANAGER && (requestedFactoryIds.length || desiredEmployeeFactoryId)) {
-        throw new ConflictException('Assignments are incompatible with the PARK_MANAGER role');
-      }
-      if (finalRole === Role.FACTORY_OWNER && (desiredParkIds.length || desiredEmployeeFactoryId)) {
-        throw new ConflictException('Assignments are incompatible with the FACTORY_OWNER role');
-      }
-      if (finalRole === Role.EMPLOYEE && (desiredParkIds.length || requestedFactoryIds.length)) {
-        throw new ConflictException('Assignments are incompatible with the EMPLOYEE role');
-      }
-      if (finalRole !== Role.PARK_MANAGER && finalRole !== Role.FACTORY_OWNER && finalRole !== Role.EMPLOYEE
-        && (desiredParkIds.length || requestedFactoryIds.length || desiredEmployeeFactoryId)) {
-        throw new ConflictException('Assignments are incompatible with this role');
-      }
 
-      const removedFactoryIds = currentFactoryIds.filter((factoryId) => !requestedFactoryIds.includes(factoryId));
+      const removedFactoryIds = finalRole === Role.FACTORY_OWNER
+        ? currentFactoryIds.filter((factoryId) => !requestedFactoryIds.includes(factoryId))
+        : [];
       if (removedFactoryIds.length) {
         throw new ConflictException('Required factory ownership must be reassigned through another owner before removal');
       }
+      requestedFactoryIds = finalRole === Role.FACTORY_OWNER ? requestedFactoryIds : [];
       await this.assertAssignmentTargets(
         tx,
         input.managedParkIds === undefined ? [] : desiredParkIds,
         input.managedFactoryIds === undefined ? [] : requestedFactoryIds,
         input.employeeOfFactoryId === undefined ? null : desiredEmployeeFactoryId,
       );
+      await this.assertParksExist(tx, [input.employeeOfParkId, input.guardParkId]);
 
       const data: Prisma.UserUpdateInput = {};
       const changes: Record<string, Prisma.InputJsonValue> = {};
@@ -425,9 +468,12 @@ export class ManagementService {
       setScalar('isApproved', input.isApproved, existing.isApproved);
       setScalar('isActive', input.isActive, existing.isActive);
 
-      const parkAssignmentsChanged = input.managedParkIds !== undefined && !this.sameIds(currentParkIds, desiredParkIds);
+      const parkAssignmentsChanged = !this.sameIds(currentParkIds, desiredParkIds);
       const addedFactoryIds = input.managedFactoryIds === undefined ? [] : requestedFactoryIds.filter((factoryId) => !currentFactoryIds.includes(factoryId));
-      const employeeAssignmentChanged = input.employeeOfFactoryId !== undefined && desiredEmployeeFactoryId !== existing.employeeOfFactoryId;
+      const employeeAssignmentChanged = desiredEmployeeFactoryId !== (existing.employeeOfFactoryId ?? null);
+      const officeAssignmentChanged = desiredEmployeeParkId !== (existing.employeeOfParkId ?? null);
+      const leftGuardRole = existing.role === Role.SECURITY_GUARD && finalRole !== Role.SECURITY_GUARD;
+      const guardPostChanged = finalRole === Role.SECURITY_GUARD && Boolean(input.guardParkId);
       if (parkAssignmentsChanged) {
         data.managedParks = { set: desiredParkIds.map((parkId) => ({ id: parkId })) };
         changes.managedParkIds = desiredParkIds;
@@ -440,6 +486,20 @@ export class ManagementService {
         data.employeeOfFactory = desiredEmployeeFactoryId ? { connect: { id: desiredEmployeeFactoryId } } : { disconnect: true };
         changes.employeeOfFactoryId = desiredEmployeeFactoryId;
       }
+      if (officeAssignmentChanged) {
+        data.employeeOfPark = desiredEmployeeParkId ? { connect: { id: desiredEmployeeParkId } } : { disconnect: true };
+        changes.employeeOfParkId = desiredEmployeeParkId;
+      }
+      if (finalRole !== existing.role && finalRole !== Role.EMPLOYEE) data.canApproveRequestTypes = [];
+      if (leftGuardRole) await tx.securityGuard.deleteMany({ where: { userId: id } });
+      if (guardPostChanged) {
+        await this.assignGuardPark(tx, id, input.guardParkId as string);
+        changes.guardParkId = input.guardParkId as string;
+      }
+      if (transferredFactoryIds.length) {
+        changes.transferredFactoryIds = transferredFactoryIds;
+        changes.transferFactoriesToId = input.transferFactoriesToId as string;
+      }
 
       const phoneChanged = input.phoneNumber !== undefined && input.phoneNumber !== existing.phoneNumber;
       const accessChanged = phoneChanged
@@ -448,7 +508,10 @@ export class ManagementService {
         || input.isActive !== undefined && input.isActive !== existing.isActive
         || parkAssignmentsChanged
         || addedFactoryIds.length > 0
-        || employeeAssignmentChanged;
+        || employeeAssignmentChanged
+        || officeAssignmentChanged
+        || guardPostChanged
+        || transferredFactoryIds.length > 0;
       if (!Object.keys(changes).length) {
         const unchanged = await tx.user.findUnique({ where: { id }, select: USER_DETAIL_SELECT });
         if (!unchanged) throw new NotFoundException('User not found');
@@ -469,22 +532,108 @@ export class ManagementService {
     });
   }
 
-  async deleteUser(actor: AuthenticatedUser, id: string) {
+  /**
+   * A user without any history is erased. One with history is only removed with `force` (super
+   * admin): the account disappears and its mobile/username are freed, while letters, invoices and
+   * audit rows keep their author.
+   */
+  async deleteUser(actor: AuthenticatedUser, id: string, force = false) {
     if (actor.id === id) throw new ForbiddenException('You cannot delete your own account');
     try {
-      return await this.userLifecycleTransaction(actor, id, async (tx) => {
+      return await this.userLifecycleTransaction(actor, id, async (tx): Promise<UserMutationOutcome<{ id: string; deleted: boolean; archived?: boolean }>> => {
         const target = await tx.user.findUnique({ where: { id } });
-        if (!target) throw new NotFoundException('User not found');
+        if (!target || target.deletedAt) throw new NotFoundException('User not found');
         if (this.isActiveApprovedSuperAdmin(target)) await this.assertAnotherActiveSuperAdmin(tx, id);
         const blockers = await this.userDeleteBlockers(tx, id);
-        if (blockers.length) throw this.userDeleteConflict(blockers);
-        await tx.user.delete({ where: { id } });
-        return { result: { id, deleted: true }, audit: { action: 'USER_DELETED' } };
+        if (!blockers.length) {
+          await this.detachAccount(tx, id);
+          await tx.user.delete({ where: { id } });
+          return { result: { id, deleted: true }, audit: { action: 'USER_DELETED' } };
+        }
+        if (!force || actor.role !== Role.SUPER_ADMIN) throw this.userDeleteConflict(blockers);
+        const owned = await tx.factory.findMany({ where: { managerId: id }, select: { name: true }, take: 5 });
+        if (owned.length) {
+          throw new ConflictException(`این کاربر مدیر واحد ${owned.map((item) => `«${item.name}»`).join('، ')} است؛ ابتدا مدیر واحد را تغییر دهید یا واحد را حذف کنید.`);
+        }
+        await this.archiveUser(tx, id);
+        return { result: { id, deleted: true, archived: true }, audit: { action: 'USER_ARCHIVED', changes: { blockers, phoneNumber: target.phoneNumber, name: target.name } } };
       });
     } catch (error) {
       if (this.prismaErrorCode(error) === 'P2003') throw this.userDeleteConflict([]);
       throw error;
     }
+  }
+
+  /** Erases an account, or archives it when records still point at it. */
+  async removeAccount(userId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      if ((await this.userDeleteBlockers(tx, userId)).length) await this.archiveUser(tx, userId);
+      else {
+        await this.detachAccount(tx, userId);
+        await tx.user.delete({ where: { id: userId } });
+      }
+    });
+  }
+
+  /** Removes the links that carry no history: sessions, gate posts, seats and overrides. */
+  private async detachAccount(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.securityGuard?.deleteMany({ where: { userId } });
+    await tx.organizationOfficer?.updateMany({ where: { userId }, data: { userId: null } });
+    await tx.permissionOverride?.deleteMany({ where: { subjectType: 'USER', subjectId: userId } });
+  }
+
+  private async archiveUser(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await this.detachAccount(tx, userId);
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        deletedAt: new Date(),
+        isActive: false,
+        sessionVersion: { increment: 1 },
+        phoneNumber: `deleted-${userId}`,
+        username: null,
+        nationalId: null,
+        email: null,
+        contactPhone: null,
+        guildPosition: null,
+        employeeOfFactory: { disconnect: true },
+        employeeOfPark: { disconnect: true },
+        requestedPark: { disconnect: true },
+        managedParks: { set: [] },
+      },
+    });
+    await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+  }
+
+  private assertParkPlacement(role: Role, employeeParkId: string | null, guardParkId: string | null, employeeFactoryId: string | null): void {
+    if (employeeParkId && role !== Role.EMPLOYEE && role !== Role.COMPANY_OFFICER) {
+      throw new BadRequestException(`Assignments are incompatible with the ${role} role`);
+    }
+    if (employeeParkId && employeeFactoryId) throw new BadRequestException('کارمند فقط به یک واحد یا یک شهرک اختصاص می‌یابد.');
+    if (guardParkId && role !== Role.SECURITY_GUARD) throw new BadRequestException(`Assignments are incompatible with the ${role} role`);
+  }
+
+  private async assertParksExist(tx: Prisma.TransactionClient, parkIds: Array<string | null | undefined>): Promise<void> {
+    const ids = [...new Set(parkIds.filter((value): value is string => Boolean(value)))];
+    if (ids.length && (await tx.industrialPark.count({ where: { id: { in: ids } } })) !== ids.length) {
+      throw new BadRequestException('One or more managed parks do not exist');
+    }
+  }
+
+  private async assignGuardPark(tx: Prisma.TransactionClient, userId: string, parkId: string): Promise<void> {
+    const current = await tx.securityGuard.findMany({ where: { userId, isActive: true }, select: { parkId: true } });
+    if (current.length === 1 && current[0].parkId === parkId) return;
+    await tx.securityGuard.deleteMany({ where: { userId } });
+    const shiftEnd = new Date();
+    shiftEnd.setFullYear(shiftEnd.getFullYear() + 10);
+    await tx.securityGuard.create({ data: { userId, parkId, shiftStart: new Date(), shiftEnd, isActive: true } });
+  }
+
+  private async transferFactories(tx: Prisma.TransactionClient, fromId: string, toId: string): Promise<void> {
+    if (fromId === toId) throw new BadRequestException('مدیر جدید باید کاربر دیگری باشد.');
+    const owner = await tx.user.findFirst({ where: { id: toId, role: Role.FACTORY_OWNER, isActive: true, isApproved: true }, select: { id: true } });
+    if (!owner) throw new BadRequestException('مدیر جدید باید کاربر فعال و تاییدشده با نقش «مدیر واحد» باشد.');
+    await tx.factory.updateMany({ where: { managerId: fromId }, data: { managerId: toId } });
   }
 
   async setUserActive(actor: AuthenticatedUser, id: string, isActive: boolean) {
@@ -3935,14 +4084,27 @@ export class ManagementService {
       const isSuperAdmin = user.role === Role.SUPER_ADMIN;
       const isParkManager = user.role === Role.PARK_MANAGER;
       const hasGlobalFactoryScope = isSuperAdmin || user.role === Role.GOVERNMENT_OFFICIAL;
-      const factoryScope: Prisma.FactoryWhereInput = isParkManager
+      // Employees, company officers and guild accounts have their own narrow scopes.
+      const me = user.role === Role.EMPLOYEE || user.role === Role.COMPANY_OFFICER
+        ? await tx.user.findUnique({ where: { id: user.id }, select: { employeeOfFactoryId: true, employeeOfParkId: true } })
+        : null;
+      const isEmployee = user.role === Role.EMPLOYEE;
+      const isGuild = user.role === Role.GUILD;
+      const ownScope: Prisma.FactoryWhereInput | null = isEmployee || user.role === Role.COMPANY_OFFICER
+        ? me?.employeeOfFactoryId
+          ? { id: me.employeeOfFactoryId }
+          : me?.employeeOfParkId ? { parkId: me.employeeOfParkId } : { id: '__none__' }
+        : null;
+      const factoryScope: Prisma.FactoryWhereInput = ownScope ?? (isParkManager
         ? { park: { is: { managers: { some: { id: user.id } } } } }
         : user.role === Role.FACTORY_OWNER
           ? (user.activeFactoryId ? { managerId: user.id, id: user.activeFactoryId } : { managerId: user.id })
           : user.role === Role.SECURITY_GUARD
             ? { park: { is: { securityGuards: { some: { userId: user.id, isActive: true } } } } }
-            : {};
+            : {});
       const factoryWhere = hasGlobalFactoryScope ? {} : { factory: { is: factoryScope } };
+      // Guild accounts see the public picture of the parks, never their operations.
+      const operationsWhere = isGuild || user.role === Role.COMPANY_OFFICER ? { factoryId: '__none__' } : factoryWhere;
       const advertisementWhere: Prisma.AdvertisementWhereInput = {
         status: AdvertisementStatus.PENDING,
         ...(isParkManager ? { park: { is: { managers: { some: { id: user.id } } } } } : {}),
@@ -3957,6 +4119,7 @@ export class ManagementService {
         status: { not: EmergencyStatus.RESOLVED },
         ...(emergencyParkIds ? { parkId: { in: emergencyParkIds } } : {}),
       };
+      const requestWhere: Prisma.RequestWhereInput = isEmployee ? { creatorId: user.id } : operationsWhere;
 
       const unpaidStatuses = { in: [InvoiceStatus.PENDING, InvoiceStatus.OVERDUE, InvoiceStatus.AWAITING_CONFIRMATION] as InvoiceStatus[] };
       const factoryUnpaidWhere: Prisma.InvoiceWhereInput = {
@@ -3973,7 +4136,7 @@ export class ManagementService {
         }
         : user.role === Role.FACTORY_OWNER
           ? factoryUnpaidWhere
-          : isSuperAdmin
+          : isSuperAdmin || isEmployee || isGuild || user.role === Role.COMPANY_OFFICER
             ? { id: { in: [] } } // SA is never personally billed via this banner
             : factoryUnpaidWhere;
 
@@ -3996,13 +4159,13 @@ export class ManagementService {
         unitsWithDebt,
       ] = await Promise.all([
         tx.factory.count({ where: factoryScope }),
-        tx.gatePass.count({ where: factoryWhere }),
-        tx.invoice.count({ where: { targetType: InvoiceTarget.FACTORY, ...factoryWhere } }),
-        tx.request.count({ where: factoryWhere }),
+        tx.gatePass.count({ where: operationsWhere }),
+        tx.invoice.count({ where: { targetType: InvoiceTarget.FACTORY, ...operationsWhere } }),
+        tx.request.count({ where: requestWhere }),
         tx.emergencyAlert.count({ where: emergencyWhere }),
         tx.gatePass.count({
           where: {
-            ...factoryWhere,
+            ...operationsWhere,
             // Each role counts the stage waiting on it: guards → approved passes, reviewers → new ones.
             status: user.role === Role.SECURITY_GUARD
               ? GatePassStatus.APPROVED
@@ -4011,7 +4174,7 @@ export class ManagementService {
                 : { in: [GatePassStatus.PENDING, GatePassStatus.APPROVED] },
           },
         }),
-        tx.request.count({ where: { ...factoryWhere, status: RequestStatus.PENDING } }),
+        tx.request.count({ where: { ...requestWhere, status: RequestStatus.PENDING } }),
         canReviewPendingWork
           ? tx.advertisement.count({ where: advertisementWhere })
           : Promise.resolve(0),
@@ -4166,8 +4329,18 @@ export class ManagementService {
         })
         : [];
 
+      const userWhere = this.dashboardUserWhere(user, factoryScope);
+      const [users, parks, unreadMessages] = await Promise.all([
+        userWhere ? tx.user.count?.({ where: userWhere }) : null,
+        isSuperAdmin || isGuild || user.role === Role.GOVERNMENT_OFFICIAL ? tx.industrialPark.count?.() : null,
+        tx.message?.count({ where: { receiverId: user.id, status: MessageStatus.UNREAD } }),
+      ]);
+
       return {
         activePark,
+        users: users ?? 0,
+        parks: parks ?? 0,
+        unreadMessages: unreadMessages ?? 0,
         factories,
         gatePasses: passes,
         invoices,
@@ -4192,6 +4365,32 @@ export class ManagementService {
         recentPriorityItems,
       };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  }
+
+  /**
+   * The people the actor's "users" card counts: everyone for platform-wide roles, the people of
+   * the managed parks for a service company, and their own employees for a unit manager.
+   */
+  private dashboardUserWhere(user: AuthenticatedUser, factoryScope: Prisma.FactoryWhereInput): Prisma.UserWhereInput | null {
+    const existing: Prisma.UserWhereInput = { deletedAt: null };
+    if (user.role === Role.SUPER_ADMIN || user.role === Role.GUILD || user.role === Role.GOVERNMENT_OFFICIAL) return existing;
+    if (user.role === Role.FACTORY_OWNER) {
+      return { ...existing, role: Role.EMPLOYEE, employeeOfFactory: { is: factoryScope } };
+    }
+    if (user.role === Role.PARK_MANAGER) {
+      const park: Prisma.IndustrialParkWhereInput = { managers: { some: { id: user.id } } };
+      return {
+        ...existing,
+        id: { not: user.id },
+        OR: [
+          { managedFactories: { some: { park: { is: park } } } },
+          { employeeOfFactory: { is: { park: { is: park } } } },
+          { employeeOfPark: { is: park } },
+          { securityShifts: { some: { park: { is: park } } } },
+        ],
+      };
+    }
+    return null;
   }
 
   private async eligibleAdvertisementParks(actor: AuthenticatedUser, db: AdvertisementScopeDatabase = this.prisma): Promise<AdvertisementParkSummary[]> {
@@ -4530,20 +4729,21 @@ export class ManagementService {
   }
 
   async sendDirectMessage(actor: AuthenticatedUser, input: SendDirectMessageDto) {
-    const allowed = await this.messageRecipients(actor);
-    const allowedIds = new Set(allowed.map((item) => item.id));
-    if (!allowedIds.has(input.receiverId)) {
+    const matches = (await this.messageRecipients(actor)).filter((item) => item.id === input.receiverId);
+    const match = input.addressee ? matches.find((item) => item.addressee === input.addressee) : matches[0];
+    if (!match) {
       throw new ForbiddenException('Receiver is not in your allowed messaging scope');
     }
 
     const receiver = await this.prisma.user.findUnique({
       where: { id: input.receiverId },
-      select: { id: true, name: true, phoneNumber: true, isActive: true, messagingRestricted: true, role: true },
+      select: { id: true, name: true, phoneNumber: true, contactPhone: true, isActive: true, messagingRestricted: true, role: true },
     });
     if (!receiver?.isActive) throw new BadRequestException('Receiver is invalid or inactive');
 
     const privilegedSender = actor.role === Role.SUPER_ADMIN || actor.role === Role.PARK_MANAGER;
-    if (receiver.messagingRestricted && !privilegedSender) {
+    // A letter to an office (service company, chairman, inspector) is always accepted.
+    if (receiver.messagingRestricted && !privilegedSender && !match.addressee) {
       throw new ForbiddenException('This manager has restricted unsolicited messaging');
     }
 
@@ -4554,6 +4754,7 @@ export class ManagementService {
         subject: input.subject,
         body: input.body,
         attachments: input.attachments || [],
+        ...(match.addressee ? { addressee: match.addressee } : {}),
       },
       include: {
         sender: { select: { id: true, name: true, role: true } },
@@ -4562,12 +4763,13 @@ export class ManagementService {
     });
     await this.audit.record({ userId: actor.id, action: 'MESSAGE_SENT', entity: 'Message', entityId: message.id });
     // Do not create a parallel in-app Notification here — the Message inbox is the source of truth.
-    if (receiver.phoneNumber) {
+    const mobile = receiver.contactPhone ?? receiver.phoneNumber;
+    if (isMobile(mobile)) {
       const sender = await this.prisma.user.findUnique({ where: { id: actor.id }, select: { name: true } });
       if (actor.role === Role.PARK_MANAGER && receiver.role === Role.FACTORY_OWNER) {
-        await this.safeSendSms(receiver.phoneNumber, 'MESSAGE_FROM_PARK_MANAGER', [receiver.name, sender?.name || 'مدیر عامل شهرک']);
+        await this.safeSendSms(mobile, 'MESSAGE_FROM_PARK_MANAGER', [receiver.name, sender?.name || 'مدیر عامل شهرک']);
       } else {
-        await this.safeSendSms(receiver.phoneNumber, 'MESSAGE_RECEIVED', [input.subject]);
+        await this.safeSendSms(mobile, 'MESSAGE_RECEIVED', [input.subject]);
       }
     }
     return message;
@@ -4579,7 +4781,7 @@ export class ManagementService {
     const scopedIds = Array.from(new Set(recipientIds)).filter((id) => allowedIds.has(id));
     const validRecipients = await this.prisma.user.findMany({
       where: { id: { in: scopedIds }, isActive: true },
-      select: { id: true, phoneNumber: true },
+      select: { id: true, phoneNumber: true, contactPhone: true },
     });
     if (!validRecipients.length) throw new BadRequestException('No valid recipients were resolved');
     const excludedCount = Math.max(0, Array.from(new Set(recipientIds)).length - validRecipients.length);
@@ -4596,7 +4798,8 @@ export class ManagementService {
       changes: { recipientCount: created.length },
     });
     await Promise.all(validRecipients.map(async (recipient) => {
-      if (recipient.phoneNumber) await this.safeSendSms(recipient.phoneNumber, 'MESSAGE_RECEIVED', [subject]);
+      const mobile = recipient.contactPhone ?? recipient.phoneNumber;
+      if (mobile && !mobile.startsWith('deleted-') && !mobile.startsWith('guild-')) await this.safeSendSms(mobile, 'MESSAGE_RECEIVED', [subject]);
     }));
     return { sentCount: created.length, excludedCount };
   }
@@ -4629,7 +4832,7 @@ export class ManagementService {
     },
   ): Promise<string[]> {
     if (input.audience === 'SYSTEM_ALL') {
-      if (actor.role !== Role.SUPER_ADMIN) {
+      if (actor.role !== Role.SUPER_ADMIN && actor.role !== Role.GUILD) {
         throw new ForbiddenException('Only super admins can broadcast to the entire system');
       }
       const users = await this.prisma.user.findMany({
@@ -4744,7 +4947,108 @@ export class ManagementService {
     return users.map((u) => u.id);
   }
 
-  async messageRecipients(actor: AuthenticatedUser) {
+  /**
+   * Who the actor may write to: the contacts of their role, the offices they can address
+   * («خطاب به»: service company, its chairman and inspectors, the guild president) and, so that
+   * a letter can be answered, whoever has written to them.
+   */
+  async messageRecipients(actor: AuthenticatedUser): Promise<MessageRecipient[]> {
+    if (actor.role === Role.GUILD) {
+      const users = await this.prisma.user.findMany({
+        where: { isActive: true, isApproved: true, deletedAt: null, id: { not: actor.id } },
+        select: { id: true, name: true, phoneNumber: true, contactPhone: true, role: true },
+        orderBy: [{ role: 'asc' }, { name: 'asc' }],
+        take: 5000,
+      });
+      return users.map(({ contactPhone, ...user }) => ({ ...user, phoneNumber: contactPhone ?? user.phoneNumber, factoryId: null, factoryName: null, addressee: null }));
+    }
+    const contacts: MessageRecipient[] = (await this.roleRecipients(actor) ?? []).map((item: any) => ({
+      id: item.id,
+      name: item.name,
+      phoneNumber: item.phoneNumber,
+      role: item.role,
+      factoryId: item.factoryId ?? null,
+      factoryName: item.factoryName ?? null,
+      addressee: null,
+    }));
+    const known = new Set(contacts.map((item) => item.id));
+    const offices = await this.officeRecipients(actor);
+    const officeIds = new Set(offices.map((item) => item.id));
+    const senders = await this.prisma.message.findMany?.({
+      where: { receiverId: actor.id, sender: { isActive: true, isApproved: true, deletedAt: null, role: { not: Role.GUILD } } },
+      select: { sender: { select: { id: true, name: true, role: true } } },
+      distinct: ['senderId'],
+      take: 500,
+    }) ?? [];
+    const replies = senders
+      .map((row) => row.sender)
+      .filter((sender) => sender && !known.has(sender.id) && !officeIds.has(sender.id) && sender.id !== actor.id)
+      .map((sender) => ({ ...sender, phoneNumber: null, factoryId: null, factoryName: null, addressee: null }));
+    return [...offices, ...contacts, ...replies];
+  }
+
+  private async officeRecipients(actor: AuthenticatedUser): Promise<MessageRecipient[]> {
+    const entry = (user: { id: string; name: string; role: Role }, addressee: string): MessageRecipient =>
+      ({ id: user.id, name: user.name, role: user.role, phoneNumber: null, factoryId: null, factoryName: null, addressee });
+    const reachable = { isActive: true, isApproved: true, deletedAt: null, id: { not: actor.id } };
+    const offices: MessageRecipient[] = [];
+
+    const president = await this.prisma.user.findFirst?.({
+      where: { ...reachable, role: Role.GUILD, guildPosition: 'PRESIDENT' },
+      select: { id: true, name: true, role: true },
+    });
+    if (president) offices.push(entry(president, GUILD_PRESIDENT_ADDRESSEE));
+
+    // Officers of a service company are reachable by its unit managers, the company and the platform.
+    const companyContacts = new Set<Role>([Role.FACTORY_OWNER, Role.PARK_MANAGER, Role.COMPANY_OFFICER, Role.SUPER_ADMIN, Role.EMPLOYEE, Role.SECURITY_GUARD]);
+    if (!companyContacts.has(actor.role)) return offices;
+    const parkIds = await this.correspondentParkIds(actor);
+    if (!parkIds.length) return offices;
+    const parks = await this.prisma.industrialPark.findMany({
+      where: { id: { in: parkIds } },
+      select: { id: true, name: true, managers: { where: reachable, select: { id: true, name: true, role: true } } },
+    });
+    if (actor.role !== Role.PARK_MANAGER && actor.role !== Role.SUPER_ADMIN) {
+      for (const park of parks) {
+        for (const manager of park.managers ?? []) offices.push(entry(manager, serviceCompanyName(park.name)));
+      }
+    }
+    if (actor.role === Role.EMPLOYEE || actor.role === Role.SECURITY_GUARD) return offices;
+
+    const officers = await this.prisma.organizationOfficer?.findMany({
+      where: {
+        orgKey: { in: parkIds },
+        position: { in: [...CORRESPONDENT_POSITIONS] },
+        termEnd: { gte: startOfToday() },
+        userId: { not: null },
+      },
+      orderBy: { position: 'asc' },
+    }) ?? [];
+    if (!officers.length) return offices;
+    const accounts = await this.prisma.user.findMany({
+      where: { ...reachable, AND: [{ id: { in: officers.map((officer) => officer.userId as string) } }] },
+      select: { id: true, name: true, role: true },
+    });
+    for (const officer of officers) {
+      const account = accounts.find((user) => user.id === officer.userId);
+      const park = parks.find((item) => item.id === officer.orgKey);
+      if (account && park) {
+        offices.push(entry({ ...account, name: officer.fullName }, `${OFFICER_POSITION_LABELS[officer.position]} ${serviceCompanyName(park.name)}`));
+      }
+    }
+    return offices;
+  }
+
+  private async correspondentParkIds(actor: AuthenticatedUser): Promise<string[]> {
+    if (actor.role === Role.COMPANY_OFFICER) {
+      const officer = await this.prisma.user.findUnique({ where: { id: actor.id }, select: { employeeOfParkId: true } });
+      const seats = await this.prisma.organizationOfficer?.findMany({ where: { userId: actor.id }, select: { orgKey: true } }) ?? [];
+      return [...new Set([officer?.employeeOfParkId, ...seats.map((seat) => seat.orgKey)].filter((id): id is string => Boolean(id)))];
+    }
+    return this.actorParkIds(actor);
+  }
+
+  private async roleRecipients(actor: AuthenticatedUser) {
     const select = {
       id: true,
       name: true,
@@ -4756,10 +5060,37 @@ export class ManagementService {
 
     if (actor.role === Role.SUPER_ADMIN) {
       return this.prisma.user.findMany({
-        where: { isActive: true, isApproved: true, id: { not: actor.id } },
+        where: { isActive: true, isApproved: true, deletedAt: null, id: { not: actor.id } },
         select,
         orderBy: [{ role: 'asc' }, { name: 'asc' }],
         take: 2000,
+      });
+    }
+
+    if (actor.role === Role.COMPANY_OFFICER) {
+      const parkIds = await this.correspondentParkIds(actor);
+      if (!parkIds.length) return [];
+      const factories = await this.prisma.factory.findMany({
+        where: { parkId: { in: parkIds }, isApproved: true },
+        select: { id: true, name: true, managerId: true },
+        orderBy: { name: 'asc' },
+      });
+      const managers = await this.prisma.user.findMany({
+        where: {
+          OR: [
+            { id: { in: factories.map((f) => f.managerId) } },
+            { managedParks: { some: { id: { in: parkIds } } } },
+          ],
+          isActive: true,
+          isApproved: true,
+          id: { not: actor.id },
+        },
+        select,
+        orderBy: { name: 'asc' },
+      });
+      return managers.map((manager) => {
+        const factory = factories.find((item) => item.managerId === manager.id);
+        return { ...manager, factoryId: factory?.id ?? null, factoryName: factory?.name ?? null };
       });
     }
 
@@ -5016,8 +5347,7 @@ export class ManagementService {
 
     const blockers = await this.userDeleteBlockers(this.prisma, userId);
     if (blockers.length) {
-      await this.prisma.user.update({ where: { id: userId }, data: { isActive: false, sessionVersion: { increment: 1 } } });
-      await this.prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await this.archiveUser(this.prisma, userId);
       await this.audit.record({
         userId: actor.id,
         action: 'FACTORY_STAFF_DEACTIVATED',
@@ -5187,15 +5517,8 @@ export class ManagementService {
 
     const blockers = await this.userDeleteBlockers(this.prisma, userId);
     if (blockers.length) {
-      // Soft-delete when hard delete is blocked by business relations.
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { isActive: false, sessionVersion: { increment: 1 } },
-      });
-      await this.prisma.refreshToken.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+      // Archive when a hard delete would orphan business records.
+      await this.archiveUser(this.prisma, userId);
       await this.audit.record({
         userId: actor.id,
         action: 'PARK_STAFF_DEACTIVATED',
@@ -5955,7 +6278,6 @@ export class ManagementService {
       ['اطلاعیه', tx.announcement.count({ where: { createdById: userId } })],
       ['آگهی', tx.advertisement.count({ where: { createdById: userId } })],
       ['بنر', tx.dashboardBanner.count({ where: { createdById: userId } })],
-      ['شیفت نگهبانی', tx.securityGuard.count({ where: { userId } })],
       ['هشدار اضطراری', tx.emergencyAlert.count({ where: { createdById: userId } })],
       ['تراکنش پرداخت', tx.paymentTransaction.count({ where: { initiatedById: userId } })],
       ['فایل بارگذاری‌شده', tx.scopedFile.count({ where: { uploadedById: userId } })],
@@ -6002,6 +6324,8 @@ export class ManagementService {
       SECURITY_GUARD: [...shared, 'verify_gate_passes', 'view_emergencies'],
       GOVERNMENT_OFFICIAL: [...shared, 'view_reports'],
       EMPLOYEE: shared,
+      GUILD: [...shared, 'view_parks', 'send_messages'],
+      COMPANY_OFFICER: [...shared, 'send_messages'],
     };
     return byRole[role] || shared;
   }
@@ -6161,8 +6485,11 @@ export class ManagementService {
     return updated;
   }
 
-  /** Removes a unit registered by mistake. Units with any business history must be suspended instead. */
-  async deleteFactory(actor: AuthenticatedUser, id: string) {
+  /**
+   * Removes a unit registered by mistake. A unit with business history can only be removed by the
+   * super admin with `force`, which erases that history; everyone else suspends it instead.
+   */
+  async deleteFactory(actor: AuthenticatedUser, id: string, force = false) {
     if (actor.role !== Role.SUPER_ADMIN && actor.role !== Role.PARK_MANAGER) {
       throw new ForbiddenException('Only park managers can delete factories');
     }
@@ -6175,7 +6502,10 @@ export class ManagementService {
           const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`SELECT "id" FROM "Factory" WHERE "id" = ${id} FOR UPDATE`);
           if (!locked.length) throw new NotFoundException('Factory not found');
           const blockers = await this.factoryDeleteBlockers(tx, id);
-          if (blockers.length) throw this.factoryDeleteConflict(blockers);
+          if (blockers.length) {
+            if (!force || actor.role !== Role.SUPER_ADMIN) throw this.factoryDeleteConflict(blockers);
+            await this.purgeFactoryHistory(tx, id);
+          }
           await tx.factory.delete({ where: { id } });
         },
       );
@@ -6187,6 +6517,17 @@ export class ManagementService {
       await this.notifyUser(factory.managerId, 'حذف واحد صنعتی', `واحد «${factory.name}» توسط مدیریت شهرک از سامانه حذف شد.`, 'WARNING');
     }
     return { id, deleted: true };
+  }
+
+  private async purgeFactoryHistory(tx: Prisma.TransactionClient, factoryId: string): Promise<void> {
+    const staff = await tx.user.findMany({ where: { employeeOfFactoryId: factoryId }, select: { id: true } });
+    for (const member of staff) await this.archiveUser(tx, member.id);
+    await tx.request.deleteMany({ where: { factoryId } });
+    await tx.announcement.deleteMany({ where: { factoryId } });
+    await tx.gatePass.deleteMany({ where: { factoryId } });
+    // Installments reference their parent invoice, so they go first.
+    await tx.invoice.deleteMany({ where: { factoryId, parentInvoiceId: { not: null } } });
+    await tx.invoice.deleteMany({ where: { factoryId } });
   }
 
   private async factoryDeleteBlockers(tx: Prisma.TransactionClient, factoryId: string): Promise<string[]> {

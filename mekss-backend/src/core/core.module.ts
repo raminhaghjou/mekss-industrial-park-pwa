@@ -22,6 +22,9 @@ import { EphemeralStore } from './security/ephemeral-store';
 import { RateLimitService } from './security/rate-limit.service';
 import { CaptchaService } from './security/captcha.service';
 import { FeaturesController } from './features.controller';
+import { PermissionsService } from './permissions.service';
+import { OrganizationController } from './organization.controller';
+import { OrganizationService } from './organization.service';
 
 @Module({
   imports: [
@@ -37,7 +40,7 @@ import { FeaturesController } from './features.controller';
       },
     }),
   ],
-  controllers: [AuthController, HealthController, FeaturesController, ManagementController, PaymentCallbackController, WalletPaymentCallbackController, FilesController],
+  controllers: [AuthController, HealthController, FeaturesController, OrganizationController, ManagementController, PaymentCallbackController, WalletPaymentCallbackController, FilesController],
   providers: [
     PrismaService,
     AuditService,
@@ -54,8 +57,10 @@ import { FeaturesController } from './features.controller';
     CaptchaService,
     JwtAuthGuard,
     RolesGuard,
+    PermissionsService,
+    OrganizationService,
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
   ],
-  exports: [PrismaService, AuditService, JwtAuthGuard, RolesGuard, StorageService, FilesService, GatePassEvents, ManagementService, JwtModule, SmsGateway, RateLimitService, PlatformSettingsService],
+  exports: [PrismaService, AuditService, JwtAuthGuard, RolesGuard, PermissionsService, StorageService, FilesService, GatePassEvents, ManagementService, JwtModule, SmsGateway, RateLimitService, PlatformSettingsService],
 })
 export class CoreModule {}

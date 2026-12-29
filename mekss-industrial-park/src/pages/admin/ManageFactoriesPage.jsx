@@ -85,7 +85,7 @@ const requiredProfileFields = ['name', 'licenseNumber', 'nationalId', 'activityT
 const optionalTextFields = ['fax', 'email', 'website', 'description', 'ceoName'];
 const profileFields = [...requiredProfileFields, ...optionalTextFields, 'employees'];
 const createFields = [...profileFields, 'parkId', 'managerId'];
-/** @typedef {{ type: 'create' | 'update' | 'approve' | 'reject' | 'approvePending' | 'rejectPending' | 'suspend' | 'unsuspend' | 'delete' | 'changeOwner', id?: string, payload?: Record<string, any>, reason?: string, managerId?: string }} FactoryOperation */
+/** @typedef {{ type: 'create' | 'update' | 'approve' | 'reject' | 'approvePending' | 'rejectPending' | 'suspend' | 'unsuspend' | 'delete' | 'changeOwner', id?: string, payload?: Record<string, any>, reason?: string, managerId?: string, force?: boolean }} FactoryOperation */
 /** Operations whose server errors are already specific Persian messages. */
 const SERVER_WORDED_OPERATIONS = ['delete', 'changeOwner'];
 const emptyForm = {
@@ -375,6 +375,7 @@ const ManageFactoriesPage = () => {
   const [suspendTarget, setSuspendTarget] = React.useState(null);
   const [unsuspendTarget, setUnsuspendTarget] = React.useState(null);
   const [deleteTarget, setDeleteTarget] = React.useState(null);
+  const [forceTarget, setForceTarget] = React.useState(null);
   const [ownerTarget, setOwnerTarget] = React.useState(null);
   const [nextOwnerId, setNextOwnerId] = React.useState('');
   const [mutationLocked, setMutationLocked] = React.useState(false);
@@ -449,7 +450,7 @@ const ManageFactoriesPage = () => {
       if (operation.type === 'rejectPending') return factoryApi.rejectPendingChanges(operation.id);
       if (operation.type === 'suspend') return factoryApi.suspendFactory(operation.id, operation.reason);
       if (operation.type === 'unsuspend') return factoryApi.unsuspendFactory(operation.id);
-      if (operation.type === 'delete') return factoryApi.deleteFactory(operation.id);
+      if (operation.type === 'delete') return operation.force ? factoryApi.deleteFactory(operation.id, { force: true }) : factoryApi.deleteFactory(operation.id);
       if (operation.type === 'changeOwner') return factoryApi.changeOwner(operation.id, operation.managerId);
       return factoryApi.rejectFactory(operation.id, operation.reason);
     },
@@ -467,6 +468,7 @@ const ManageFactoriesPage = () => {
       if (operation.type === 'unsuspend') setUnsuspendTarget(null);
       if (operation.type === 'delete') {
         setDeleteTarget(null);
+        setForceTarget(null);
         if (detailId === operation.id) setDetailId(null);
       }
       if (operation.type === 'changeOwner') setOwnerTarget(null);
@@ -486,6 +488,12 @@ const ManageFactoriesPage = () => {
     },
     onError: async (/** @type {any} */ error, /** @type {FactoryOperation} */ operation) => {
       if ([404, 409].includes(error?.response?.status)) await reconcile(operation.id);
+      // Only the super admin may go past the history check, and only after a second confirmation.
+      if (operation.type === 'delete' && !operation.force && error?.response?.status === 409 && user?.role === 'SUPER_ADMIN' && deleteTarget) {
+        setForceTarget({ ...deleteTarget, message: getErrorMessage(error, 'این واحد سابقهٔ ثبت‌شده دارد.') });
+        setDeleteTarget(null);
+        return;
+      }
       const fallbacks = {
         create: 'ثبت واحد صنعتی ناموفق بود.',
         update: 'ویرایش واحد صنعتی ناموفق بود.',
@@ -1057,6 +1065,17 @@ const ManageFactoriesPage = () => {
         disabled={!online}
         onConfirm={() => { if (deleteTarget) runMutation({ type: 'delete', id: deleteTarget.id }); }}
         onClose={() => { if (!mutationPending) setDeleteTarget(null); }}
+      />
+      <ConfirmDialog
+        open={Boolean(forceTarget)}
+        title="حذف کامل واحد همراه با سوابق"
+        description={forceTarget ? `${forceTarget.message} با ادامه، «${forceTarget.name}» همراه با برگ‌های خروج، قبض‌ها، درخواست‌ها، اطلاعیه‌ها و حساب کارمندانش برای همیشه حذف می‌شود و قابل بازگشت نیست.` : ''}
+        confirmLabel="حذف همه"
+        confirmColor="danger"
+        loading={mutationPending}
+        disabled={!online}
+        onConfirm={() => { if (forceTarget) runMutation({ type: 'delete', id: forceTarget.id, force: true }); }}
+        onClose={() => { if (!mutationPending) setForceTarget(null); }}
       />
       <ConfirmDialog
         open={Boolean(ownerTarget)}

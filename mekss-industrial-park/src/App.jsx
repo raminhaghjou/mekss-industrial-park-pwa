@@ -102,6 +102,9 @@ const SuperAdminAdsPage = lazyPage(() => import('./pages/superadmin/SuperAdminAd
 const ManageAdCategoriesPage = lazyPage(() => import('./pages/superadmin/ManageAdCategoriesPage'));
 const SystemSettingsPage = lazyPage(() => import('./pages/superadmin/SystemSettingsPage'));
 const ManageBannersPage = lazyPage(() => import('./pages/superadmin/ManageBannersPage'));
+const ServiceCompanyPage = lazyPage(() => import('./pages/company/ServiceCompanyPage'));
+const GuildPage = lazyPage(() => import('./pages/guild/GuildPage'));
+const PermissionsPage = lazyPage(() => import('./pages/superadmin/PermissionsPage'));
 const SelectFactoryPage = lazyPage(() => import('./pages/factory/SelectFactoryPage'));
 const AssembliesPage = lazyPage(() => import('./pages/assemblies/AssembliesPage'));
 const AssemblyCompaniesPage = lazyPage(() => import('./pages/assemblies/AssemblyCompaniesPage'));
@@ -350,6 +353,22 @@ function AppRoutes() {
           </RoleRoute>
         } />
         
+        <Route path="company" element={
+          <RoleRoute roles={['SUPER_ADMIN', 'PARK_MANAGER', 'COMPANY_OFFICER', 'EMPLOYEE']}>
+            <ServiceCompanyPage />
+          </RoleRoute>
+        } />
+        <Route path="guild" element={
+          <RoleRoute roles={['SUPER_ADMIN', 'GUILD']}>
+            <GuildPage />
+          </RoleRoute>
+        } />
+        <Route path="superadmin/permissions" element={
+          <RoleRoute roles={['SUPER_ADMIN']}>
+            <PermissionsPage />
+          </RoleRoute>
+        } />
+
         {/* Guard Routes */}
         <Route path="guard/gate-passes" element={
           <RoleRoute roles={['SUPER_ADMIN', 'SECURITY_GUARD']}>

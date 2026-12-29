@@ -42,6 +42,10 @@ import {
   Search,
 } from 'lucide-react';
 import { userApi } from '../../services/api/user.api';
+import { accountPhone } from '../../utils/accountPhone';
+import { parkApi } from '../../services/api/park.api';
+import { factoryApi } from '../../services/api/factory.api';
+import { roleLabels as sharedRoleLabels } from '../../constants/persianLabels';
 import { useNotification } from '../../providers/NotificationProvider';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { PasswordInput } from '../../components/common/PasswordInput';
@@ -49,21 +53,32 @@ import { getErrorMessage } from '../../utils/apiError';
 import { ResponsiveTable } from '../../components/common/ResponsiveTable';
 import { STAFF_PASSWORD_HINT, normalizeStaffPhone, validateStaffForm } from '../../utils/staffForm';
 
-const roleLabels = {
-  SUPER_ADMIN: 'ادمین کل',
-  PARK_MANAGER: 'مدیر عامل شهرک',
-  FACTORY_OWNER: 'مالک واحد صنعتی',
-  SECURITY_GUARD: 'نگهبان',
-  GOVERNMENT_OFFICIAL: 'نماینده دولت',
-  EMPLOYEE: 'کارمند',
+const roleLabels = { ...sharedRoleLabels, SUPER_ADMIN: 'ادمین کل' };
+/** Guild accounts are created and edited on the guild page, never here. */
+const roles = Object.keys(roleLabels).filter((role) => role !== 'GUILD');
+const emptyAssignment = { employeeOfFactoryId: '', employeeOfParkId: '', guardParkId: '', managedParkIds: [], transferFactoriesToId: '' };
+const emptyForm = { phoneNumber: '', name: '', password: '', email: '', role: 'EMPLOYEE', ...emptyAssignment };
+const selectClass = 'h-11 w-full rounded-xl border border-default-200 bg-default-50 px-3 text-sm';
+const asList = (data) => (Array.isArray(data) ? data : data?.items || []);
+const PAGE_SIZE = 20;
+
+/** Only the assignments that mean something for the chosen role are sent. */
+const assignmentsFor = (form) => {
+  if (form.role === 'PARK_MANAGER') return { managedParkIds: form.managedParkIds };
+  if (form.role === 'COMPANY_OFFICER') return { employeeOfParkId: form.employeeOfParkId || null };
+  if (form.role === 'SECURITY_GUARD') return form.guardParkId ? { guardParkId: form.guardParkId } : {};
+  if (form.role !== 'EMPLOYEE') return {};
+  if (form.employeeOfParkId) return { employeeOfParkId: form.employeeOfParkId, employeeOfFactoryId: null };
+  return { employeeOfFactoryId: form.employeeOfFactoryId || null, employeeOfParkId: null };
 };
-const roles = Object.keys(roleLabels);
-const emptyForm = { phoneNumber: '', name: '', password: '', email: '', role: 'EMPLOYEE' };
 
 const ManageUsersPage = () => {
   const { showNotification } = useNotification();
   const queryClient = useQueryClient();
   const [search, setSearch] = React.useState('');
+  const [page, setPage] = React.useState(1);
+  const [forceDelete, setForceDelete] = React.useState(null);
+  const [ownedFactories, setOwnedFactories] = React.useState([]);
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState(null);
   const [form, setForm] = React.useState(emptyForm);
@@ -71,15 +86,34 @@ const ManageUsersPage = () => {
   const [resetTarget, setResetTarget] = React.useState(null);
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['users', 'managed', search],
-    queryFn: () => userApi.getUsers({ search: search || undefined }).then((res) => res.data),
+    queryKey: ['users', 'managed', search, page],
+    queryFn: () => userApi.getUsers({ search: search || undefined, ...(page > 1 ? { page } : {}) }).then((res) => res.data),
   });
 
+  const parksQuery = useQuery({
+    queryKey: ['users', 'form', 'parks'],
+    queryFn: () => parkApi.getParks().then((res) => asList(res.data)),
+    enabled: formOpen,
+  });
+  const factoriesQuery = useQuery({
+    queryKey: ['users', 'form', 'factories'],
+    queryFn: () => factoryApi.getFactories().then((res) => asList(res.data)),
+    enabled: formOpen,
+  });
+  const ownersQuery = useQuery({
+    queryKey: ['users', 'form', 'owners'],
+    queryFn: () => userApi.getUsers({ pageSize: 100 }).then((res) => asList(res.data)),
+    enabled: formOpen && ownedFactories.length > 0,
+  });
+  const parks = parksQuery.data || [];
+  const factories = factoriesQuery.data || [];
+  const newOwners = (ownersQuery.data || []).filter((item) => item.role === 'FACTORY_OWNER' && item.id !== editing?.id);
+
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['users', 'managed'] });
-  const closeForm = () => { setFormOpen(false); setEditing(null); setForm(emptyForm); };
+  const closeForm = () => { setFormOpen(false); setEditing(null); setForm(emptyForm); setOwnedFactories([]); };
 
   const createMutation = useMutation({
-    mutationFn: (/** @type {typeof emptyForm} */ payload) => userApi.createUser(payload),
+    mutationFn: (/** @type {any} */ payload) => userApi.createUser(payload),
     onSuccess: () => { showNotification('کاربر ایجاد شد و نام کاربری برایش پیامک شد؛ رمز عبور را خودتان به او اعلام کنید.', 'success'); closeForm(); invalidate(); },
     onError: (err) => showNotification(getErrorMessage(err, 'ایجاد کاربر ناموفق بود.'), 'error'),
   });
@@ -97,9 +131,22 @@ const ManageUsersPage = () => {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (/** @type {string} */ id) => userApi.deleteUser(id),
-    onSuccess: () => { showNotification('کاربر حذف شد.', 'success'); setDeleteTarget(null); invalidate(); },
-    onError: (err) => showNotification(getErrorMessage(err, 'حذف کاربر ناموفق بود.'), 'error'),
+    mutationFn: (/** @type {{id: string, force?: boolean}} */ { id, force }) => userApi.deleteUser(id, { force }),
+    onSuccess: (res) => {
+      showNotification(res?.data?.archived ? 'کاربر حذف شد و سوابقش بایگانی ماند.' : 'کاربر حذف شد.', 'success');
+      setDeleteTarget(null);
+      setForceDelete(null);
+      invalidate();
+    },
+    onError: (/** @type {any} */ err, { id, force }) => {
+      // History blocks a plain delete; the super admin may archive the account instead.
+      if (!force && err?.response?.status === 409) {
+        setDeleteTarget(null);
+        setForceDelete({ id, message: getErrorMessage(err, 'این کاربر سوابق ثبت‌شده دارد.') });
+        return;
+      }
+      showNotification(getErrorMessage(err, 'حذف کاربر ناموفق بود.'), 'error');
+    },
   });
 
   const resetPasswordMutation = useMutation({
@@ -108,18 +155,51 @@ const ManageUsersPage = () => {
     onError: (err) => showNotification(getErrorMessage(err, 'بازنشانی رمز عبور ناموفق بود.'), 'error'),
   });
 
-  const startCreate = () => { setEditing(null); setForm(emptyForm); setFormOpen(true); };
-  const startEdit = (user) => { setEditing(user); setForm({ phoneNumber: user.phoneNumber, name: user.name, password: '', email: user.email || '', role: user.role }); setFormOpen(true); };
+  const startCreate = () => { setEditing(null); setForm(emptyForm); setOwnedFactories([]); setFormOpen(true); };
+  const startEdit = (user) => {
+    setEditing(user);
+    setForm({
+      ...emptyForm,
+      phoneNumber: user.phoneNumber,
+      name: user.name,
+      email: user.email || '',
+      role: user.role,
+      employeeOfFactoryId: user.employeeOfFactoryId || '',
+      employeeOfParkId: user.employeeOfParkId || '',
+    });
+    setOwnedFactories([]);
+    setFormOpen(true);
+    Promise.resolve(userApi.getUser?.(user.id)).then((res) => {
+      const detail = res?.data;
+      if (!detail) return;
+      setOwnedFactories(detail.managedFactories || []);
+      setForm((current) => ({
+        ...current,
+        managedParkIds: (detail.managedParks || []).map((park) => park.id),
+        guardParkId: detail.securityShifts?.find((shift) => shift.isActive)?.parkId || '',
+      }));
+    }).catch((err) => showNotification(getErrorMessage(err, 'دریافت جزئیات کاربر ناموفق بود.'), 'error'));
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const { phoneNumber, name, password, email, role } = form;
     if (editing) {
-      const payload = /** @type {any} */ ({ ...form });
-      delete payload.phoneNumber;
-      delete payload.password;
+      const mustTransfer = role !== 'FACTORY_OWNER' && ownedFactories.length > 0;
+      if (mustTransfer && !form.transferFactoriesToId) {
+        showNotification('برای تغییر نقش، مدیر جدید واحدهای این کاربر را انتخاب کنید.', 'error');
+        return;
+      }
+      const payload = /** @type {any} */ ({
+        name,
+        email,
+        ...(editing.role === 'GUILD' ? {} : { role, ...assignmentsFor(form) }),
+        ...(mustTransfer ? { transferFactoriesToId: form.transferFactoriesToId } : {}),
+      });
       updateMutation.mutate({ id: editing.id, payload });
     } else {
-      const payload = { ...form, phoneNumber: normalizeStaffPhone(form.phoneNumber), name: form.name.trim() };
+      const assignments = Object.fromEntries(Object.entries(assignmentsFor(form)).filter(([, value]) => value && value.length));
+      const payload = { phoneNumber: normalizeStaffPhone(phoneNumber), name: name.trim(), password, email, role, ...assignments };
       const errors = validateStaffForm(payload);
       if (Object.keys(errors).length) { showNotification(Object.values(errors)[0], 'error'); return; }
       createMutation.mutate(payload);
@@ -153,7 +233,7 @@ const ManageUsersPage = () => {
             <Input
               placeholder="جست‌وجوی کاربر بر اساس نام، تلفن یا ایمیل..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               variant="primary"
               className="w-full pr-9 rounded-xl"
             />
@@ -194,7 +274,7 @@ const ManageUsersPage = () => {
               {users.map((user) => (
                 <TableRow key={user.id} id={user.id}>
                   <TableCell className="font-bold text-foreground">{user.name}</TableCell>
-                  <TableCell className="font-mono text-sm" dir="ltr">{user.phoneNumber}</TableCell>
+                  <TableCell className="font-mono text-sm" dir="ltr">{accountPhone(user)}</TableCell>
                   <TableCell>
                     <Chip size="sm" variant="secondary" className="font-medium">
                       {roleLabels[user.role] || user.role}
@@ -234,6 +314,13 @@ const ManageUsersPage = () => {
             </TableScrollContainer>
             </Table>
             </ResponsiveTable>
+            {data?.total > PAGE_SIZE && (
+              <div className="flex items-center justify-between gap-2 border-t border-default-200 p-3 text-sm dark:border-white/10">
+                <Button size="sm" variant="tertiary" isDisabled={page <= 1} onPress={() => setPage((value) => value - 1)}>قبلی</Button>
+                <span>صفحه {page.toLocaleString('fa-IR')} از {Math.ceil(data.total / PAGE_SIZE).toLocaleString('fa-IR')} · {data.total.toLocaleString('fa-IR')} کاربر</span>
+                <Button size="sm" variant="tertiary" isDisabled={page * PAGE_SIZE >= data.total} onPress={() => setPage((value) => value + 1)}>بعدی</Button>
+              </div>
+            )}
         </Card>
       )}
 
@@ -307,6 +394,63 @@ const ManageUsersPage = () => {
                     </div>
                   </div>
 
+                  {(form.role === 'EMPLOYEE' || form.role === 'COMPANY_OFFICER' || form.role === 'SECURITY_GUARD' || form.role === 'PARK_MANAGER') && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {form.role === 'EMPLOYEE' && (
+                        <label className="flex flex-col gap-1 text-xs font-medium text-foreground-600">واحد صنعتی محل کار
+                          <select className={selectClass} value={form.employeeOfFactoryId} onChange={(e) => setForm({ ...form, employeeOfFactoryId: e.target.value, employeeOfParkId: '' })}>
+                            <option value="">—</option>
+                            {factories.map((factory) => <option key={factory.id} value={factory.id}>{factory.name}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {(form.role === 'EMPLOYEE' || form.role === 'COMPANY_OFFICER') && (
+                        <label className="flex flex-col gap-1 text-xs font-medium text-foreground-600">{form.role === 'EMPLOYEE' ? 'یا دفتر شرکت خدماتی شهرک' : 'شرکت خدماتی شهرک'}
+                          <select className={selectClass} value={form.employeeOfParkId} onChange={(e) => setForm({ ...form, employeeOfParkId: e.target.value, employeeOfFactoryId: '' })}>
+                            <option value="">—</option>
+                            {parks.map((park) => <option key={park.id} value={park.id}>{park.name}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {form.role === 'SECURITY_GUARD' && (
+                        <label className="flex flex-col gap-1 text-xs font-medium text-foreground-600">محل نگهبانی (شهرک)
+                          <select className={selectClass} value={form.guardParkId} onChange={(e) => setForm({ ...form, guardParkId: e.target.value })}>
+                            <option value="">—</option>
+                            {parks.map((park) => <option key={park.id} value={park.id}>{park.name}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {form.role === 'PARK_MANAGER' && (
+                        <fieldset className="flex max-h-40 flex-col gap-1 overflow-y-auto text-sm sm:col-span-2">
+                          <legend className="text-xs font-medium text-foreground-600">شهرک‌های تحت مدیریت</legend>
+                          {parks.map((park) => (
+                            <label key={park.id} className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={form.managedParkIds.includes(park.id)}
+                                onChange={(e) => setForm({ ...form, managedParkIds: e.target.checked ? [...form.managedParkIds, park.id] : form.managedParkIds.filter((id) => id !== park.id) })}
+                              />
+                              {park.name}
+                            </label>
+                          ))}
+                        </fieldset>
+                      )}
+                    </div>
+                  )}
+
+                  {editing && form.role !== 'FACTORY_OWNER' && ownedFactories.length > 0 && (
+                    <label className="flex flex-col gap-1 text-xs font-medium text-foreground-600">
+                      مدیر جدید واحدها ({ownedFactories.map((factory) => factory.name).join('، ')})
+                      <select className={selectClass} value={form.transferFactoriesToId} onChange={(e) => setForm({ ...form, transferFactoriesToId: e.target.value })}>
+                        <option value="">انتخاب کنید</option>
+                        {newOwners.map((owner) => <option key={owner.id} value={owner.id}>{owner.name}</option>)}
+                      </select>
+                      {ownersQuery.isSuccess && newOwners.length === 0 && (
+                        <span className="font-normal text-warning">مالک دیگری ثبت نشده است؛ ابتدا یک کاربر با نقش «مالک واحد صنعتی» بسازید.</span>
+                      )}
+                    </label>
+                  )}
+
                   {!editing && (
                     <div className="flex flex-col gap-1 mt-2">
                       <label className="text-xs font-medium text-foreground-600">رمز عبور</label>
@@ -340,12 +484,23 @@ const ManageUsersPage = () => {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="حذف کاربر"
-        description="این عملیات فقط زمانی موفق است که کاربر واحد صنعتی یا شهرک وابسته نداشته باشد. حذف آخرین ادمین کل فعال مجاز نیست."
+        description="حساب کاربر حذف می‌شود. اگر سوابق ثبت‌شده داشته باشد، پیش از بایگانی دوباره از شما تأیید گرفته می‌شود. حذف آخرین ادمین کل فعال مجاز نیست."
         confirmLabel="حذف"
         confirmColor="danger"
         loading={deleteMutation.isPending}
-        onConfirm={() => deleteMutation.mutate(deleteTarget)}
+        onConfirm={() => deleteMutation.mutate({ id: deleteTarget })}
         onClose={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(forceDelete)}
+        title="حذف و بایگانی کاربر"
+        description={forceDelete ? `${forceDelete.message} با ادامه، حساب حذف و شماره و نام کاربری آن آزاد می‌شود؛ سوابق (نامه‌ها، قبض‌ها و درخواست‌ها) باقی می‌ماند. این کار قابل بازگشت نیست.` : ''}
+        confirmLabel="حذف و بایگانی"
+        confirmColor="danger"
+        loading={deleteMutation.isPending}
+        onConfirm={() => deleteMutation.mutate({ id: forceDelete.id, force: true })}
+        onClose={() => setForceDelete(null)}
       />
 
       <ConfirmDialog

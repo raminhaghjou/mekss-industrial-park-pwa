@@ -75,12 +75,12 @@ const formatDate = (value) => (value ? new Date(value).toLocaleDateString('fa-IR
 const rejectionLabel = (pass) => {
   const stage = gatePassRejectionStage(pass);
   if (stage === 'guard') return 'دلیل رد نگهبانی: ';
-  if (stage === 'park') return 'دلیل رد مدیر عامل شهرک: ';
+  if (stage === 'park') return 'دلیل رد شرکت خدماتی شهرک: ';
   return 'یادداشت: ';
 };
 
 const exportCsv = (rows) => {
-  const header = ['واحد', 'راننده', 'کدملی', 'تلفن راننده', 'پلاک', 'نوع بار', 'نوع خودرو', 'تاریخ خروج', 'وضعیت', 'صادرکننده', 'تایید مدیر عامل شهرک', 'زمان تایید مدیر عامل شهرک', 'نگهبان', 'زمان تصمیم نگهبان', 'دلیل رد'];
+  const header = ['واحد', 'راننده', 'کدملی', 'تلفن راننده', 'پلاک', 'نوع بار', 'نوع خودرو', 'تاریخ خروج', 'وضعیت', 'صادرکننده', 'تایید شرکت خدماتی شهرک', 'زمان تایید شرکت خدماتی شهرک', 'نگهبان', 'زمان تصمیم نگهبان', 'دلیل رد'];
   const lines = rows.map((pass) => csvLine([
     pass.factory?.name || '',
     pass.driverName || '',
@@ -123,7 +123,7 @@ const ReviewTimeline = ({ pass }) => {
   const steps = [
     { title: 'ثبت توسط واحد', who: pass.createdBy?.name, at: pass.createdAt, state: 'done' },
     {
-      title: 'تایید مدیر عامل شهرک',
+      title: 'تایید شرکت خدماتی شهرک',
       who: pass.approvedBy?.name,
       at: pass.approvedAt,
       state: pass.status === 'PENDING' ? 'current' : rejectedAt === 'park' ? 'rejected' : 'done',

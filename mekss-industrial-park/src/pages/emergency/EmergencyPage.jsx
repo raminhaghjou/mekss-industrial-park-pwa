@@ -390,7 +390,7 @@ export const EmergencyPage = () => {
                       </Button>
                     ) : (
                       <span className="max-w-[14rem] text-[11px] leading-5 text-foreground-500">
-                        فقط اعلام‌کننده یا مدیر عامل شهرک می‌تواند آلارم را قطع کند
+                        فقط اعلام‌کننده یا شرکت خدماتی شهرک می‌تواند آلارم را قطع کند
                       </span>
                     )}
                   </div>

@@ -17,7 +17,10 @@ export const factoryApi = {
   suspendFactory: (id, reason) => apiClient.post(`/factories/${id}/suspend`, { reason }),
   unsuspendFactory: (id) => apiClient.post(`/factories/${id}/unsuspend`),
   changeOwner: (id, managerId) => apiClient.post(`/factories/${id}/owner`, { managerId }),
-  deleteFactory: (id) => apiClient.delete(`/factories/${id}`),
+  /** `force` (super admin) removes the unit together with its history. */
+  deleteFactory: (id, { force = false } = {}) => (force
+    ? apiClient.delete(`/factories/${id}`, { params: { force: true } })
+    : apiClient.delete(`/factories/${id}`)),
   getStaff: (id) => apiClient.get(`/factories/${id}/staff`),
   createStaff: (id, data) => apiClient.post(`/factories/${id}/staff`, data),
   updateStaff: (id, userId, data) => apiClient.patch(`/factories/${id}/staff/${userId}`, data),

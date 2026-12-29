@@ -144,7 +144,7 @@ describe('VerifyGatePassPage', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     ));
-    await waitFor(() => expect(document.body.textContent).toContain('هنوز توسط مدیر عامل شهرک تایید نشده'));
+    await waitFor(() => expect(document.body.textContent).toContain('هنوز توسط شرکت خدماتی شهرک تایید نشده'));
     expect(button('تایید و ثبت خروج')).toBeUndefined();
   });
 });

@@ -11,6 +11,8 @@ import {
   HardHat,
   House,
   IdCard,
+  KeyRound,
+  Network,
   Images,
   Inbox,
   Lightbulb,
@@ -33,7 +35,7 @@ import {
   Wallet,
 } from 'lucide-react';
 
-export const ALL_ROLES = ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'SECURITY_GUARD', 'GOVERNMENT_OFFICIAL', 'EMPLOYEE'];
+export const ALL_ROLES = ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'SECURITY_GUARD', 'GOVERNMENT_OFFICIAL', 'EMPLOYEE', 'GUILD', 'COMPANY_OFFICER'];
 
 /**
  * Visual tones for service icons. Class strings are spelled out in full so Tailwind can see them.
@@ -114,34 +116,38 @@ export const serviceGroups = [
  */
 export const appServices = [
   // Traffic
-  { id: 'gate-passes-mine', path: '/gate-passes', title: 'برگ‌های خروج من', shortTitle: 'برگ خروج', description: 'صدور و پیگیری مجوز خروج بار', icon: Truck, group: 'traffic', roles: ['FACTORY_OWNER'], badgeKey: 'pendingGatePasses', keywords: ['مجوز', 'بار', 'کامیون', 'خودرو'] },
-  { id: 'gate-passes-approve', path: '/admin/gate-passes', title: 'تایید برگ‌های خروج', shortTitle: 'تایید خروج', description: 'بررسی و تایید برگ خروج واحدها', icon: ClipboardCheck, group: 'traffic', roles: ['SUPER_ADMIN', 'PARK_MANAGER'], badgeKey: 'pendingGatePasses', keywords: ['مجوز', 'بار', 'برگ خروج'] },
-  { id: 'guard-gate-passes', path: '/guard/gate-passes', title: 'تایید خروج', shortTitle: 'تایید خروج', description: 'کنترل و ثبت خروج خودروها', icon: ShieldCheck, group: 'traffic', roles: ['SECURITY_GUARD'], badgeKey: 'pendingGatePasses', keywords: ['برگ خروج', 'نگهبانی', 'گیت'] },
-  { id: 'guard-scan', path: '/guard/scan', title: 'اسکن QR', shortTitle: 'اسکن QR', description: 'خواندن سریع برگ خروج با دوربین', icon: QrCode, group: 'traffic', roles: ['SUPER_ADMIN', 'SECURITY_GUARD'], keywords: ['کد', 'بارکد', 'دوربین', 'پلاک'] },
+  { id: 'gate-passes-mine', permission: 'gatepass.create', path: '/gate-passes', title: 'برگ‌های خروج من', shortTitle: 'برگ خروج', description: 'صدور و پیگیری مجوز خروج بار', icon: Truck, group: 'traffic', roles: ['FACTORY_OWNER'], badgeKey: 'pendingGatePasses', keywords: ['مجوز', 'بار', 'کامیون', 'خودرو'] },
+  { id: 'gate-passes-approve', permission: 'gatepass.approve', path: '/admin/gate-passes', title: 'تایید برگ‌های خروج', shortTitle: 'تایید خروج', description: 'بررسی و تایید برگ خروج واحدها', icon: ClipboardCheck, group: 'traffic', roles: ['SUPER_ADMIN', 'PARK_MANAGER'], badgeKey: 'pendingGatePasses', keywords: ['مجوز', 'بار', 'برگ خروج'] },
+  { id: 'guard-gate-passes', permission: 'gatepass.verify', path: '/guard/gate-passes', title: 'تایید خروج', shortTitle: 'تایید خروج', description: 'کنترل و ثبت خروج خودروها', icon: ShieldCheck, group: 'traffic', roles: ['SECURITY_GUARD'], badgeKey: 'pendingGatePasses', keywords: ['برگ خروج', 'نگهبانی', 'گیت'] },
+  { id: 'guard-scan', permission: 'gatepass.verify', path: '/guard/scan', title: 'اسکن QR', shortTitle: 'اسکن QR', description: 'خواندن سریع برگ خروج با دوربین', icon: QrCode, group: 'traffic', roles: ['SUPER_ADMIN', 'SECURITY_GUARD'], keywords: ['کد', 'بارکد', 'دوربین', 'پلاک'] },
 
   // Finance
-  { id: 'invoices', path: '/invoices', title: 'قبض‌های من', shortTitle: 'قبض‌ها', description: 'مشاهده و پرداخت قبض و بدهی', icon: ReceiptText, group: 'finance', roles: ['FACTORY_OWNER', 'PARK_MANAGER'], badgeKey: 'unpaidInvoices', keywords: ['بدهی', 'پرداخت', 'صورتحساب'] },
+  { id: 'invoices', permission: 'invoices.view', path: '/invoices', title: 'قبض‌های من', shortTitle: 'قبض‌ها', description: 'مشاهده و پرداخت قبض و بدهی', icon: ReceiptText, group: 'finance', roles: ['FACTORY_OWNER', 'PARK_MANAGER'], badgeKey: 'unpaidInvoices', keywords: ['بدهی', 'پرداخت', 'صورتحساب'] },
   { id: 'finance', path: '/admin/finance', title: 'حسابداری و مالی', shortTitle: 'حسابداری', description: 'مطالبات واحدها و صدور قبض', icon: Calculator, group: 'finance', roles: ['SUPER_ADMIN', 'PARK_MANAGER'], keywords: ['قبض', 'بدهی', 'مطالبات', 'صورتحساب'] },
   { id: 'wallet', path: '/factory/wallet', title: 'کیف پول', shortTitle: 'کیف پول', description: 'موجودی و شارژ کیف پول برگ خروج', icon: Wallet, group: 'finance', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER'], keywords: ['شارژ', 'موجودی', 'پول', 'پرداخت'] },
 
   // Units and staff
   { id: 'factories', path: '/admin/factories', title: 'واحدهای صنعتی', shortTitle: 'واحدها', description: 'مشاهده و مدیریت واحدهای شهرک', icon: Building2, group: 'units', roles: ['SUPER_ADMIN', 'PARK_MANAGER'], keywords: ['کارخانه', 'شرکت'] },
-  { id: 'registrations', path: '/admin/registrations', title: 'تایید ثبت‌نام‌ها', shortTitle: 'ثبت‌نام‌ها', description: 'بررسی درخواست عضویت افراد', icon: UserCheck, group: 'units', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER'], keywords: ['عضویت', 'کاربر جدید'] },
-  { id: 'park-staff', path: '/admin/park-staff', title: 'پرسنل شهرک', shortTitle: 'پرسنل شهرک', description: 'نگهبان‌ها و کارکنان شهرک', icon: IdCard, group: 'units', roles: ['SUPER_ADMIN', 'PARK_MANAGER'], keywords: ['کارمند', 'نگهبان', 'کارکنان'] },
+  { id: 'registrations', permission: 'registrations.decide', path: '/admin/registrations', title: 'تایید ثبت‌نام‌ها', shortTitle: 'ثبت‌نام‌ها', description: 'بررسی درخواست عضویت افراد', icon: UserCheck, group: 'units', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER'], keywords: ['عضویت', 'کاربر جدید'] },
+  { id: 'park-staff', permission: 'staff.park', path: '/admin/park-staff', title: 'پرسنل شهرک', shortTitle: 'پرسنل شهرک', description: 'نگهبان‌ها و کارکنان شهرک', icon: IdCard, group: 'units', roles: ['SUPER_ADMIN', 'PARK_MANAGER'], keywords: ['کارمند', 'نگهبان', 'کارکنان'] },
   { id: 'factory-register', path: '/factory/register', title: 'ثبت واحد صنعتی', shortTitle: 'ثبت واحد', description: 'ثبت یا پیگیری واحد جدید', icon: Factory, group: 'units', roles: ['FACTORY_OWNER'], keywords: ['کارخانه', 'شرکت'] },
-  { id: 'factory-staff', path: '/factory/staff', title: 'پرسنل واحد', shortTitle: 'پرسنل واحد', description: 'کارکنان و دسترسی‌های واحد', icon: HardHat, group: 'units', roles: ['FACTORY_OWNER'], keywords: ['کارمند', 'کارکنان', 'کارگر'] },
+  { id: 'factory-staff', permission: 'staff.factory', path: '/factory/staff', title: 'پرسنل واحد', shortTitle: 'پرسنل واحد', description: 'کارکنان و دسترسی‌های واحد', icon: HardHat, group: 'units', roles: ['FACTORY_OWNER'], keywords: ['کارمند', 'کارکنان', 'کارگر'] },
+
+  // Organizations
+  { id: 'service-company', permission: 'company.view', path: '/company', title: 'شرکت خدماتی', shortTitle: 'شرکت خدماتی', description: 'مدیرعامل، هیئت مدیره، بازرسان و بودجه', icon: Building2, group: 'units', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'COMPANY_OFFICER', 'EMPLOYEE'], parkStaffOnly: true, keywords: ['مدیرعامل', 'هیئت مدیره', 'بازرس', 'روزنامه رسمی', 'بودجه', 'انتخابات'] },
+  { id: 'guild', path: '/guild', title: 'انجمن صنفی', shortTitle: 'انجمن صنفی', description: 'اداره‌کنندگان شهرک‌ها، اعضا و دسترسی‌ها', icon: Network, group: 'units', roles: ['SUPER_ADMIN', 'GUILD'], keywords: ['انجمن', 'صنفی', 'هیئت مدیره', 'دبیر'] },
 
   // Requests and communications
   { id: 'admin-requests', path: '/admin/requests', title: 'درخواست‌ها', shortTitle: 'درخواست‌ها', description: 'رسیدگی به درخواست واحدها', icon: FileText, group: 'comms', roles: ['SUPER_ADMIN', 'PARK_MANAGER'], badgeKey: 'pendingRequests', keywords: ['مرخصی', 'ماموریت', 'مجوز'] },
   { id: 'my-requests', path: '/requests', title: 'درخواست‌های من', shortTitle: 'درخواست‌ها', description: 'ثبت مرخصی، ماموریت و درخواست', icon: FileText, group: 'comms', roles: ['FACTORY_OWNER', 'EMPLOYEE'], badgeKey: 'pendingRequests', keywords: ['مرخصی', 'ماموریت', 'وام'] },
-  { id: 'messages', path: '/messages', title: 'پیام‌ها', shortTitle: 'پیام‌ها', description: 'گفتگو با مدیریت و واحدها', icon: MessageCircle, group: 'comms', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'GOVERNMENT_OFFICIAL', 'EMPLOYEE'], badgeKey: 'unreadMessages', keywords: ['نامه', 'گفتگو', 'صندوق'] },
+  { id: 'messages', path: '/messages', title: 'پیام‌ها', shortTitle: 'پیام‌ها', description: 'گفتگو با مدیریت و واحدها', icon: MessageCircle, group: 'comms', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'GOVERNMENT_OFFICIAL', 'EMPLOYEE', 'SECURITY_GUARD', 'GUILD', 'COMPANY_OFFICER'], badgeKey: 'unreadMessages', keywords: ['نامه', 'گفتگو', 'صندوق'] },
   { id: 'admin-announcements', path: '/admin/announcements', title: 'مدیریت اطلاعیه‌ها', shortTitle: 'اطلاعیه‌ها', description: 'انتشار اطلاعیه برای واحدها', icon: Megaphone, group: 'comms', roles: ['SUPER_ADMIN', 'PARK_MANAGER'], keywords: ['خبر', 'اعلان'] },
-  { id: 'announcements', path: '/announcements', title: 'اطلاعیه‌ها', shortTitle: 'اطلاعیه‌ها', description: 'آخرین اطلاعیه‌های رسمی', icon: Bell, group: 'comms', roles: ['FACTORY_OWNER', 'GOVERNMENT_OFFICIAL', 'SECURITY_GUARD', 'EMPLOYEE'], keywords: ['خبر', 'اعلان'] },
+  { id: 'announcements', path: '/announcements', title: 'اطلاعیه‌ها', shortTitle: 'اطلاعیه‌ها', description: 'آخرین اطلاعیه‌های رسمی', icon: Bell, group: 'comms', roles: ['FACTORY_OWNER', 'GOVERNMENT_OFFICIAL', 'SECURITY_GUARD', 'EMPLOYEE', 'COMPANY_OFFICER'], keywords: ['خبر', 'اعلان'] },
   { id: 'feedback-inbox', path: '/admin/feedback', title: 'صندوق انتقادات و پیشنهادات', shortTitle: 'صندوق نظرات', description: 'مشاهده نظرات ثبت‌شده کاربران', icon: Inbox, group: 'comms', roles: ['SUPER_ADMIN', 'PARK_MANAGER'], keywords: ['شکایت', 'انتقاد', 'نظر', 'پیشنهاد'] },
   { id: 'feedback', path: '/feedback', title: 'انتقادات و پیشنهادات', shortTitle: 'پیشنهادات', description: 'نظر خود را با ما در میان بگذارید', icon: Lightbulb, group: 'comms', roles: ALL_ROLES, keywords: ['شکایت', 'انتقاد', 'نظر'] },
 
   // Administration and reports
-  { id: 'reports', path: '/admin/reports', title: 'گزارش‌ها', shortTitle: 'گزارش‌ها', description: 'شاخص‌ها و عملکرد شهرک', icon: ChartColumn, group: 'admin', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'GOVERNMENT_OFFICIAL'], keywords: ['آمار', 'نمودار'] },
+  { id: 'reports', permission: 'reports.view', path: '/admin/reports', title: 'گزارش‌ها', shortTitle: 'گزارش‌ها', description: 'شاخص‌ها و عملکرد شهرک', icon: ChartColumn, group: 'admin', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'GOVERNMENT_OFFICIAL'], keywords: ['آمار', 'نمودار'] },
   { id: 'parks', path: '/superadmin/parks', title: 'شهرک‌ها', shortTitle: 'شهرک‌ها', description: 'ایجاد و پیکربندی شهرک‌ها', icon: MapPinned, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['شهرک صنعتی'] },
   { id: 'users', path: '/superadmin/users', title: 'کاربران', shortTitle: 'کاربران', description: 'نقش‌ها و وضعیت حساب‌ها', icon: Users, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['دسترسی', 'حساب'] },
   { id: 'ads-moderation', path: '/superadmin/advertisements', title: 'نظارت بر آگهی‌ها', shortTitle: 'نظارت آگهی', description: 'تایید و مدیریت آگهی‌ها', icon: BadgeCheck, group: 'admin', roles: ['SUPER_ADMIN'], badgeKey: 'pendingAds', keywords: ['آگهی', 'تبلیغ'] },
@@ -149,6 +155,8 @@ export const appServices = [
   { id: 'banners', path: '/superadmin/banners', title: 'بنرها و تبلیغات', shortTitle: 'بنرها', description: 'بنرهای داشبورد و تبلیغات بخش رأی‌گیری', icon: Images, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['تصویر', 'اسلاید', 'تبلیغات', 'رای گیری', 'مجامع'] },
   { id: 'assemblies', path: '/assemblies', title: 'مجامع عمومی', shortTitle: 'مجامع', description: 'برگزاری مجمع، رأی‌گیری و صورتجلسه', icon: Gavel, group: 'admin', feature: 'assemblies', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'EMPLOYEE'], keywords: ['مجمع', 'رأی', 'رای', 'صورتجلسه', 'سهامدار', 'انتخابات'] },
   { id: 'system-settings', path: '/superadmin/settings', title: 'تنظیمات سامانه', shortTitle: 'تنظیمات سامانه', description: 'پیامک، درگاه پرداخت، مجامع و اطلاعات سایت', icon: SlidersHorizontal, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['اس ام اس', 'sms', 'پیامک', 'ملی پیامک', 'الگو', 'درگاه', 'پرداخت', 'زرین پال', 'مرچنت', 'مجمع', 'تنظیمات'] },
+
+  { id: 'permissions', path: '/superadmin/permissions', title: 'سطح دسترسی', shortTitle: 'سطح دسترسی', description: 'دسترسی نقش‌ها و کاربران', icon: KeyRound, group: 'admin', roles: ['SUPER_ADMIN'], keywords: ['مجوز', 'دسترسی', 'نقش'] },
 
   // Tools
   { id: 'market-rates', path: '/market-rates', title: 'نرخ بازار', shortTitle: 'نرخ بازار', description: 'ارز، طلا، سکه و فلزات', icon: TrendingUp, group: 'tools', roles: ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER', 'GOVERNMENT_OFFICIAL'], keywords: ['دلار', 'طلا', 'سکه', 'قیمت'] },
@@ -165,6 +173,8 @@ export const featuredByRole = {
   SECURITY_GUARD: ['guard-scan', 'guard-gate-passes', 'emergency'],
   GOVERNMENT_OFFICIAL: ['reports', 'market-rates'],
   EMPLOYEE: ['my-requests', 'messages'],
+  GUILD: ['messages', 'guild'],
+  COMPANY_OFFICER: ['messages', 'service-company'],
 };
 
 const homeTab = { id: 'home', path: '/dashboard', title: 'خانه', icon: House };
@@ -180,6 +190,8 @@ export const tabsByRole = {
   SECURITY_GUARD: [homeTab, { id: 'scan', path: '/guard/scan', title: 'اسکن', icon: QrCode }, emergencyTab, profileTab],
   GOVERNMENT_OFFICIAL: [homeTab, messagesTab, { id: 'announcements', path: '/announcements', title: 'اطلاعیه', icon: Bell }, profileTab],
   EMPLOYEE: [homeTab, messagesTab, emergencyTab, profileTab],
+  GUILD: [homeTab, messagesTab, { id: 'guild', path: '/guild', title: 'انجمن', icon: Network }, profileTab],
+  COMPANY_OFFICER: [homeTab, messagesTab, { id: 'company', path: '/company', title: 'شرکت', icon: Building2 }, profileTab],
 };
 
 export const tabsForRole = (role) => tabsByRole[role] || tabsByRole.EMPLOYEE;
@@ -188,12 +200,17 @@ export const tabsForRole = (role) => tabsByRole[role] || tabsByRole.EMPLOYEE;
  * Services visible to a role; the gate-pass wallet is hidden when the wallet feature is off, and
  * a service tied to an optional module (`feature`) only appears when the backend enables it.
  */
-export const servicesForRole = (role, { showWalletUi = true, features = {} } = {}) => appServices.filter((service) => (
+/** @param {string} role @param {any} [options] */
+export const servicesForRole = (role, { showWalletUi = true, features = {}, can, parkStaff = false } = {}) => appServices.filter((service) => (
   service.roles.includes(role)
+  && (!service.permission || !can || can(service.permission))
+  // A factory employee has no service company of their own to open.
+  && (!service.parkStaffOnly || role !== 'EMPLOYEE' || parkStaff)
   && (service.id !== 'wallet' || showWalletUi)
   && (!service.feature || Boolean(features[service.feature]))
 ));
 
+/** @param {string} role @param {any} [options] */
 export const featuredServicesForRole = (role, options) => {
   const visible = servicesForRole(role, options);
   return (featuredByRole[role] || [])

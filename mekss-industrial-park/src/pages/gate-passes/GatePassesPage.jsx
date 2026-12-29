@@ -65,7 +65,7 @@ const statusColors = {
 };
 
 const exportCsv = (rows) => {
-  const header = ['نام راننده', 'پلاک', 'تاریخ خروج', 'وضعیت', 'نوع بار', 'نوع خودرو', 'واحد', 'صادرکننده', 'تایید مدیر عامل شهرک', 'زمان تایید مدیر عامل شهرک', 'نگهبان', 'زمان تصمیم نگهبان', 'دلیل رد'];
+  const header = ['نام راننده', 'پلاک', 'تاریخ خروج', 'وضعیت', 'نوع بار', 'نوع خودرو', 'واحد', 'صادرکننده', 'تایید شرکت خدماتی شهرک', 'زمان تایید شرکت خدماتی شهرک', 'نگهبان', 'زمان تصمیم نگهبان', 'دلیل رد'];
   const lines = rows.map((pass) => csvLine([
     pass.driverName || '',
     displayIranLicensePlate(pass.licensePlate) || pass.licensePlate || '',
@@ -253,7 +253,7 @@ export const GatePassesPage = () => {
                           <TableCell>{pass.createdBy?.name || '—'}</TableCell>
                           <TableCell>
                             <span className="block text-xs">
-                              <span className="text-foreground-500">مدیر عامل شهرک: </span>
+                              <span className="text-foreground-500">شرکت خدماتی شهرک: </span>
                               {pass.approvedBy?.name || '—'}
                             </span>
                             {pass.approvedAt ? (
@@ -274,7 +274,7 @@ export const GatePassesPage = () => {
                           <TableCell>
                             <Chip color={statusColors[pass.status] || 'default'} size="sm" variant="soft">
                               {pass.status === 'REJECTED'
-                                ? (gatePassRejectionStage(pass) === 'guard' ? 'رد توسط نگهبانی' : 'رد توسط مدیر عامل شهرک')
+                                ? (gatePassRejectionStage(pass) === 'guard' ? 'رد توسط نگهبانی' : 'رد توسط شرکت خدماتی شهرک')
                                 : statusLabels[pass.status] || pass.status}
                             </Chip>
                             {pass.status === 'REJECTED' && pass.notes ? (

@@ -8,7 +8,10 @@ export const userApi = {
   rejectRegistration: (id, reason) => apiClient.post(`/users/${id}/reject-registration`, { reason }),
   createUser: (data) => apiClient.post('/users', data),
   updateUser: (id, data) => apiClient.patch(`/users/${id}`, data),
-  deleteUser: (id) => apiClient.delete(`/users/${id}`),
+  /** `force` archives an account whose history blocks a plain delete. */
+  deleteUser: (id, { force = false } = {}) => (force
+    ? apiClient.delete(`/users/${id}`, { params: { force: true } })
+    : apiClient.delete(`/users/${id}`)),
   activateUser: (id) => apiClient.post(`/users/${id}/activate`),
   deactivateUser: (id) => apiClient.post(`/users/${id}/deactivate`),
   resetPassword: (id, newPassword) => apiClient.post(`/users/${id}/reset-password`, { newPassword }),

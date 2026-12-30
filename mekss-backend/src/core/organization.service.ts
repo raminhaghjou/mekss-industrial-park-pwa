@@ -20,6 +20,7 @@ import {
   serviceCompanyName,
   SINGLE_SEAT_POSITIONS,
   startOfToday,
+  GUILD_TITLES,
 } from './organization';
 import { CreateGuildUserDto, EndOfficerDto, OfficerDto, OrganizationDocumentDto, OrganizationProfileDto, UpdateGuildUserDto } from './organization.dto';
 import { PermissionChange, PermissionsService } from './permissions.service';
@@ -201,12 +202,12 @@ export class OrganizationService {
 
   async addCompanyDocument(actor: AuthenticatedUser, parkId: string, input: OrganizationDocumentDto) {
     await this.companyPark(actor, parkId);
-    await this.addDocument(actor, parkId, input, await this.permissions.can(actor, 'company.manage'));
+    await this.addDocument(actor, parkId, input, await this.permissions.can(actor, 'company.create'));
     return this.company(actor, parkId);
   }
 
   async addGuildDocument(actor: AuthenticatedUser, input: OrganizationDocumentDto) {
-    await this.addDocument(actor, GUILD_ORG_KEY, input, await this.permissions.can(actor, 'guild.board.manage'));
+    await this.addDocument(actor, GUILD_ORG_KEY, input, await this.permissions.can(actor, 'guild.create'));
     return this.guild(actor);
   }
 
@@ -228,12 +229,48 @@ export class OrganizationService {
     }));
   }
 
+  /** What to call the signed-in person next to their name. */
+  async myTitle(actor: AuthenticatedUser, seats: Awaited<ReturnType<OrganizationService['mySeats']>>): Promise<string> {
+    const custom = await this.permissions.customRoleName(actor.id);
+    if (custom) return custom;
+    if (actor.role === Role.SUPER_ADMIN) return 'مدیر کل سامانه';
+    if (actor.role === Role.GUILD) {
+      const me = await this.prisma.user.findUnique({ where: { id: actor.id }, select: { guildPosition: true } });
+      return me?.guildPosition ? GUILD_TITLES[me.guildPosition] : 'عضو انجمن صنفی';
+    }
+    // A seat account is named after the seat it holds.
+    const seat = seats.find((item) => item.position === 'CEO') ?? seats[0];
+    if (actor.role === Role.PARK_MANAGER) {
+      const park = await this.prisma.industrialPark.findFirst({ where: { managers: { some: { id: actor.id } } }, select: { name: true } });
+      return park ? `مدیرعامل شهرک «${park.name}»` : 'مدیرعامل شهرک';
+    }
+    if (seat) return `${seat.positionLabel} ${seat.organizationName}`;
+    if (actor.role === Role.FACTORY_OWNER) {
+      const units = await this.prisma.factory.findMany({
+        where: { managerId: actor.id, ...(actor.activeFactoryId ? { id: actor.activeFactoryId } : {}) },
+        select: { name: true },
+        take: 2,
+      });
+      return units.length === 1 ? `مدیرعامل واحد «${units[0].name}»` : 'مدیرعامل واحد صنعتی';
+    }
+    if (actor.role === Role.EMPLOYEE) {
+      const me = await this.prisma.user.findUnique({
+        where: { id: actor.id },
+        select: { employeeOfFactory: { select: { name: true } }, employeeOfPark: { select: { name: true } } },
+      });
+      if (me?.employeeOfFactory) return `کارمند واحد «${me.employeeOfFactory.name}»`;
+      return me?.employeeOfPark ? `کارمند شرکت خدماتی شهرک «${me.employeeOfPark.name}»` : 'کارمند';
+    }
+    if (actor.role === Role.SECURITY_GUARD) return 'نگهبان شهرک';
+    return actor.role === Role.GOVERNMENT_OFFICIAL ? 'ناظر دولتی' : 'مسئول شرکت خدماتی';
+  }
+
   async company(actor: AuthenticatedUser, parkId: string) {
     const park = await this.companyPark(actor, parkId);
     return {
       park: { ...park, companyName: serviceCompanyName(park.name) },
       ...(await this.organization(parkId)),
-      canManage: await this.permissions.can(actor, 'company.manage'),
+      canManage: await this.permissions.can(actor, 'company.update'),
       isInspector: (await this.prisma.organizationOfficer.count({ where: { orgKey: parkId, userId: actor.id, endedAt: null, position: { in: [...INSPECTOR_POSITIONS] } } })) > 0,
     };
   }
@@ -261,8 +298,8 @@ export class OrganizationService {
   async guild(actor: AuthenticatedUser) {
     const [data, canManageBoard, canManageUsers] = await Promise.all([
       this.organization(GUILD_ORG_KEY),
-      this.permissions.can(actor, 'guild.board.manage'),
-      this.permissions.can(actor, 'guild.users.manage'),
+      this.permissions.can(actor, 'guild.update'),
+      this.permissions.can(actor, 'guildUsers.create'),
     ]);
     const isInspector = (await this.prisma.organizationOfficer.count({
       where: { orgKey: GUILD_ORG_KEY, userId: actor.id, endedAt: null, position: { in: [...INSPECTOR_POSITIONS] } },
@@ -277,7 +314,7 @@ export class OrganizationService {
 
   async saveGuildOfficer(actor: AuthenticatedUser, input: OfficerDto, id?: string) {
     // Handing out a sign-in is account management, which the president may not have delegated.
-    if ((input.username || input.password) && !(await this.permissions.can(actor, 'guild.users.manage'))) {
+    if ((input.username || input.password) && !(await this.permissions.can(actor, 'guildUsers.create'))) {
       throw new ForbiddenException('تعیین نام کاربری و رمز عبور فقط با دسترسی مدیریت کاربران انجمن ممکن است.');
     }
     await this.saveOfficer(actor, GUILD_ORG_KEY, input, id);
@@ -341,7 +378,7 @@ export class OrganizationService {
   /** Only the president (or the super admin) touches the president's seat. */
   private async assertMayManage(actor: AuthenticatedUser, ...positions: Array<GuildPosition | null | undefined>) {
     if (positions.includes(GuildPosition.PRESIDENT) && !(await this.isPresidentOrAdmin(actor))) {
-      throw new ForbiddenException('فقط رئیس انجمن یا مدیر سامانه می‌تواند حساب رئیس را تغییر دهد.');
+      throw new ForbiddenException('فقط مدیرعامل انجمن یا مدیر سامانه می‌تواند حساب مدیرعامل را تغییر دهد.');
     }
   }
 
@@ -349,7 +386,7 @@ export class OrganizationService {
     const holder = await this.prisma.user.count({
       where: { role: Role.GUILD, guildPosition: GuildPosition.PRESIDENT, deletedAt: null, isActive: true, ...(exceptId ? { id: { not: exceptId } } : {}) },
     });
-    if (holder) throw new ConflictException('انجمن هم‌اکنون رئیس فعال دارد؛ ابتدا سمت یا وضعیت رئیس فعلی را تغییر دهید.');
+    if (holder) throw new ConflictException('انجمن هم‌اکنون مدیرعامل فعال دارد؛ ابتدا سمت یا وضعیت مدیرعامل فعلی را تغییر دهید.');
   }
 
   private duplicateUsername(error: unknown): never {

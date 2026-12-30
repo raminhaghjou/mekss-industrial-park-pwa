@@ -12,6 +12,13 @@ export const useAuth = () => {
   return context;
 };
 
+/** Shows a page as the role whose data scope a granted permission lends; the real role is kept. */
+export const LentRole = ({ role, children }) => {
+  const auth = useAuth();
+  const value = { ...auth, user: { ...auth.user, role, actualRole: auth.user.role }, hasRole: (wanted) => wanted === role };
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);

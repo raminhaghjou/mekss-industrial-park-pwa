@@ -17,6 +17,7 @@ import { useNotification } from '../providers/NotificationProvider';
 import { messageApi } from '../services/api/message.api';
 import { roleLabels } from '../constants/persianLabels';
 import { pageTitleForPath, tabsForRole } from '../constants/appServices';
+import { usePermissions } from '../hooks/usePermissions';
 import { AuthenticatedImage } from '../components/common/AuthenticatedImage';
 import { BackButton } from '../components/common/BackButton';
 import { PageLoader } from '../components/common/LoadingScreen';
@@ -43,6 +44,7 @@ export const DashboardLayout = () => {
   const location = useLocation();
   const { user, logout } = useAuth();
   const { showNotification } = useNotification();
+  const { title } = usePermissions();
   const queryClient = useQueryClient();
   const { factories, activeFactory, setActiveFactoryId } = useActiveFactory();
 
@@ -197,7 +199,7 @@ export const DashboardLayout = () => {
                   </Avatar>
                   <div className="hidden flex-col items-start md:flex">
                     <span className="text-sm font-medium">{user?.name || 'کاربر'}</span>
-                    <span className="text-xs text-foreground-500">{roleLabels[user?.role] || user?.role}</span>
+                    <span className="max-w-[14rem] truncate text-xs text-foreground-500" title={title || undefined}>{title || roleLabels[user?.role] || user?.role}</span>
                   </div>
                 </div>
               </DropdownTrigger>

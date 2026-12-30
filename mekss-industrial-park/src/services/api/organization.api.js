@@ -32,6 +32,15 @@ export const permissionsApi = {
   setRole: (role, changes) => apiClient.put(`/permissions/roles/${role}`, { changes }),
   user: (id) => apiClient.get(`/permissions/users/${id}`),
   setUser: (id, changes) => apiClient.put(`/permissions/users/${id}`, { changes }),
+  createRole: (data) => apiClient.post('/permissions/custom-roles', data),
+  updateRole: (id, data) => apiClient.patch(`/permissions/custom-roles/${id}`, data),
+  deleteRole: (id) => apiClient.delete(`/permissions/custom-roles/${id}`),
+  setCustomRole: (id, changes) => apiClient.put(`/permissions/custom-roles/${id}/permissions`, { changes }),
+  assignRole: (userId, accessRoleId) => apiClient.put(`/permissions/users/${userId}/custom-role`, { accessRoleId }),
+};
+
+export const reportsApi = {
+  overview: (parkId) => apiClient.get('/reports/overview', { params: parkId ? { parkId } : undefined }),
 };
 
 export const archiveApi = {

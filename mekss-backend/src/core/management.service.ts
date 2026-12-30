@@ -6,7 +6,8 @@ import { AdvertisementStatus, CargoType, EmergencyStatus, FactoryStatus, GatePas
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes } from 'crypto';
 import { AuditService } from './audit.service';
-import { AuthenticatedUser } from './auth.guard';
+import { AuthenticatedUser, isRealSuperAdmin } from './auth.guard';
+import { reportsOverview } from './reports-overview';
 import { AdvertisementAdminQueryDto, CreateAdvertisementCategoryDto, CreateAdvertisementDto, CreateBannerDto, CreateFeedbackDto, PublicAdvertisementQueryDto, UpdateAdvertisementCategoryDto, UpdateAdvertisementDto, CreateAnnouncementDto, CreateEmergencyDto, CreateFactoryDto, CreateFactoryStaffDto, CreateManagedUserDto, CreateParkDto, CreateParkStaffDto, FactoryAdminQueryDto, FeedbackInboxQueryDto, InvoiceDiscountDto, InvoiceExtendDueDto, InvoiceInstallmentsDto, InvoiceItemDto, InvoiceSettleDto, PublicSmsRequestDto, RegisterFactoryDto, SendDirectMessageDto, UpdateAnnouncementDto, UpdateBannerDto, UpdateFactoryDto, UpdateFactoryStaffDto, UpdateManagedUserDto, UpdateMarketRateDto, UpdateParkDto, UpdateParkStaffDto } from './management.dto';
 import {
   addDays,
@@ -316,6 +317,7 @@ export class ManagementService {
   }
 
   async createUser(actor: AuthenticatedUser, input: CreateManagedUserDto) {
+    this.assertMayGrantRole(actor, input.role);
     if (input.role === Role.GUILD) throw new BadRequestException('کاربران انجمن صنفی از بخش «انجمن صنفی» ساخته می‌شوند.');
     this.assertParkPlacement(input.role, input.employeeOfParkId ?? null, input.guardParkId ?? null, input.employeeOfFactoryId ?? null);
     const password = await bcrypt.hash(input.password, 12);
@@ -378,6 +380,7 @@ export class ManagementService {
 
   async updateUser(actor: AuthenticatedUser, id: string, input: UpdateManagedUserDto) {
     if (!Object.keys(input).length) throw new BadRequestException('At least one user field must be provided');
+    if (input.role) this.assertMayGrantRole(actor, input.role);
     return this.userLifecycleTransaction(actor, id, async (tx) => {
       const existing = await tx.user.findUnique({
         where: { id },
@@ -558,7 +561,7 @@ export class ManagementService {
           await tx.user.delete({ where: { id } });
           return { result: { id, deleted: true }, audit: { action: 'USER_DELETED' } };
         }
-        if (!force || actor.role !== Role.SUPER_ADMIN) throw this.userDeleteConflict(blockers);
+        if (!force || !isRealSuperAdmin(actor)) throw this.userDeleteConflict(blockers);
         const owned = await tx.factory.findMany({ where: { managerId: id }, select: { name: true }, take: 5 });
         if (owned.length) {
           throw new ConflictException(`این کاربر مدیر واحد ${owned.map((item) => `«${item.name}»`).join('، ')} است؛ ابتدا مدیر واحد را تغییر دهید یا واحد را حذف کنید.`);
@@ -939,7 +942,7 @@ export class ManagementService {
     return this.prisma.$transaction(async (tx) => {
       const scope = await this.factoryFilter(actor, tx);
       if (query.parkId && actor.role !== Role.SUPER_ADMIN) {
-        const allowed = await tx.industrialPark.count({ where: { id: query.parkId, managers: { some: { id: actor.id } } } });
+        const allowed = await tx.industrialPark.count({ where: { id: query.parkId, ...this.parksRunBy(actor) } });
         if (!allowed) throw new ForbiddenException('You do not have access to this factory scope');
       }
       const search = query.search?.trim();
@@ -1515,7 +1518,7 @@ export class ManagementService {
   ): Promise<{ id: string; name: string; logo: string | null } | null> {
     if (user.role === Role.PARK_MANAGER) {
       const park = await tx.industrialPark.findFirst({
-        where: { managers: { some: { id: user.id } }, status: ParkStatus.ACTIVE },
+        where: { ...this.parksRunBy(user), status: ParkStatus.ACTIVE },
         select: { id: true, name: true, logo: true },
         orderBy: { name: 'asc' },
       });
@@ -4106,7 +4109,7 @@ export class ManagementService {
           : me?.employeeOfParkId ? { parkId: me.employeeOfParkId } : { id: '__none__' }
         : null;
       const factoryScope: Prisma.FactoryWhereInput = ownScope ?? (isParkManager
-        ? { park: { is: { managers: { some: { id: user.id } } } } }
+        ? { park: { is: this.parksRunBy(user) } }
         : user.role === Role.FACTORY_OWNER
           ? (user.activeFactoryId ? { managerId: user.id, id: user.activeFactoryId } : { managerId: user.id })
           : user.role === Role.SECURITY_GUARD
@@ -4117,12 +4120,12 @@ export class ManagementService {
       const operationsWhere = isGuild || user.role === Role.COMPANY_OFFICER ? { factoryId: '__none__' } : factoryWhere;
       const advertisementWhere: Prisma.AdvertisementWhereInput = {
         status: AdvertisementStatus.PENDING,
-        ...(isParkManager ? { park: { is: { managers: { some: { id: user.id } } } } } : {}),
+        ...(isParkManager ? { park: { is: this.parksRunBy(user) } } : {}),
       };
       const canReviewPendingWork = isSuperAdmin || isParkManager;
       const recentLimit = 8;
       const managedParkCount = isParkManager
-        ? await tx.industrialPark.count({ where: { managers: { some: { id: user.id } } } })
+        ? await tx.industrialPark.count({ where: this.parksRunBy(user) })
         : 0;
       const emergencyParkIds = hasGlobalFactoryScope ? null : await this.actorParkIds(user);
       const emergencyWhere: Prisma.EmergencyAlertWhereInput = {
@@ -4388,7 +4391,7 @@ export class ManagementService {
       return { ...existing, role: Role.EMPLOYEE, employeeOfFactory: { is: factoryScope } };
     }
     if (user.role === Role.PARK_MANAGER) {
-      const park: Prisma.IndustrialParkWhereInput = { managers: { some: { id: user.id } } };
+      const park: Prisma.IndustrialParkWhereInput = this.parksRunBy(user);
       return {
         ...existing,
         id: { not: user.id },
@@ -4408,7 +4411,7 @@ export class ManagementService {
     if (actor.role === Role.SUPER_ADMIN) {
       where = { status: ParkStatus.ACTIVE };
     } else if (actor.role === Role.PARK_MANAGER) {
-      where = { status: ParkStatus.ACTIVE, managers: { some: { id: actor.id } } };
+      where = { status: ParkStatus.ACTIVE, ...this.parksRunBy(actor) };
     } else if (actor.role === Role.FACTORY_OWNER) {
       where = { status: ParkStatus.ACTIVE, factories: { some: { managerId: actor.id, status: { not: FactoryStatus.SUSPENDED } } } };
     } else {
@@ -4426,7 +4429,7 @@ export class ManagementService {
       throw new ForbiddenException('You do not have access to advertisement moderation');
     }
     return db.industrialPark.findMany({
-      where: actor.role === Role.SUPER_ADMIN ? {} : { managers: { some: { id: actor.id } } },
+      where: actor.role === Role.SUPER_ADMIN ? {} : this.parksRunBy(actor),
       select: { id: true, code: true, name: true },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
@@ -4666,12 +4669,17 @@ export class ManagementService {
     return { ...record, contactInfo: this.safeAdvertisementContact(record.contactInfo) };
   }
 
+  /** The parks a park manager runs; for park staff lent that scope, the park that employs them. */
+  private parksRunBy(user: AuthenticatedUser): Prisma.IndustrialParkWhereInput {
+    return user.actualRole ? { staff: { some: { id: user.id } } } : { managers: { some: { id: user.id } } };
+  }
+
   async managedParkIds(user: AuthenticatedUser, db: Pick<Prisma.TransactionClient, 'industrialPark'> = this.prisma): Promise<string[]> {
     if (user.role === Role.SUPER_ADMIN) {
       const parks = await db.industrialPark.findMany({ select: { id: true } });
       return parks.map((park) => park.id);
     }
-    const parks = await db.industrialPark.findMany({ where: { managers: { some: { id: user.id } } }, select: { id: true } });
+    const parks = await db.industrialPark.findMany({ where: this.parksRunBy(user), select: { id: true } });
     return parks.map((park) => park.id);
   }
 
@@ -6040,6 +6048,11 @@ export class ManagementService {
     return { ok: true, requestId: request.id };
   }
 
+  async reportsOverview(actor: AuthenticatedUser, parkId?: string) {
+    const everyPark = actor.role === Role.SUPER_ADMIN || actor.role === Role.GOVERNMENT_OFFICIAL;
+    return reportsOverview(this.prisma, everyPark ? null : await this.managedParkIds(actor), parkId);
+  }
+
   async report(actor: AuthenticatedUser, type: 'financial' | 'gatepass' | 'requests', from?: string, to?: string) {
     const factoryIds = await this.factoryIds(actor);
     const hasGlobalFactoryScope = actor.role === Role.SUPER_ADMIN || actor.role === Role.GOVERNMENT_OFFICIAL;
@@ -6175,6 +6188,12 @@ export class ManagementService {
     };
   }
 
+  private assertMayGrantRole(actor: AuthenticatedUser, role: Role): void {
+    if (actor.actualRole && (role === Role.SUPER_ADMIN || role === Role.GUILD)) {
+      throw new ForbiddenException('تعیین این نقش فقط با مدیر کل سامانه است.');
+    }
+  }
+
   private async userLifecycleTransaction<T>(
     actor: AuthenticatedUser,
     targetId: string | undefined,
@@ -6188,7 +6207,7 @@ export class ManagementService {
         where: { id: actor.id },
         select: { id: true, role: true, isActive: true, isApproved: true },
       });
-      if (!currentActor || currentActor.role !== Role.SUPER_ADMIN || !currentActor.isActive || !currentActor.isApproved) {
+      if (!currentActor || currentActor.role !== (actor.actualRole ?? Role.SUPER_ADMIN) || !currentActor.isActive || !currentActor.isApproved) {
         throw new ForbiddenException('Administrative access is no longer active');
       }
       if (targetId) {
@@ -6198,6 +6217,13 @@ export class ManagementService {
         if (!locked.length) throw new NotFoundException('User not found');
       }
 
+      // Someone working on a granted permission never touches the accounts above theirs.
+      if (actor.actualRole && targetId) {
+        const target = await tx.user.findUnique({ where: { id: targetId }, select: { role: true } });
+        if (target?.role === Role.SUPER_ADMIN || target?.role === Role.GUILD) {
+          throw new ForbiddenException('حساب مدیر کل و انجمن فقط توسط مدیر کل سامانه مدیریت می‌شود.');
+        }
+      }
       const outcome = await operation(tx);
       if (outcome.audit) {
         const inferredId = (outcome.result as { id?: unknown })?.id;
@@ -6336,7 +6362,7 @@ export class ManagementService {
       if (label === 'واحد صنعتی تحت مدیریت' || label === 'شهرک تحت مدیریت') continue;
       items.push({ effect: 'KEEP', label, count, detail: 'با نام او در سوابق می‌ماند.' });
     }
-    return { name: user.name, allowed: !units && (!history.length || actor.role === Role.SUPER_ADMIN), needsForce: history.length > 0, items };
+    return { name: user.name, allowed: !units && (!history.length || isRealSuperAdmin(actor)), needsForce: history.length > 0, items };
   }
 
   /** What moving this account to another role changes. */
@@ -6405,7 +6431,7 @@ export class ManagementService {
     items.push({ effect: 'KEEP', label: 'حساب مدیر واحد', detail: `حساب «${detail?.manager?.name ?? '—'}» باقی می‌ماند.` });
     items.push({ effect: 'KEEP', label: 'بایگانی', detail: 'نسخه‌ای از واحد و همهٔ سوابق بالا در «بایگانی حذف‌شده‌ها» نگهداری می‌شود.' });
     const history = [gatePasses, invoices, requests, announcements, staff, registered, topUps].some(Boolean) || balance > 0;
-    return { name: factory.name, allowed: !history || actor.role === Role.SUPER_ADMIN, needsForce: history, items };
+    return { name: factory.name, allowed: !history || isRealSuperAdmin(actor), needsForce: history, items };
   }
 
   async archiveRecords(input: { entity?: string; search?: string; page?: number }) {
@@ -6503,7 +6529,7 @@ export class ManagementService {
     }
     const parks = await db.industrialPark.findMany({
       where: user.role === Role.PARK_MANAGER
-        ? { managers: { some: { id: user.id } } }
+        ? this.parksRunBy(user)
         : { securityGuards: { some: { userId: user.id, isActive: true } } },
       select: { id: true },
     });
@@ -6556,7 +6582,7 @@ export class ManagementService {
     const parkWhere: Prisma.IndustrialParkWhereInput = {
       id: parkId,
       status: ParkStatus.ACTIVE,
-      ...(actor.role === Role.SUPER_ADMIN ? {} : { managers: { some: { id: actor.id } } }),
+      ...(actor.role === Role.SUPER_ADMIN ? {} : this.parksRunBy(actor)),
     };
     const [park, manager] = await Promise.all([
       db.industrialPark.findFirst({ where: parkWhere, select: { id: true } }),
@@ -6642,7 +6668,7 @@ export class ManagementService {
           if (!locked.length) throw new NotFoundException('Factory not found');
           const blockers = await this.factoryDeleteBlockers(tx, id);
           if (blockers.length) {
-            if (!force || actor.role !== Role.SUPER_ADMIN) throw this.factoryDeleteConflict(blockers);
+            if (!force || !isRealSuperAdmin(actor)) throw this.factoryDeleteConflict(blockers);
           }
           await archiveFactory(tx, actor, id);
           if (blockers.length) await this.purgeFactoryHistory(tx, id);

@@ -15,7 +15,7 @@ export const INSPECTOR_POSITIONS = {
 export const officerPositionLabels = { ...DIRECTOR_POSITIONS, ...INSPECTOR_POSITIONS };
 
 export const guildPositionLabels = {
-  PRESIDENT: 'رئیس انجمن',
+  PRESIDENT: 'مدیرعامل انجمن',
   SECRETARY: 'دبیر',
   BOARD_MEMBER: 'عضو هیئت مدیره',
   INSPECTOR: 'بازرس',

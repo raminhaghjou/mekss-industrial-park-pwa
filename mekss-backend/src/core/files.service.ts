@@ -153,7 +153,7 @@ export class FilesService {
     factoryId?: string | null,
   ) {
     if (!parkId && !factoryId) return;
-    if (actor.role === Role.SUPER_ADMIN) return;
+    if (actor.role === Role.SUPER_ADMIN || actor.role === Role.GUILD) return;
 
     if (factoryId) {
       const factory = await this.prisma.factory.findUnique({
@@ -346,7 +346,8 @@ export class FilesService {
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id } });
     if (!asset) throw new NotFoundException('فایل یافت نشد');
     const owner = asset.uploadedById === actor.id;
-    let allowed = owner || actor.role === Role.SUPER_ADMIN;
+    // The guild sits right under the super admin and reads what the parks and units attach.
+    let allowed = owner || actor.role === Role.SUPER_ADMIN || actor.role === Role.GUILD;
     // Park managers may clean up files of their own parks/units only — never banner images or personal files.
     if (!allowed && actor.role === Role.PARK_MANAGER && asset.domain !== 'banner' && (asset.parkId || asset.factoryId)) {
       allowed = await this.assertScopeAccess(actor, asset.parkId, asset.factoryId).then(() => true, () => false);

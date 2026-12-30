@@ -49,6 +49,7 @@ import {
   UserCog,
 } from 'lucide-react';
 import { factoryApi } from '../../services/api/factory.api';
+import { usePermissions } from '../../hooks/usePermissions';
 import { useNotification } from '../../providers/NotificationProvider';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { ImpactList } from '../../components/common/ImpactList';
@@ -385,6 +386,7 @@ const ManageFactoriesPage = () => {
   const detail404Ref = React.useRef(null);
   const online = useOnlineStatus();
   const { showNotification } = useNotification();
+  const { can } = usePermissions();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { showWalletUi } = useGatePassWallet(user?.role);
@@ -606,15 +608,17 @@ const ManageFactoriesPage = () => {
           <h1 className="text-2xl font-bold text-foreground">مدیریت واحدهای صنعتی</h1>
           <p className="text-sm text-foreground-500 mt-1">ثبت، ویرایش پروفایل و بررسی درخواست‌ها در محدوده مدیریتی شما</p>
         </div>
-        <Button
-          variant="primary"
-          onPress={startCreate}
-          isDisabled={!online || mutationPending || scopeQuery.isLoading}
-          className="rounded-xl font-bold shadow-md shadow-primary/20 flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          ثبت واحد جدید
-        </Button>
+        {can('factories.create') && (
+          <Button
+            variant="primary"
+            onPress={startCreate}
+            isDisabled={!online || mutationPending || scopeQuery.isLoading}
+            className="rounded-xl font-bold shadow-md shadow-primary/20 flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            ثبت واحد جدید
+          </Button>
+        )}
       </div>
 
       {!online && (
@@ -742,85 +746,103 @@ const ManageFactoriesPage = () => {
                             کیف پول
                           </a>
                         )}
-                        <Button
-                          size="sm"
-                          variant="tertiary"
-                          onPress={() => startEdit(factory)}
-                          isDisabled={!online || mutationPending || Boolean(editLoadingId)}
-                          className="rounded-xl font-medium flex items-center gap-1"
-                        >
-                          {editLoadingId === factory.id ? <Spinner size="sm" /> : <Edit2 className="h-4 w-4" />}
-                          {editLoadingId === factory.id ? 'در حال دریافت' : 'ویرایش'}
-                        </Button>
+                        {can('factories.update') && (
+                          <Button
+                            size="sm"
+                            variant="tertiary"
+                            onPress={() => startEdit(factory)}
+                            isDisabled={!online || mutationPending || Boolean(editLoadingId)}
+                            className="rounded-xl font-medium flex items-center gap-1"
+                          >
+                            {editLoadingId === factory.id ? <Spinner size="sm" /> : <Edit2 className="h-4 w-4" />}
+                            {editLoadingId === factory.id ? 'در حال دریافت' : 'ویرایش'}
+                          </Button>
+                        )}
                         {factory.status === 'PENDING' && (
                           <>
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              onPress={() => setApproveTarget(factory)}
-                              isDisabled={!online || mutationPending}
-                              className="rounded-xl font-bold flex items-center gap-1"
-                            >
-                              <Check className="h-4 w-4" />
-                              تایید
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="danger-soft"
-                              onPress={() => setRejectTarget(factory)}
-                              isDisabled={!online || mutationPending}
-                              className="rounded-xl font-bold flex items-center gap-1"
-                            >
-                              <X className="h-4 w-4" />
-                              رد
-                            </Button>
+                            {can('factories.approve') && (
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                onPress={() => setApproveTarget(factory)}
+                                isDisabled={!online || mutationPending}
+                                className="rounded-xl font-bold flex items-center gap-1"
+                              >
+                                <Check className="h-4 w-4" />
+                                تایید
+                              </Button>
+                            )}
+                            {can('factories.approve') && (
+                              <Button
+                                size="sm"
+                                variant="danger-soft"
+                                onPress={() => setRejectTarget(factory)}
+                                isDisabled={!online || mutationPending}
+                                className="rounded-xl font-bold flex items-center gap-1"
+                              >
+                                <X className="h-4 w-4" />
+                                رد
+                              </Button>
+                            )}
                           </>
                         )}
                         {factory.status === 'ACTIVE' && (
+                          <>
+                          {can('factories.suspend') && (
+                            <Button
+                              size="sm"
+                              variant="danger-soft"
+                              onPress={() => setSuspendTarget(factory)}
+                              isDisabled={!online || mutationPending}
+                              className="rounded-xl font-medium flex items-center gap-1"
+                            >
+                              <Ban className="h-4 w-4" />
+                              مسدودسازی
+                            </Button>
+                          )}
+                          </>
+                        )}
+                        {factory.status === 'SUSPENDED' && (
+                          <>
+                          {can('factories.suspend') && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onPress={() => setUnsuspendTarget(factory)}
+                              isDisabled={!online || mutationPending}
+                              className="rounded-xl font-medium flex items-center gap-1"
+                            >
+                              <LockOpen className="h-4 w-4" />
+                              رفع مسدودی
+                            </Button>
+                          )}
+                          </>
+                        )}
+                        {can('factories.changeOwner') && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onPress={() => { setNextOwnerId(''); setOwnerTarget(factory); }}
+                            isDisabled={!online || mutationPending}
+                            className="rounded-xl font-medium flex items-center gap-1"
+                          >
+                            <UserCog className="h-4 w-4" />
+                            تغییر مدیر
+                          </Button>
+                        )}
+                        {can('factories.delete') && (
                           <Button
                             size="sm"
                             variant="danger-soft"
-                            onPress={() => setSuspendTarget(factory)}
+                            isIconOnly
+                            aria-label={`حذف واحد ${factory.name}`}
+                            onPress={() => setDeleteTarget(factory)}
                             isDisabled={!online || mutationPending}
-                            className="rounded-xl font-medium flex items-center gap-1"
+                            className="rounded-xl"
                           >
-                            <Ban className="h-4 w-4" />
-                            مسدودسازی
+                            <Trash2 className="h-4 w-4" />
                           </Button>
                         )}
-                        {factory.status === 'SUSPENDED' && (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onPress={() => setUnsuspendTarget(factory)}
-                            isDisabled={!online || mutationPending}
-                            className="rounded-xl font-medium flex items-center gap-1"
-                          >
-                            <LockOpen className="h-4 w-4" />
-                            رفع مسدودی
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onPress={() => { setNextOwnerId(''); setOwnerTarget(factory); }}
-                          isDisabled={!online || mutationPending}
-                          className="rounded-xl font-medium flex items-center gap-1"
-                        >
-                          <UserCog className="h-4 w-4" />
-                          تغییر مدیر
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger-soft"
-                          isIconOnly
-                          aria-label={`حذف واحد ${factory.name}`}
-                          onPress={() => setDeleteTarget(factory)}
-                          isDisabled={!online || mutationPending}
-                          className="rounded-xl"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
                       </div>
                       {factory.status === 'SUSPENDED' && factory.suspendedReason && (
                         <p className="mt-1 text-center text-xs text-danger" title={factory.suspendedReason}>
@@ -919,22 +941,26 @@ const ManageFactoriesPage = () => {
                               {JSON.stringify(detailQuery.data.pendingChanges, null, 2)}
                             </pre>
                             <div className="mt-3 flex gap-2">
-                              <Button
-                                size="sm"
-                                variant="primary"
-                                isDisabled={!online || mutationPending}
-                                onPress={() => runMutation({ type: 'approvePending', id: detailQuery.data.id })}
-                              >
-                                تایید تغییرات
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="danger-soft"
-                                isDisabled={!online || mutationPending}
-                                onPress={() => runMutation({ type: 'rejectPending', id: detailQuery.data.id })}
-                              >
-                                رد تغییرات
-                              </Button>
+                              {can('factories.approve') && (
+                                <Button
+                                  size="sm"
+                                  variant="primary"
+                                  isDisabled={!online || mutationPending}
+                                  onPress={() => runMutation({ type: 'approvePending', id: detailQuery.data.id })}
+                                >
+                                  تایید تغییرات
+                                </Button>
+                              )}
+                              {can('factories.approve') && (
+                                <Button
+                                  size="sm"
+                                  variant="danger-soft"
+                                  isDisabled={!online || mutationPending}
+                                  onPress={() => runMutation({ type: 'rejectPending', id: detailQuery.data.id })}
+                                >
+                                  رد تغییرات
+                                </Button>
+                              )}
                             </div>
                           </AlertDescription>
                         </AlertContent>

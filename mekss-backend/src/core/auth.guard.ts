@@ -2,7 +2,8 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Optional
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Role } from '@prisma/client';
-import { PermissionKey, PERMISSION_KEY_METADATA } from './permissions';
+import { PermissionKey } from './permissions';
+import { ROUTE_PERMISSIONS, routeKey, scopeRole } from './route-permissions';
 import { PermissionsService } from './permissions.service';
 import { PrismaService } from './prisma.service';
 
@@ -12,7 +13,19 @@ export const ROLES_KEY = 'roles';
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
 
 /** activeFactoryId: a factory owner's verified X-Factory-Id selection (multi-factory accounts). */
-export type AuthenticatedUser = { id: string; role: Role; phoneNumber: string; activeFactoryId?: string };
+export type AuthenticatedUser = {
+  id: string;
+  role: Role;
+  phoneNumber: string;
+  activeFactoryId?: string;
+  /** Set when a granted permission is exercised with a wider data scope than the person's role. */
+  actualRole?: Role;
+};
+
+/** The super admin in person, not someone working with the super admin's data scope. */
+export const isRealSuperAdmin = (user: { role: Role; actualRole?: Role }) => user.role === Role.SUPER_ADMIN && !user.actualRole;
+
+const HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
 
 const ACTIVE_FACTORY_HEADER = 'x-factory-id';
 const opaqueIdPattern = /^[A-Za-z0-9_-]{1,128}$/;
@@ -87,19 +100,46 @@ export class RolesGuard implements CanActivate {
     @Optional() private readonly permissions?: PermissionsService,
   ) {}
 
-  /** `@Roles` bounds who may ever call a route; `@RequirePermission` is what the panel switches. */
+  /**
+   * A route listed in `ROUTE_PERMISSIONS` is opened by its permission, which the panel switches;
+   * any other route only by `@Roles`.
+   */
   canActivate(context: ExecutionContext): boolean | Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
     const roles = this.reflector.getAllAndOverride<Role[]>(ROLES_KEY, targets);
     const request = context.switchToHttp().getRequest();
-    if (roles?.length && !roles.includes(request.user?.role)) {
-      throw new ForbiddenException('You do not have permission to perform this action');
-    }
-    const permission = this.reflector.getAllAndOverride<PermissionKey>(PERMISSION_KEY_METADATA, targets);
-    if (!permission || !this.permissions) return true;
-    return this.permissions.can(request.user, permission).then((allowed) => {
-      if (!allowed) throw new ForbiddenException('دسترسی شما به این بخش توسط مدیر سامانه بسته شده است.');
+    const user: AuthenticatedUser | undefined = request.user;
+    const natural = !roles?.length || Boolean(user && roles.includes(user.role));
+    const key = this.permissions ? this.routeOf(context) : null;
+    const permission = key ? ROUTE_PERMISSIONS.get(key) : undefined;
+    if (!permission || !key || !this.permissions || !user) {
+      if (!natural) throw new ForbiddenException('You do not have permission to perform this action');
       return true;
-    });
+    }
+    return this.authorize(request, user, this.permissions, key, permission, natural);
+  }
+
+  private async authorize(
+    request: { user?: AuthenticatedUser },
+    user: AuthenticatedUser,
+    permissions: PermissionsService,
+    key: string,
+    permission: PermissionKey,
+    natural: boolean,
+  ): Promise<boolean> {
+    if (!(await permissions.can(user, permission))) throw new ForbiddenException('دسترسی شما به این بخش توسط مدیر سامانه بسته شده است.');
+    const scope = scopeRole(key, permission, user.role, natural);
+    const lent = scope !== null && (await permissions.lent(user, [permission])).length > 0;
+    if (scope && lent) request.user = { ...user, role: scope, actualRole: user.role };
+    // A grant the route's data scoping cannot serve opens nothing.
+    else if (!natural) throw new ForbiddenException('You do not have permission to perform this action');
+    return true;
+  }
+
+  private routeOf(context: ExecutionContext): string | null {
+    const handler = context.getHandler();
+    const method = Reflect.getMetadata('method', handler);
+    if (method === undefined) return null;
+    return routeKey(HTTP_METHODS[method], String(Reflect.getMetadata('path', context.getClass()) ?? ''), String(Reflect.getMetadata('path', handler) ?? ''));
   }
 }

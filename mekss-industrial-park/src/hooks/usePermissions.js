@@ -8,7 +8,7 @@ import { useAuth } from '../providers/AuthProvider';
  */
 export const usePermissions = () => {
   const { user } = useAuth();
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['me', 'permissions', user?.id],
     queryFn: () => permissionsApi.mine().then((res) => res.data ?? null),
     enabled: Boolean(user),
@@ -16,6 +16,11 @@ export const usePermissions = () => {
   const granted = Array.isArray(data?.permissions) ? data.permissions : null;
   return {
     permissions: granted,
+    /** Permissions exercised with a wider scope than the role: see `lentViewRole`. */
+    lent: Array.isArray(data?.lent) ? data.lent : [],
+    /** What to call this person next to their name, e.g. «مدیرعامل انجمن صنفی». */
+    title: data?.title || null,
+    loading: isLoading,
     /** Board or inspector seats this account signs in for. */
     seats: data?.seats ?? [],
     can: (permission) => !permission || !granted || granted.includes(permission),

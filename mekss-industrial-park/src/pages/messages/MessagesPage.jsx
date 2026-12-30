@@ -115,7 +115,7 @@ export const MessagesPage = () => {
 
   const audienceOptions = audienceOptionsByRole[user?.role] || audienceOptionsByRole.EMPLOYEE;
   const { can } = usePermissions();
-  const canSendMessages = Boolean(audienceOptionsByRole[user?.role]) && can('messages.send');
+  const canSendMessages = Boolean(audienceOptionsByRole[user?.role]) && can('messages.create');
   const [tabBootstrapped, setTabBootstrapped] = useState(false);
 
   const unreadQuery = useQuery({

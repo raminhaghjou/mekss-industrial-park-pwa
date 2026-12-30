@@ -175,7 +175,7 @@ const buildRoleStats = (role, data, navigate, { unread = 0, announcements = 0 } 
       news,
       emergencies,
     ],
-    GUILD: [parks('/guild'), factories('/guild'), people('کاربران سایت', '/messages'), messages],
+    GUILD: [parks('/superadmin/parks'), factories('/admin/factories'), people('کاربران سایت', '/superadmin/users'), messages],
     COMPANY_OFFICER: [factories('/company'), messages, news, { ...people('کاربران شهرک', '/company') }],
   };
 
@@ -249,13 +249,13 @@ export const DashboardPage = () => {
 
   const { showWalletUi } = useGatePassWallet(user?.role);
   const { features } = useFeatures();
-  const { can, permissions } = usePermissions();
+  const { can, permissions, lent, title } = usePermissions();
   const parkStaff = Boolean(user?.employeeOfParkId);
   // `permissions` is listed so the menu follows the list once it arrives.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const services = useMemo(() => servicesForRole(user?.role, { showWalletUi, features, can, parkStaff }), [user?.role, showWalletUi, features, permissions, parkStaff]);
+  const services = useMemo(() => servicesForRole(user?.role, { showWalletUi, features, can, lent, parkStaff }), [user?.role, showWalletUi, features, permissions, parkStaff]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const featured = useMemo(() => featuredServicesForRole(user?.role, { showWalletUi, features, can, parkStaff }), [user?.role, showWalletUi, features, permissions, parkStaff]);
+  const featured = useMemo(() => featuredServicesForRole(user?.role, { showWalletUi, features, can, lent, parkStaff }), [user?.role, showWalletUi, features, permissions, parkStaff]);
   const visibleServices = useMemo(() => searchServices(services, query), [services, query]);
   const unreadMessageCount = Number(unreadData?.messages ?? data?.unreadMessages ?? 0);
   const stats = useMemo(
@@ -342,7 +342,7 @@ export const DashboardPage = () => {
             {greeting}{user?.name ? `، ${user.name}` : ''}
           </h1>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-foreground-500 sm:text-sm">
-            <span>{roleLabels[user?.role] || 'کاربر'}</span>
+            <span>{title || roleLabels[user?.role] || 'کاربر'}</span>
             {activePark?.name && <span aria-hidden="true">·</span>}
             {activePark?.name && <span className="truncate">{activePark.name}</span>}
             <span aria-hidden="true">·</span>

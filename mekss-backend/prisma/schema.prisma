@@ -310,6 +310,9 @@ model User {
   /// person may already own a service-company account under that number.
   contactPhone       String?
   guildPosition      GuildPosition?
+  /// A role the super admin defined; it replaces the permissions of the system role.
+  accessRoleId       String?
+  accessRole         AccessRole?     @relation(fields: [accessRoleId], references: [id], onDelete: SetNull)
 
   // Sub-user support (section 8): an employee registers under a specific
   // factory, is approved by that factory's owner, and is restricted to the
@@ -1874,6 +1877,18 @@ model OrganizationOfficer {
 }
 
 /// Super-admin override of a default permission, for a whole role or one user.
+model AccessRole {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  /// The system role whose data scope (all parks, one park, one unit) the holders work in.
+  baseRole    Role
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+}
+
 model PermissionOverride {
   subjectType String
   subjectId   String

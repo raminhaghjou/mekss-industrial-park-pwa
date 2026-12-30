@@ -1,8 +1,10 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { AuthProvider, useAuth } from './providers/AuthProvider';
+import { AuthProvider, LentRole, useAuth } from './providers/AuthProvider';
+import { usePermissions } from './hooks/usePermissions';
+import { grantForPath, lentViewRole } from './constants/appServices';
 import { ActiveFactoryProvider, useActiveFactory } from './providers/ActiveFactoryProvider';
 import { NotificationProvider } from './providers/NotificationProvider';
 import { EmergencyAlarmProvider } from './providers/EmergencyAlarmProvider';
@@ -126,9 +128,23 @@ const ProtectedRoute = ({ children }) => {
   return loading ? <LoadingScreen /> : user ? children : <Navigate to="/welcome" replace />;
 };
 
+/** `roles` open a page by themselves; a granted permission can open it to the guild or park staff. */
 const RoleRoute = ({ roles, children }) => {
   const { user } = useAuth();
-  return roles.includes(user?.role) ? children : <Navigate to="/dashboard" replace />;
+  const { pathname } = useLocation();
+  const { lent, loading } = usePermissions();
+  if (roles.includes(user?.role)) return children;
+  const grant = grantForPath(pathname);
+  const viewRole = lentViewRole(user?.role, grant, lent);
+  if (viewRole) return <LentRole role={viewRole}>{children}</LentRole>;
+  return grant && loading ? <PageLoader /> : <Navigate to="/dashboard" replace />;
+};
+
+/** A new page starts at its top, not where the previous one was scrolled to. */
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
 };
 
 const AdminHostRoute = ({ children }) => {
@@ -449,6 +465,7 @@ export default function App() {
           <OfflineBanner />
           <Router>
             <AuthProvider>
+              <ScrollToTop />
               <PagePreloader />
               <TableCellLabels />
               <Suspense fallback={<LoadingScreen />}>

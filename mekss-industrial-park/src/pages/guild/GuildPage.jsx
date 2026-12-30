@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertContent, AlertDescription, Button, Card, CardContent, Chip, Spinner } from '@heroui/react';
-import { Edit2, KeyRound, Plus, Trash2 } from 'lucide-react';
+import { Check, Edit2, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { organizationApi } from '../../services/api/organization.api';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useNotification } from '../../providers/NotificationProvider';
@@ -56,10 +57,11 @@ const ParksTab = () => {
 
 const emptyAccount = { name: '', username: '', password: '', mobile: '', guildPosition: 'STAFF' };
 
-const AccountsTab = () => {
+const AccountsTab = ({ draft, onDraftUsed }) => {
+  const { can } = usePermissions();
   const queryClient = useQueryClient();
   const { showNotification } = useNotification();
-  const [editor, setEditor] = useState(null);
+  const [editor, setEditor] = useState(() => (draft ? { ...emptyAccount, ...draft } : null));
   const [permissionsFor, setPermissionsFor] = useState(null);
   const [removing, setRemoving] = useState(null);
   const users = useQuery({ queryKey: ['organization', 'guild-users'], queryFn: () => organizationApi.guildUsers().then((res) => res.data) });
@@ -68,7 +70,7 @@ const AccountsTab = () => {
 
   const save = useMutation({
     mutationFn: (/** @type {any} */ { id, ...data }) => (id ? organizationApi.updateGuildUser(id, data) : organizationApi.createGuildUser(data)),
-    onSuccess: () => { showNotification('حساب ذخیره شد', 'success'); setEditor(null); refresh(); },
+    onSuccess: () => { showNotification('حساب ذخیره شد', 'success'); setEditor(null); onDraftUsed(); refresh(); },
     onError: onError('ذخیره حساب ناموفق بود'),
   });
   const remove = useMutation({
@@ -93,12 +95,14 @@ const AccountsTab = () => {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex justify-end">
-        <Button variant="primary" className="gap-1 rounded-xl" onPress={() => setEditor({ ...emptyAccount })}>
-          <Plus className="h-4 w-4" />
-          حساب جدید
-        </Button>
-      </div>
+      {can('guildUsers.create') && (
+        <div className="flex justify-end">
+          <Button variant="primary" className="gap-1 rounded-xl" onPress={() => setEditor({ ...emptyAccount })}>
+            <Plus className="h-4 w-4" />
+            حساب جدید
+          </Button>
+        </div>
+      )}
 
       {editor && (
         <form onSubmit={submit} className="grid gap-3 rounded-2xl border border-default-200 p-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10">
@@ -127,7 +131,7 @@ const AccountsTab = () => {
             </label>
           )}
           <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-3">
-            <Button type="button" variant="tertiary" onPress={() => setEditor(null)}>انصراف</Button>
+            <Button type="button" variant="tertiary" onPress={() => { setEditor(null); onDraftUsed(); }}>انصراف</Button>
             <Button type="submit" variant="primary" isDisabled={save.isPending}>{save.isPending ? <Spinner size="sm" /> : 'ذخیره'}</Button>
           </div>
         </form>
@@ -150,17 +154,23 @@ const AccountsTab = () => {
                   </p>
                 </div>
                 <div className="flex gap-1">
-                  <Button isIconOnly size="sm" variant="ghost" aria-label={`ویرایش ${account.name}`} onPress={() => setEditor({
-                    id: account.id, name: account.name, username: account.username || '', password: '', mobile: account.contactPhone || '', guildPosition: account.guildPosition, isActive: account.isActive,
-                  })}>
-                    <Edit2 className="h-4 w-4" />
-                  </Button>
-                  <Button isIconOnly size="sm" variant="ghost" aria-label={`دسترسی‌های ${account.name}`} onPress={() => setPermissionsFor((current) => (current === account.id ? null : account.id))}>
-                    <KeyRound className="h-4 w-4" />
-                  </Button>
-                  <Button isIconOnly size="sm" variant="danger-soft" aria-label={`حذف ${account.name}`} onPress={() => setRemoving(account)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  {can('guildUsers.update') && (
+                    <Button isIconOnly size="sm" variant="ghost" aria-label={`ویرایش ${account.name}`} onPress={() => setEditor({
+                      id: account.id, name: account.name, username: account.username || '', password: '', mobile: account.contactPhone || '', guildPosition: account.guildPosition, isActive: account.isActive,
+                    })}>
+                      <Edit2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {can('guildUsers.update') && (
+                    <Button isIconOnly size="sm" variant="ghost" aria-label={`دسترسی‌های ${account.name}`} onPress={() => setPermissionsFor((current) => (current === account.id ? null : account.id))}>
+                      <KeyRound className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {can('guildUsers.delete') && (
+                    <Button isIconOnly size="sm" variant="danger-soft" aria-label={`حذف ${account.name}`} onPress={() => setRemoving(account)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
               </div>
               {permissionsFor === account.id && (
@@ -206,7 +216,7 @@ const BoardTab = () => {
         officers={officers}
         limits={limits}
         canManage={canManageBoard}
-        canSetAccounts={canManageBoard && Boolean(permissions?.includes('guild.users.manage'))}
+        canSetAccounts={canManageBoard && Boolean(permissions?.includes('guildUsers.create'))}
         onSave={(data, id) => organizationApi.saveGuildOfficer(data, id)}
         onEnd={(id, data) => organizationApi.endGuildOfficer(id, data)}
         onChanged={refresh}
@@ -218,36 +228,127 @@ const BoardTab = () => {
   );
 };
 
+/** One link in the chain of who registers whom, with what has been done and what can be done. */
+const Step = ({ number, who, what, state, done, actions = [] }) => (
+  <li className="flex flex-col gap-2 rounded-2xl border border-default-200 p-4 dark:border-white/10">
+    <div className="flex items-center gap-2">
+      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? 'bg-[var(--color-brand)] text-white' : 'bg-default-100 text-foreground-600'}`}>
+        {done ? <Check className="h-4 w-4" aria-label="انجام شده" /> : number.toLocaleString('fa-IR')}
+      </span>
+      <h3 className="text-sm font-bold">{who}</h3>
+    </div>
+    <p className="text-sm text-foreground-600">{what}</p>
+    {state && <p className="text-xs font-semibold text-foreground-500">{state}</p>}
+    <div className="mt-auto flex flex-wrap gap-2">
+      {actions.filter((action) => action.show).map((action) => (
+        <Button key={action.label} size="sm" variant={action.primary ? 'primary' : 'tertiary'} className="rounded-xl" onPress={action.onPress}>
+          {action.label}
+        </Button>
+      ))}
+    </div>
+  </li>
+);
+
+const WorkChain = ({ onCreatePresident, onOpenAccounts }) => {
+  const navigate = useNavigate();
+  const { permissions } = usePermissions();
+  const has = (key) => Boolean(permissions?.includes(key));
+  const parks = useQuery({ queryKey: ['organization', 'guild-parks'], enabled: has('parks.view'), queryFn: () => organizationApi.guildParks().then((res) => res.data) });
+  const users = useQuery({ queryKey: ['organization', 'guild-users'], enabled: has('guildUsers.view'), queryFn: () => organizationApi.guildUsers().then((res) => res.data) });
+  const count = (value) => value.toLocaleString('fa-IR');
+  const president = users.data?.find((user) => user.guildPosition === 'PRESIDENT' && user.isActive);
+  const list = parks.data || [];
+  const withCeo = list.filter((park) => park.ceoName).length;
+  const units = list.reduce((sum, park) => sum + park.factoryCount, 0);
+
+  return (
+    <section aria-labelledby="guild-chain">
+      <h2 id="guild-chain" className="mb-2 text-base font-bold">کار از کجا شروع می‌شود؟</h2>
+      <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Step
+          number={1}
+          who="مدیر کل سامانه"
+          what="حساب مدیرعامل انجمن را می‌سازد و دسترسی‌ها را تعیین می‌کند."
+          state={users.data ? (president ? `مدیرعامل انجمن: ${president.name}` : 'هنوز مدیرعامل انجمن تعیین نشده است') : null}
+          done={Boolean(president)}
+          actions={[
+            { label: 'ساخت حساب مدیرعامل', primary: true, show: Boolean(users.data) && !president && has('guildUsers.create'), onPress: onCreatePresident },
+            { label: 'اعضای انجمن', show: Boolean(president), onPress: onOpenAccounts },
+          ]}
+        />
+        <Step
+          number={2}
+          who="مدیرعامل انجمن"
+          what="شهرک‌های صنعتی را ثبت می‌کند و برای هر شهرک مدیرعامل می‌گذارد."
+          state={parks.data ? `${count(list.length)} شهرک، ${count(withCeo)} دارای مدیرعامل` : null}
+          done={list.length > 0 && withCeo === list.length}
+          actions={[
+            { label: 'ثبت شهرک', primary: true, show: has('parks.create'), onPress: () => navigate('/superadmin/parks') },
+            { label: 'تعیین مدیرعامل شهرک', show: has('company.create'), onPress: () => navigate('/company') },
+          ]}
+        />
+        <Step
+          number={3}
+          who="مدیرعامل شهرک"
+          what="واحدهای صنعتی شهرک خود و مدیرانشان را ثبت و مدیریت می‌کند."
+          state={parks.data ? `${count(units)} واحد صنعتی ثبت شده` : null}
+          done={units > 0}
+          actions={[{ label: 'واحدهای صنعتی', show: has('factories.view'), onPress: () => navigate('/admin/factories') }]}
+        />
+        <Step
+          number={4}
+          who="گزارش‌ها"
+          what="آمار هر واحد در شهرک خودش و آمار شهرک‌ها در انجمن جمع می‌شود."
+          actions={[{ label: 'دیدن گزارش تجمیعی', show: has('reports.view'), onPress: () => navigate('/admin/reports') }]}
+        />
+      </ol>
+    </section>
+  );
+};
+
 const GuildPage = () => {
   const { permissions, can } = usePermissions();
   const [tab, setTab] = useState('');
+  const [draft, setDraft] = useState(null);
   const tabs = [
-    { id: 'parks', label: 'شهرک‌ها', show: can('guild.parks.view'), view: <ParksTab /> },
-    { id: 'board', label: 'هیئت مدیره و بازرسان', show: true, view: <BoardTab /> },
+    { id: 'parks', label: 'شهرک‌ها', hint: 'مشخصات و مسئولان هر شهرک صنعتی.', show: can('parks.view'), view: <ParksTab /> },
+    { id: 'board', label: 'ارکان انجمن', hint: 'هیئت مدیره، بازرسان، اسناد، بودجه و سوابق خود انجمن.', show: can('guild.view'), view: <BoardTab /> },
     // Accounts are hidden until the permission list is known: most guild members may not see them.
-    { id: 'accounts', label: 'کاربران و دسترسی‌ها', show: Boolean(permissions?.includes('guild.users.manage')), view: <AccountsTab /> },
+    { id: 'accounts', label: 'کاربران و دسترسی‌ها', hint: 'کسانی که با حساب انجمن وارد سامانه می‌شوند و دسترسی هر کدام.', show: Boolean(permissions?.includes('guildUsers.view')), view: <AccountsTab draft={draft} onDraftUsed={() => setDraft(null)} /> },
   ].filter((item) => item.show);
   const active = tabs.find((item) => item.id === tab) || tabs[0];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div>
         <h1 className="text-xl font-bold sm:text-2xl">انجمن صنفی اداره‌کنندگان شهرک‌های صنعتی</h1>
-        <p className="mt-1 text-sm text-foreground-500">اطلاعات عمومی شهرک‌ها، ارکان انجمن و حساب‌های کاربری آن</p>
+        <p className="mt-1 max-w-3xl text-sm text-foreground-500">انجمن بالاترین سطح بعد از مدیر کل است: شهرک‌ها را ثبت می‌کند، برایشان مدیرعامل می‌گذارد و آمار همه‌ی آن‌ها را یک‌جا می‌بیند.</p>
       </div>
-      <div className="inline-flex flex-wrap gap-1 self-start rounded-xl bg-default-100 p-1">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={`rounded-lg px-4 py-2 text-sm font-medium ${active.id === item.id ? 'bg-content1 text-[var(--color-brand)] shadow-sm' : 'text-foreground-600'}`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-      {active.view}
+      <WorkChain
+        onOpenAccounts={() => setTab('accounts')}
+        onCreatePresident={() => { setDraft({ guildPosition: 'PRESIDENT' }); setTab('accounts'); }}
+      />
+      {active && (
+        <div className="flex flex-col gap-3">
+          <div>
+            <div className="inline-flex flex-wrap gap-1 rounded-xl bg-default-100 p-1">
+              {tabs.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={active.id === item.id}
+                  onClick={() => setTab(item.id)}
+                  className={`rounded-lg px-4 py-2 text-sm font-medium ${active.id === item.id ? 'bg-content1 text-[var(--color-brand)] shadow-sm' : 'text-foreground-600'}`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-foreground-500">{active.hint}</p>
+          </div>
+          {active.view}
+        </div>
+      )}
     </div>
   );
 };

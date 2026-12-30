@@ -1,10 +1,19 @@
-import { OfficerEndReason, OfficerPosition, OrganizationDocumentKind } from '@prisma/client';
+import { GuildPosition, OfficerEndReason, OfficerPosition, OrganizationDocumentKind } from '@prisma/client';
 
 /** orgKey of the guild association; a service company's orgKey is its park id. */
 export const GUILD_ORG_KEY = 'GUILD';
 export const GUILD_NAME = 'انجمن صنفی اداره‌کنندگان شهرک‌های صنعتی';
-export const GUILD_PRESIDENT_ADDRESSEE = `رئیس ${GUILD_NAME}`;
+export const GUILD_PRESIDENT_ADDRESSEE = `مدیرعامل ${GUILD_NAME}`;
 export const serviceCompanyName = (parkName: string) => `شرکت خدماتی شهرک «${parkName}»`;
+
+export const GUILD_TITLES: Record<GuildPosition, string> = {
+  PRESIDENT: 'مدیرعامل انجمن صنفی',
+  SECRETARY: 'دبیر انجمن صنفی',
+  BOARD_MEMBER: 'عضو هیات مدیرهٔ انجمن صنفی',
+  INSPECTOR: 'بازرس انجمن صنفی',
+  STAFF: 'کارشناس انجمن صنفی',
+  SERVICE_COMPANY_OFFICER: 'عضو انجمن صنفی',
+};
 
 export const OFFICER_POSITION_LABELS: Record<OfficerPosition, string> = {
   CEO: 'مدیرعامل',

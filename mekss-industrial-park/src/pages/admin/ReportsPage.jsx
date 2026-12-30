@@ -36,6 +36,7 @@ import {
   reportStatusLabels,
   reportTypeLabels,
 } from '../../utils/reportExport';
+import { HierarchyReport } from '../../components/reports/HierarchyReport';
 import { useNotification } from '../../providers/NotificationProvider';
 
 const typeOptions = [
@@ -124,6 +125,8 @@ const ReportsPage = () => {
           <p className="text-sm text-foreground-500">تحلیل داده‌های مالی، ترددها و درخواست‌های شهرک صنعتی</p>
         </div>
       </div>
+
+      <HierarchyReport />
 
       <Card className="rounded-2xl border border-default-200 shadow-sm dark:border-white/10">
         <CardContent className="gap-4 p-6">

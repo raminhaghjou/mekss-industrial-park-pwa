@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, Table, TableContent, TableScrollContainer, TableHeader, TableColumn, TableBody, TableRow, TableCell, Button, Chip, Input, ModalBackdrop, ModalContainer, ModalDialog, ModalHeader, ModalBody, ModalFooter, Skeleton, Alert, AlertContent, AlertTitle, AlertDescription, Spinner } from '@heroui/react';
 import { Plus, Pencil, Trash2, MapPin, Power } from 'lucide-react';
 import { parkApi } from '../../services/api/park.api';
+import { usePermissions } from '../../hooks/usePermissions';
 import { useNotification } from '../../providers/NotificationProvider';
 import { getErrorMessage } from '../../utils/apiError';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
@@ -35,6 +36,7 @@ export const ManageParksPage = () => {
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [showErrors, setShowErrors] = useState(false);
   const { showNotification } = useNotification();
+  const { can } = usePermissions();
   const queryClient = useQueryClient();
 
   const { data, isLoading, isError, error } = useQuery({
@@ -151,10 +153,12 @@ export const ManageParksPage = () => {
     <div className="flex flex-col gap-6 animate-fade-in">
       <div className="page-toolbar">
         <h1 className="text-xl font-bold text-foreground sm:text-2xl">مدیریت شهرک‌های صنعتی</h1>
-        <Button variant="primary" onPress={() => { resetForm(); setFormOpen(true); }} className="flex w-full items-center justify-center gap-2 sm:w-auto">
-          <Plus className="h-4 w-4" />
-          افزودن شهرک جدید
-        </Button>
+        {can('parks.create') && (
+          <Button variant="primary" onPress={() => { resetForm(); setFormOpen(true); }} className="flex w-full items-center justify-center gap-2 sm:w-auto">
+            <Plus className="h-4 w-4" />
+            افزودن شهرک جدید
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -203,21 +207,27 @@ export const ManageParksPage = () => {
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-2">
-                        <Button variant="tertiary" size="sm" isIconOnly aria-label={`ویرایش ${park.name}`} onPress={() => startEdit(park)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="tertiary"
-                          size="sm"
-                          isIconOnly
-                          aria-label={park.status === 'ACTIVE' ? `غیرفعال کردن ${park.name}` : `فعال کردن ${park.name}`}
-                          onPress={() => setStatusTarget(park)}
-                        >
-                          <Power className={`h-4 w-4 ${park.status === 'ACTIVE' ? 'text-warning-600' : 'text-success-600'}`} />
-                        </Button>
-                        <Button variant="danger-soft" size="sm" isIconOnly aria-label={`حذف ${park.name}`} onPress={() => setDeleteTarget(park.id)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {can('parks.update') && (
+                          <Button variant="tertiary" size="sm" isIconOnly aria-label={`ویرایش ${park.name}`} onPress={() => startEdit(park)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {can('parks.update') && (
+                          <Button
+                            variant="tertiary"
+                            size="sm"
+                            isIconOnly
+                            aria-label={park.status === 'ACTIVE' ? `غیرفعال کردن ${park.name}` : `فعال کردن ${park.name}`}
+                            onPress={() => setStatusTarget(park)}
+                          >
+                            <Power className={`h-4 w-4 ${park.status === 'ACTIVE' ? 'text-warning-600' : 'text-success-600'}`} />
+                          </Button>
+                        )}
+                        {can('parks.delete') && (
+                          <Button variant="danger-soft" size="sm" isIconOnly aria-label={`حذف ${park.name}`} onPress={() => setDeleteTarget(park.id)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

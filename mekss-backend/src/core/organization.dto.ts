@@ -1,19 +1,6 @@
 import { GuildPosition, OfficerEndReason, OfficerPosition, OrganizationDocumentKind, Role } from '@prisma/client';
 import { Transform, TransformFnParams, Type } from 'class-transformer';
-import {
-  ArrayMaxSize,
-  IsArray,
-  IsBoolean,
-  IsDateString,
-  IsEnum,
-  IsOptional,
-  IsString,
-  Length,
-  Matches,
-  MaxLength,
-  ValidateIf,
-  ValidateNested,
-} from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEnum, IsOptional, IsString, Length, Matches, MaxLength, ValidateIf, ValidateNested, MinLength } from 'class-validator';
 import { MAX_ELECTION_NOTICES } from './organization';
 
 const opaqueId = /^[A-Za-z0-9_-]{1,128}$/;
@@ -91,5 +78,22 @@ export class PermissionChangesDto {
 }
 
 export class RoleParamDto {
-  @IsEnum(Role) role!: Role;
+  /** A system role, or GUILD_PRESIDENT. */
+  @IsString() @MaxLength(40) role!: string;
+}
+
+export class CustomRoleDto {
+  @IsString() @MinLength(2) @MaxLength(60) name!: string;
+  @IsOptional() @IsString() @MaxLength(300) description?: string;
+  @IsEnum(Role) baseRole!: Role;
+  @IsOptional() @IsString() @MaxLength(128) copyFrom?: string;
+}
+
+export class UpdateCustomRoleDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(60) name?: string;
+  @IsOptional() @IsString() @MaxLength(300) description?: string;
+}
+
+export class AssignRoleDto {
+  @ValidateIf((_, value) => value !== null) @IsString() @MaxLength(128) accessRoleId!: string | null;
 }

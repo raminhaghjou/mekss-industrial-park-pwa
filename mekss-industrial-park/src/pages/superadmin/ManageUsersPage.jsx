@@ -46,6 +46,7 @@ import { accountPhone } from '../../utils/accountPhone';
 import { parkApi } from '../../services/api/park.api';
 import { factoryApi } from '../../services/api/factory.api';
 import { roleLabels as sharedRoleLabels } from '../../constants/persianLabels';
+import { usePermissions } from '../../hooks/usePermissions';
 import { useNotification } from '../../providers/NotificationProvider';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { ImpactList } from '../../components/common/ImpactList';
@@ -76,6 +77,7 @@ const assignmentsFor = (form) => {
 
 const ManageUsersPage = () => {
   const { showNotification } = useNotification();
+  const { can } = usePermissions();
   const queryClient = useQueryClient();
   const [search, setSearch] = React.useState('');
   const [page, setPage] = React.useState(1);
@@ -232,14 +234,16 @@ const ManageUsersPage = () => {
           <h1 className="text-2xl font-bold text-foreground">مدیریت کاربران سامانه</h1>
           <p className="text-sm text-foreground-500 mt-1">مدیریت حساب‌ها، سطح دسترسی، فعال‌سازی و بازنشانی رمز عبور</p>
         </div>
-        <Button
-          variant="primary"
-          onPress={startCreate}
-          className="rounded-xl font-bold shadow-md shadow-primary/20 flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          افزودن کاربر جدید
-        </Button>
+        {can('users.create') && (
+          <Button
+            variant="primary"
+            onPress={startCreate}
+            className="rounded-xl font-bold shadow-md shadow-primary/20 flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            افزودن کاربر جدید
+          </Button>
+        )}
       </div>
 
       <Card className="border border-default-200 shadow-sm rounded-2xl dark:border-white/10">
@@ -303,13 +307,17 @@ const ManageUsersPage = () => {
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center justify-center gap-1">
-                      <Button isIconOnly size="sm" variant="ghost" onPress={() => startEdit(user)} aria-label="ویرایش">
-                        <Edit2 className="h-4 w-4" />
-                      </Button>
-                      <Button isIconOnly size="sm" variant="ghost" onPress={() => setResetTarget(user.id)} aria-label="بازنشانی رمز عبور">
-                        <Lock className="h-4 w-4" />
-                      </Button>
-                      {user.isActive ? (
+                      {can('users.update') && (
+                        <Button isIconOnly size="sm" variant="ghost" onPress={() => startEdit(user)} aria-label="ویرایش">
+                          <Edit2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {can('users.update') && (
+                        <Button isIconOnly size="sm" variant="ghost" onPress={() => setResetTarget(user.id)} aria-label="بازنشانی رمز عبور">
+                          <Lock className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {can('users.update') && (user.isActive ? (
                         <Button isIconOnly size="sm" variant="danger-soft" onPress={() => toggleActiveMutation.mutate({ id: user.id, isActive: false })} aria-label="غیرفعال کردن">
                           <Ban className="h-4 w-4" />
                         </Button>
@@ -317,10 +325,12 @@ const ManageUsersPage = () => {
                         <Button isIconOnly size="sm" variant="ghost" onPress={() => toggleActiveMutation.mutate({ id: user.id, isActive: true })} aria-label="فعال کردن">
                           <CheckCircle className="h-4 w-4 text-success" />
                         </Button>
+                      ))}
+                      {can('users.delete') && (
+                        <Button isIconOnly size="sm" variant="danger" onPress={() => setDeleteTarget(user.id)} aria-label="حذف">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       )}
-                      <Button isIconOnly size="sm" variant="danger" onPress={() => setDeleteTarget(user.id)} aria-label="حذف">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>

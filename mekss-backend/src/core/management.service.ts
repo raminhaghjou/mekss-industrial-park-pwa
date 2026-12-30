@@ -1317,10 +1317,13 @@ export class ManagementService {
         return updated;
       },
     );
+    if (!approved && item.managerId) {
+      await this.notifyUser(item.managerId, 'رد واحد صنعتی', `درخواست واحد صنعتی «${item.name}» رد شد. دلیل: ${rejectionReason || 'اعلام نشده'}.`, 'WARNING');
+    }
     const managerPhone = item.manager?.phoneNumber;
     if (managerPhone) {
       if (approved) await this.safeSendSms(managerPhone, 'FACTORY_APPROVED', [item.name]);
-      else await this.safeSendSms(managerPhone, 'FACTORY_REJECTED', [item.name, rejectionReason || 'اعلام نشده']);
+      else await this.safeSendSms(managerPhone, 'FACTORY_REJECTED', [item.name]);
     }
     return item;
   }
@@ -1836,7 +1839,7 @@ export class ManagementService {
       if (ownerPhone) await this.safeSendSms(ownerPhone, 'GATE_PASS_APPROVED', [pass.factory?.name, pass.driverName, pass.licensePlate]);
       if (ownerId) await this.notifyUser(ownerId, 'تایید برگ خروج توسط مدیر عامل شهرک', `${summary} تایید شد و برای نگهبانی ارسال گردید (${at}).`, 'SUCCESS');
     } else if (action === 'reject') {
-      if (ownerPhone) await this.safeSendSms(ownerPhone, 'GATE_PASS_REJECTED', [pass.factory?.name, pass.driverName, pass.licensePlate, cleanReason]);
+      if (ownerPhone) await this.safeSendSms(ownerPhone, 'GATE_PASS_REJECTED', [pass.factory?.name, pass.driverName, pass.licensePlate]);
       if (ownerId) await this.notifyUser(ownerId, 'رد برگ خروج توسط مدیر عامل شهرک', `${summary} رد شد (${at}). دلیل: ${cleanReason}. می‌توانید برگ را اصلاح و دوباره ارسال کنید.`, 'WARNING');
     } else if (action === 'verify') {
       const text = `خروج تایید شد · ${summary} · ${at}`;
@@ -1845,7 +1848,7 @@ export class ManagementService {
       await this.notifyParkStaff(parkId, {}, 'تایید خروج نگهبانی', text, 'SUCCESS');
     } else {
       const text = `${summary} در نگهبانی رد شد (${at}). دلیل: ${cleanReason}`;
-      if (ownerPhone) await this.safeSendSms(ownerPhone, 'GATE_PASS_EXIT_REJECTED', [pass.factory?.name, pass.driverName, pass.licensePlate, at, cleanReason]);
+      if (ownerPhone) await this.safeSendSms(ownerPhone, 'GATE_PASS_EXIT_REJECTED', [pass.factory?.name, pass.driverName, pass.licensePlate, at]);
       if (ownerId) await this.notifyUser(ownerId, 'رد خروج در نگهبانی', text, 'WARNING');
       await this.notifyParkStaff(parkId, {}, 'رد خروج در نگهبانی', text, 'WARNING');
     }
@@ -1927,7 +1930,7 @@ export class ManagementService {
     if (ownerId && ownerId !== actor.id) {
       await this.notifyUser(ownerId, 'لغو برگ خروج', text, 'WARNING');
       if (pass.factory?.manager?.phoneNumber) {
-        await this.safeSendSms(pass.factory.manager.phoneNumber, 'GATE_PASS_CANCELLED', [pass.factory?.name, pass.driverName, pass.licensePlate, formatJalaliDateTime(new Date()), cleanReason || 'اعلام نشده']);
+        await this.safeSendSms(pass.factory.manager.phoneNumber, 'GATE_PASS_CANCELLED', [pass.factory?.name, pass.driverName, pass.licensePlate, formatJalaliDateTime(new Date())]);
       }
     }
     return updated;
@@ -6644,7 +6647,7 @@ export class ManagementService {
       : `مسدودی حساب واحد «${factory.name}» برداشته شد.`;
     if (factory.managerId) await this.notifyUser(factory.managerId, suspended ? 'مسدودسازی واحد' : 'رفع مسدودی واحد', message, suspended ? 'WARNING' : 'SUCCESS');
     if (factory.manager?.phoneNumber) {
-      if (suspended) await this.safeSendSms(factory.manager.phoneNumber, 'FACTORY_SUSPENDED', [factory.name, cleanReason]);
+      if (suspended) await this.safeSendSms(factory.manager.phoneNumber, 'FACTORY_SUSPENDED', [factory.name]);
       else await this.safeSendSms(factory.manager.phoneNumber, 'FACTORY_UNSUSPENDED', [factory.name]);
     }
     return updated;

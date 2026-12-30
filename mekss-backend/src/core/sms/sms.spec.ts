@@ -158,14 +158,14 @@ describe('SMS templates', () => {
   });
 
   it('is listed word for word in docs/SMS-TEMPLATES.md, the text registered in Melipayamak', () => {
-    const doc = readFileSync(join(__dirname, '../../../../docs/SMS-TEMPLATES.md'), 'utf8');
+    const doc = readFileSync(join(__dirname, '../../../../docs/SMS-TEMPLATES.md'), 'utf8').replace(/\r\n/g, '\n');
     for (const key of SMS_TEMPLATE_KEYS) expect({ key, listed: doc.includes(`\`\`\`text\n${SMS_TEMPLATES[key].text}\n\`\`\``) }).toEqual({ key, listed: true });
   });
 
   it('renders values cleaned for the wire and refuses a wrong number of values', () => {
-    expect(renderSmsTemplate('FACTORY_REJECTED', ['  فولاد \n آزمون ', ''])).toBe('کاروم: درخواست واحد صنعتی «فولاد آزمون» رد شد. دلیل: —');
+    expect(renderSmsTemplate('REGISTRATION_PENDING', ['  فولاد \n آزمون ', ''])).toBe(SMS_TEMPLATES.REGISTRATION_PENDING.text.replace('{0}', 'فولاد آزمون').replace('{1}', '—'));
     expect(smsArgs('OTP', ['x'.repeat(500)])[0]).toHaveLength(200);
-    expect(() => smsArgs('FACTORY_REJECTED', ['only one'])).toThrow();
+    expect(() => smsArgs('REGISTRATION_PENDING', ['only one'])).toThrow();
   });
 });
 
@@ -217,7 +217,7 @@ describe('SmsGateway templates', () => {
     const view = await service.view();
     expect(view.templates.find((t: { key: string }) => t.key === 'FACTORY_APPROVED')).toMatchObject({ customized: true, defaultText: SMS_TEMPLATES.FACTORY_APPROVED.text });
 
-    await expect(service.update('admin', { ...configured, templateTexts: { FACTORY_REJECTED: 'کاروم: {0} رد شد' } })).rejects.toThrow(/\{1\}/);
+    await expect(service.update('admin', { ...configured, templateTexts: { REGISTRATION_PENDING: 'کاروم: {0} ثبت شد' } })).rejects.toThrow(/\{1\}/);
     await service.update('admin', { ...configured, templateTexts: { FACTORY_APPROVED: null } });
     expect((await service.view()).templates.find((t: { key: string }) => t.key === 'FACTORY_APPROVED')).toMatchObject({ customized: false, text: SMS_TEMPLATES.FACTORY_APPROVED.text });
   });

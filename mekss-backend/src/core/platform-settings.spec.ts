@@ -108,9 +108,9 @@ describe('PlatformSettingsService — assemblies and site details', () => {
 
 describe('SMS template wording edited in the panel', () => {
   it('must keep every variable of the template and add none', () => {
-    expect(smsTemplateTextProblem('FACTORY_REJECTED', 'کاروم: واحد {0} رد شد؛ علت: {1}')).toBeNull();
-    expect(smsTemplateTextProblem('FACTORY_REJECTED', 'کاروم: واحد {0} رد شد.')).toMatch(/\{1\}/);
-    expect(smsTemplateTextProblem('FACTORY_REJECTED', 'کاروم: {0} {1} {2}')).toMatch(/\{2\}/);
+    expect(smsTemplateTextProblem('REGISTRATION_PENDING', 'کاروم: واحد {0} رد شد؛ علت: {1}')).toBeNull();
+    expect(smsTemplateTextProblem('REGISTRATION_PENDING', 'کاروم: واحد {0} رد شد.')).toMatch(/\{1\}/);
+    expect(smsTemplateTextProblem('REGISTRATION_PENDING', 'کاروم: {0} {1} {2}')).toMatch(/\{2\}/);
     expect(smsTemplateTextProblem('OTP', '   ')).not.toBeNull();
   });
 

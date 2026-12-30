@@ -1,4 +1,4 @@
-const CACHE_NAME = 'karoum-static-v9';
+const CACHE_NAME = 'karoum-static-v10';
 /** Large, rarely changing OCR runtime + models: runtime-cached on first use, kept across app releases. */
 const MODEL_CACHE = 'mekss-ocr-models-v1';
 const APP_SHELL = [
@@ -106,17 +106,35 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
   const data = event.data?.json() || {};
-  event.waitUntil(
+  event.waitUntil(Promise.all([
     self.registration.showNotification(data.title || 'کاروم', {
       body: data.body || 'اعلان جدید دارید.',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-96.png',
+      // The same tag as the one the open app may show: one event, one notification.
+      tag: data.id,
+      renotify: Boolean(data.id),
+      vibrate: data.type === 'EMERGENCY' ? [400, 150, 400, 150, 400] : [180, 80, 180],
+      requireInteraction: data.type === 'EMERGENCY',
+      dir: 'rtl',
+      lang: 'fa',
       data: { url: data.url || '/' },
     }),
-  );
+    // An open window rings with the app's own chime.
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then((windows) => windows.forEach((client) => client.postMessage({ type: 'karoum:notification' }))),
+  ]));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(clients.openWindow(event.notification.data?.url || '/'));
+  const url = event.notification.data?.url || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows[0];
+      if (!open) return self.clients.openWindow(url);
+      open.postMessage({ type: 'karoum:open', url });
+      return open.focus();
+    }),
+  );
 });

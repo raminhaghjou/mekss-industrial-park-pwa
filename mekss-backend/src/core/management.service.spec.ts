@@ -1016,7 +1016,7 @@ describe('ManagementService gate-pass state machine contract', () => {
         OR: expect.arrayContaining([{ role: Role.PARK_MANAGER, managedParks: { some: { id: 'park-1' } } }]),
       }),
     }));
-    expect(user.findMany).toHaveBeenNthCalledWith(2, expect.objectContaining({
+    expect(user.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ OR: [{ id: { in: ['owner-1'] } }] }),
     }));
     expect(notification.createMany).toHaveBeenNthCalledWith(1, {

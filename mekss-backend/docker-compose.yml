@@ -101,7 +101,8 @@ services:
       network: host
     restart: unless-stopped
     ports:
-      - "${MEKSS_LOCAL_BACKEND_PORT:-3000}:3000"
+      # Only this machine: browsers reach the API through the frontend's /api proxy.
+      - "${MEKSS_LOCAL_BACKEND_PORT:-127.0.0.1:3000}:3000"
     environment:
       NODE_ENV: development
       PORT: 3000
@@ -110,7 +111,8 @@ services:
       REDIS_PORT: 6379
       JWT_SECRET: ${MEKSS_LOCAL_JWT_SECRET:-local-development-jwt-signing-key-not-for-production}
       JWT_EXPIRATION: 15m
-      JWT_REFRESH_EXPIRATION: 7d
+      # How long a device stays signed in without use.
+      JWT_REFRESH_TTL_DAYS: ${MEKSS_REFRESH_TTL_DAYS:-30}
       SESSION_SECRET: ${MEKSS_LOCAL_SESSION_SECRET:-local-development-session-key-not-for-production}
       MINIO_ENDPOINT: minio
       MINIO_PORT: 9000

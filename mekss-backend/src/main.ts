@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { CorsIoAdapter } from './anpr/socket-io.adapter';
 import { AppModule } from './app.module';
 import { requestContextMiddleware } from './core/request-context';
+import { isPublishedKey } from './core/signing-key';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
@@ -34,7 +35,8 @@ async function bootstrap(): Promise<void> {
   app.useWebSocketAdapter(new CorsIoAdapter(app, origins));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
 
-  if (environment !== 'production' || config.get<string>('SWAGGER_ENABLED') === 'true') {
+  // The API explorer is public once nginx proxies /api/, so it is opt-in everywhere.
+  if (config.get<string>('SWAGGER_ENABLED') === 'true') {
     const document = SwaggerModule.createDocument(app, new DocumentBuilder()
       .setTitle('Karoum Industrial Park API')
       .setVersion('1.0')
@@ -44,6 +46,9 @@ async function bootstrap(): Promise<void> {
   }
 
   const port = Number(config.get<string>('PORT', '3000'));
+  if (isPublishedKey(config.get<string>('JWT_ACCESS_SECRET') || config.get<string>('JWT_SECRET'))) {
+    logger.warn('SECURITY: no private JWT_SECRET is set, so a random key kept in the database signs sessions. Set MEKSS_LOCAL_JWT_SECRET to a long random value.');
+  }
   await app.listen(port, '0.0.0.0');
   logger.log(`Karoum API listening on port ${port} (${environment})`);
 }

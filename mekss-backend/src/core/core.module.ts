@@ -25,22 +25,25 @@ import { FeaturesController } from './features.controller';
 import { PermissionsService } from './permissions.service';
 import { OrganizationController } from './organization.controller';
 import { OrganizationService } from './organization.service';
+import { PushController } from './push.controller';
+import { PushService } from './push.service';
+import { resolveSigningKey } from './signing-key';
 
 @Module({
   imports: [
     ConfigModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
+      useFactory: async (config: ConfigService) => {
         const secret = config.get<string>('JWT_ACCESS_SECRET') || config.get<string>('JWT_SECRET');
         if (!secret && config.get<string>('NODE_ENV') === 'production') {
           throw new Error('JWT_ACCESS_SECRET is required in production');
         }
-        return { secret: secret || 'development-only-change-me', signOptions: { expiresIn: config.get<string>('JWT_ACCESS_TTL', '15m') } };
+        return { secret: await resolveSigningKey(secret), signOptions: { expiresIn: config.get<string>('JWT_ACCESS_TTL', '15m') } };
       },
     }),
   ],
-  controllers: [AuthController, HealthController, FeaturesController, OrganizationController, ManagementController, PaymentCallbackController, WalletPaymentCallbackController, FilesController],
+  controllers: [PushController, AuthController, HealthController, FeaturesController, OrganizationController, ManagementController, PaymentCallbackController, WalletPaymentCallbackController, FilesController],
   providers: [
     PrismaService,
     AuditService,
@@ -59,6 +62,7 @@ import { OrganizationService } from './organization.service';
     RolesGuard,
     PermissionsService,
     OrganizationService,
+    PushService,
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
   ],
   exports: [PrismaService, AuditService, JwtAuthGuard, RolesGuard, PermissionsService, StorageService, FilesService, GatePassEvents, ManagementService, JwtModule, SmsGateway, RateLimitService, PlatformSettingsService],

@@ -15,6 +15,8 @@ import { useAuth } from '../providers/AuthProvider';
 import { useActiveFactory } from '../providers/ActiveFactoryProvider';
 import { useNotification } from '../providers/NotificationProvider';
 import { messageApi } from '../services/api/message.api';
+import { showLocalNotification } from '../services/push';
+import { playNotificationSound } from '../utils/notificationSound';
 import { roleLabels } from '../constants/persianLabels';
 import { pageTitleForPath, tabsForRole } from '../constants/appServices';
 import { usePermissions } from '../hooks/usePermissions';
@@ -51,7 +53,9 @@ export const DashboardLayout = () => {
   const { data: unreadData } = useQuery({
     queryKey: ['messages', 'unread-count'],
     queryFn: () => messageApi.getUnreadCount().then((res) => res.data),
-    refetchInterval: 30_000,
+    refetchInterval: 15_000,
+    // A tab left open in the background still rings, even where push cannot be delivered.
+    refetchIntervalInBackground: true,
     enabled: Boolean(user),
   });
   const unreadCount = Number(unreadData?.count || 0);
@@ -76,6 +80,8 @@ export const DashboardLayout = () => {
         const severity = latest.type === 'WARNING' || latest.type === 'EMERGENCY' ? 'warning'
           : latest.type === 'SUCCESS' ? 'success' : 'info';
         showNotification(`${latest.title}: ${latest.body}`, severity);
+        playNotificationSound();
+        if (document.visibilityState !== 'visible') showLocalNotification(latest).catch(() => {});
         queryClient.invalidateQueries({ queryKey: ['notifications'] });
       })
       .catch(() => {});

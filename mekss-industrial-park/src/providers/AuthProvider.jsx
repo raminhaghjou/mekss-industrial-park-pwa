@@ -3,9 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { authApi } from '../services/api/auth.api';
 import { getErrorMessage } from '../utils/apiError';
-import { ACTIVE_FACTORY_STORAGE_KEY, FACTORY_SELECTION_PENDING_KEY } from '../services/api/base.api';
+import { ACTIVE_FACTORY_STORAGE_KEY, FACTORY_SELECTION_PENDING_KEY, SESSION_USER_KEY, isSessionRejected } from '../services/api/base.api';
+import { unsubscribeDevice } from '../services/push';
 
 const AuthContext = createContext(null);
+
+const storedUser = () => {
+  try { return JSON.parse(localStorage.getItem(SESSION_USER_KEY) || 'null'); } catch { return null; }
+};
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) throw new Error('useAuth must be used within an AuthProvider');
@@ -30,6 +35,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('refreshToken');
     localStorage.removeItem(ACTIVE_FACTORY_STORAGE_KEY);
     localStorage.removeItem(FACTORY_SELECTION_PENDING_KEY);
+    localStorage.removeItem(SESSION_USER_KEY);
     setUser(null);
     queryClient.clear();
   }, [queryClient]);
@@ -51,13 +57,19 @@ export const AuthProvider = ({ children }) => {
       if (!localStorage.getItem('accessToken')) return;
       const response = await authApi.getProfile();
       setUser(response.data);
-    } catch {
-      clearSession();
+    } catch (error) {
+      // Offline or a restarting server: stay signed in with what was last known.
+      const known = isSessionRejected(error) ? null : storedUser();
+      if (known) setUser(known);
+      else if (isSessionRejected(error)) clearSession();
     } finally {
       setLoading(false);
     }
   }, [clearSession]);
   useEffect(() => { checkAuth(); }, [checkAuth]);
+  useEffect(() => {
+    if (user) localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+  }, [user]);
 
   const login = async (credentials) => {
     try {
@@ -78,6 +90,7 @@ export const AuthProvider = ({ children }) => {
     }
   };
   const logout = async () => {
+    await unsubscribeDevice();
     const refreshToken = localStorage.getItem('refreshToken');
     try { if (refreshToken) await authApi.logout(refreshToken); } catch { /* local logout remains valid when offline */ }
     clearSession();
@@ -90,7 +103,10 @@ export const AuthProvider = ({ children }) => {
       const { data } = await authApi.refreshToken({ refreshToken });
       setSession(data);
       return data.accessToken;
-    } catch (error) { clearSession(); navigate('/login'); throw error; }
+    } catch (error) {
+      if (isSessionRejected(error)) { clearSession(); navigate('/login'); }
+      throw error;
+    }
   };
   const sendOtp = async (phoneNumber) => {
     try { await authApi.sendOtp({ phoneNumber }); return { success: true }; }

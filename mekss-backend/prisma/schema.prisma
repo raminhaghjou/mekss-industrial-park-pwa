@@ -313,6 +313,7 @@ model User {
   /// A role the super admin defined; it replaces the permissions of the system role.
   accessRoleId       String?
   accessRole         AccessRole?     @relation(fields: [accessRoleId], references: [id], onDelete: SetNull)
+  pushSubscriptions PushSubscription[]
 
   // Sub-user support (section 8): an employee registers under a specific
   // factory, is approved by that factory's owner, and is restricted to the
@@ -988,12 +989,31 @@ model Notification {
   isRead    Boolean          @default(false)
   createdAt DateTime         @default(now())
   readAt    DateTime?
+  /// When it was handed to the push services (or found to have no device).
+  pushedAt  DateTime?
 
   userId     String
   user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   deliveries NotificationDelivery[]
 
   @@index([userId, isRead, createdAt])
+  @@index([pushedAt, createdAt])
+}
+
+/// A browser or installed app that receives a person's notifications while it is closed.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model NotificationDelivery {

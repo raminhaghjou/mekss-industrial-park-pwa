@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Card,
@@ -117,6 +118,9 @@ export const MessagesPage = () => {
   const { can } = usePermissions();
   const canSendMessages = Boolean(audienceOptionsByRole[user?.role]) && can('messages.create');
   const [tabBootstrapped, setTabBootstrapped] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  /** Set when a tapped device notification opened this page. */
+  const linkedNotificationId = searchParams.get('notification');
 
   const unreadQuery = useQuery({
     queryKey: ['messages', 'unread-count'],
@@ -128,11 +132,11 @@ export const MessagesPage = () => {
     if (tabBootstrapped || unreadQuery.isLoading || !unreadQuery.data) return;
     const messagesCount = Number(unreadQuery.data.messages || 0);
     const notificationsCount = Number(unreadQuery.data.notifications || 0);
-    if (messagesCount === 0 && notificationsCount > 0) {
+    if (!linkedNotificationId && messagesCount === 0 && notificationsCount > 0) {
       setTab('notifications');
     }
     setTabBootstrapped(true);
-  }, [tabBootstrapped, unreadQuery.data, unreadQuery.isLoading]);
+  }, [tabBootstrapped, unreadQuery.data, unreadQuery.isLoading, linkedNotificationId]);
 
   const inboxQuery = useQuery({
     queryKey: ['messages', 'inbox', messageQueryParams],
@@ -272,6 +276,21 @@ export const MessagesPage = () => {
       markNotificationReadMutation.mutate(item.id);
     }
   };
+
+  // A tapped device notification opens its full text, read from the same list as the tab.
+  useEffect(() => {
+    if (!linkedNotificationId || notificationsQuery.isFetching) return;
+    const item = notifications.find((entry) => entry.id === linkedNotificationId);
+    setTab('notifications');
+    if (item) {
+      openNotification(item);
+      // On a phone the text sits below the list: bring it into view.
+      setTimeout(() => document.getElementById('message-detail')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 150);
+    }
+    setSearchParams({}, { replace: true });
+    // openNotification is recreated on every render; the link is consumed once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedNotificationId, notificationsQuery.isFetching, notifications]);
 
   const startReply = () => {
     if (!selectedMessage) return;
@@ -511,7 +530,7 @@ export const MessagesPage = () => {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl border border-default-200">
+        <Card id="message-detail" className="scroll-mt-20 rounded-2xl border border-default-200">
           <CardContent className="p-5">
             {composeOpen ? (
               <form

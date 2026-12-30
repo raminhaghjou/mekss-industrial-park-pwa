@@ -19,6 +19,7 @@ import { HealthController } from './health.controller';
 import { ManagementController, PaymentCallbackController, WalletPaymentCallbackController } from './management.controller';
 import { FilesController } from './files.controller';
 import { OrganizationController } from './organization.controller';
+import { PushController } from './push.controller';
 
 type ControllerType = {
   name: string;
@@ -113,6 +114,7 @@ describe('active backend route contract', () => {
     const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, CoreModule) as ControllerType[];
 
     expect(controllers).toEqual([
+      PushController,
       AuthController,
       HealthController,
       FeaturesController,
@@ -228,6 +230,7 @@ describe('active backend route contract', () => {
         'GET /api/v1/messages/sent',
         'GET /api/v1/messages/unread-count',
         'GET /api/v1/notifications',
+        'GET /api/v1/push/public-key',
         'GET /api/v1/park-staff',
         'GET /api/v1/public/advertisements/featured',
         'GET /api/v1/public/announcements',
@@ -326,6 +329,8 @@ describe('active backend route contract', () => {
         'POST /api/v1/messages/broadcast/factory-managers',
         'POST /api/v1/notifications/:id/read',
         'POST /api/v1/notifications/read-all',
+        'POST /api/v1/push/subscribe',
+        'POST /api/v1/push/unsubscribe',
         'POST /api/v1/park-staff',
         'POST /api/v1/public/sms-requests',
         'POST /api/v1/requests',

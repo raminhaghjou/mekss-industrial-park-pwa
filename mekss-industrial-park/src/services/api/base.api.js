@@ -17,19 +17,29 @@ export const ACTIVE_FACTORY_STORAGE_KEY = 'activeFactoryId';
 export const ACTIVE_FACTORY_HEADER = 'X-Factory-Id';
 /** Set at sign-in for factory owners; cleared once a unit is picked on /select-factory. */
 export const FACTORY_SELECTION_PENDING_KEY = 'factorySelectionPending';
+/** The signed-in person as last seen, so a start without network does not look like a sign-out. */
+export const SESSION_USER_KEY = 'sessionUser';
 
 const clearSession = () => {
   localStorage.removeItem('accessToken');
   localStorage.removeItem('refreshToken');
+  localStorage.removeItem(SESSION_USER_KEY);
 };
+
+/** Only the server saying "no" ends a session; no network or a restarting server does not. */
+export const isSessionRejected = (error) => [400, 401, 403].includes(error?.response?.status);
 
 export const refreshSession = () => {
   if (refreshPromise) return refreshPromise;
   const refreshToken = localStorage.getItem('refreshToken');
   if (!refreshToken) return Promise.reject(new Error('Refresh token is unavailable'));
 
-  refreshPromise = axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken })
-    .then(({ data }) => {
+  const rotate = () => {
+    // Another open tab may have rotated the token while this one waited: its pair is the valid one.
+    if (localStorage.getItem('refreshToken') !== refreshToken && localStorage.getItem('accessToken')) {
+      return localStorage.getItem('accessToken');
+    }
+    return axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken }).then(({ data }) => {
       const { accessToken, refreshToken: rotatedRefreshToken } = data;
       if (typeof accessToken !== 'string' || typeof rotatedRefreshToken !== 'string') {
         throw new Error('Invalid token refresh response');
@@ -39,7 +49,10 @@ export const refreshSession = () => {
       localStorage.setItem('accessToken', accessToken);
       localStorage.setItem('refreshToken', rotatedRefreshToken);
       return accessToken;
-    })
+    });
+  };
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  refreshPromise = (locks ? locks.request('karoum-session-refresh', rotate) : Promise.resolve(rotate()))
     .finally(() => {
       refreshPromise = null;
     });
@@ -111,8 +124,10 @@ apiClient.interceptors.response.use(
       } catch (refreshError) {
         // A single shared refresh failure invalidates the session. Concurrent
         // requests never clear a token pair written by another refresh attempt.
-        clearSession();
-        if (typeof window !== 'undefined') window.location.href = '/login';
+        if (isSessionRejected(refreshError) || !localStorage.getItem('refreshToken')) {
+          clearSession();
+          if (typeof window !== 'undefined') window.location.href = '/login';
+        }
         return Promise.reject(refreshError);
       }
     }

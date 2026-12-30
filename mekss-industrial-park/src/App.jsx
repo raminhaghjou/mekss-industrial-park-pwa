@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
@@ -8,6 +8,7 @@ import { grantForPath, lentViewRole } from './constants/appServices';
 import { ActiveFactoryProvider, useActiveFactory } from './providers/ActiveFactoryProvider';
 import { NotificationProvider } from './providers/NotificationProvider';
 import { EmergencyAlarmProvider } from './providers/EmergencyAlarmProvider';
+import { DeviceNotifications } from './components/common/DeviceNotifications';
 import { ThemeProvider } from './providers/ThemeProvider';
 import { LoadingScreen, PageLoader } from './components/common/LoadingScreen';
 import { OfflineBanner } from './components/common/OfflineBanner';
@@ -173,10 +174,20 @@ const FactorySelectionGate = ({ children }) => {
   return children;
 };
 
+/** Someone who is still signed in goes straight to the dashboard instead of signing in again. */
+const GuestRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  // Decided once: signing in on the page itself keeps the page's own navigation.
+  const [arrivedSignedIn, setArrivedSignedIn] = useState(null);
+  if (arrivedSignedIn === null && !loading) setArrivedSignedIn(Boolean(user));
+  if (loading || arrivedSignedIn === null) return <LoadingScreen />;
+  return arrivedSignedIn ? <Navigate to="/dashboard" replace /> : children;
+};
+
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/welcome" element={<LandingPage />} />
@@ -468,6 +479,7 @@ export default function App() {
               <ScrollToTop />
               <PagePreloader />
               <TableCellLabels />
+              <DeviceNotifications />
               <Suspense fallback={<LoadingScreen />}>
                 <AppRoutes />
               </Suspense>

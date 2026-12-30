@@ -6,6 +6,7 @@ import * as bcrypt from 'bcrypt';
 import { randomInt } from 'crypto';
 import { AuditService } from '../core/audit.service';
 import { PlatformSettingsService } from '../core/platform-settings.service';
+import { signingKey } from '../core/signing-key';
 import { PrismaService } from '../core/prisma.service';
 import { SmsGateway } from '../core/sms.gateway';
 import { SmsTemplateKey } from '../core/sms/sms-templates';
@@ -42,7 +43,7 @@ export class AssemblyPortalService {
   }
 
   private secret(): string {
-    const base = this.config.get<string>('JWT_ACCESS_SECRET') || this.config.get<string>('JWT_SECRET') || 'development-only-change-me';
+    const base = signingKey(this.config.get<string>('JWT_ACCESS_SECRET') || this.config.get<string>('JWT_SECRET'));
     return `${base}:assembly-portal`;
   }
 

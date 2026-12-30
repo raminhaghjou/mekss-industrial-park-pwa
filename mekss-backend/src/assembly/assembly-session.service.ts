@@ -21,6 +21,7 @@ import {
   AssemblyStatus,
   Prisma,
 } from '@prisma/client';
+import { smsNotification } from '../core/sms/sms-inapp';
 import { PrismaService } from '../core/prisma.service';
 import { SmsGateway } from '../core/sms.gateway';
 import { AssemblyAccessService, AssemblyContext, Db } from './assembly-access.service';
@@ -948,7 +949,7 @@ export class AssemblySessionService {
       }
       await this.access.event(tx, ctx, 'RESOLUTIONS_PUBLISHED', { public: true });
     });
-    await this.notifyPublished(ctx, members.map((member) => member.phoneNumber));
+    await this.notifyPublished(ctx, members.map((member) => member.phoneNumber), userIds);
     return { ok: true };
   }
 
@@ -957,12 +958,20 @@ export class AssemblySessionService {
    * results are then read by logging in to the assembly portal with that phone. Best effort: the
    * publication stands whatever the SMS provider answers.
    */
-  private async notifyPublished(ctx: AssemblyContext, phones: string[]) {
+  private async notifyPublished(ctx: AssemblyContext, phones: string[], notified: string[]) {
     const unique = [...new Set(phones.filter(Boolean))];
     if (!unique.length) return;
     const profile = await this.prisma.assemblyCompanyProfile.findUnique({ where: { parkId: ctx.assembly.parkId }, select: { companyName: true } });
     const park = profile ? null : await this.prisma.industrialPark.findUnique({ where: { id: ctx.assembly.parkId }, select: { name: true } });
     const company = profile?.companyName || park?.name || '—';
+    // Accounts that own one of these numbers but are not linked to the membership see it in the app too.
+    try {
+      const others = await this.prisma.user.findMany({ where: { isActive: true, phoneNumber: { in: unique }, id: { notIn: notified } }, select: { id: true } });
+      const copy = smsNotification('ASSEMBLY_RESULTS_PUBLISHED', [ctx.assembly.title, company]);
+      if (copy && others.length) await this.prisma.notification.createMany({ data: others.map((user) => ({ userId: user.id, ...copy })) });
+    } catch {
+      /* non-blocking */
+    }
     const results = await Promise.allSettled(unique.map((phone) => this.sms.sendTemplate(phone, 'ASSEMBLY_RESULTS_PUBLISHED', [ctx.assembly.title, company])));
     const failed = results.filter((result) => result.status === 'rejected').length;
     if (failed) this.logger.warn(`ASSEMBLY_RESULTS_PUBLISHED: ${failed}/${unique.length} SMS not sent for assembly ${ctx.assembly.id}`);

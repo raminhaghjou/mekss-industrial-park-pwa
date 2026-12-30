@@ -78,6 +78,7 @@
     "socket.io": "^4.8.1",
     "undici": "^6.21.0",
     "uuid": "^9.0.1",
+    "web-push": "^3.6.7",
     "winston": "^3.11.0",
     "winston-daily-rotate-file": "^4.7.1"
   },
@@ -95,6 +96,7 @@
     "@types/passport-local": "^1.0.38",
     "@types/supertest": "^2.0.16",
     "@types/uuid": "^9.0.7",
+    "@types/web-push": "^3.6.4",
     "@typescript-eslint/eslint-plugin": "^6.13.2",
     "@typescript-eslint/parser": "^6.13.2",
     "eslint": "^8.56.0",

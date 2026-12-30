@@ -130,6 +130,7 @@ export class AuthController {
   @HttpCode(200)
   async login(@Body() body: LoginDto, @Req() request: any) {
     await this.rateLimit.consume('login', [{ key: clientIp(request), rule: RATE_RULES.loginPerIp }]);
+    await this.rateLimit.consume('login-account', [{ key: body.phoneNumber || body.username, rule: RATE_RULES.loginPerAccount }]);
     return this.auth.login(
       { phoneNumber: body.phoneNumber, username: body.username, password: body.password },
       this.metadata(request),

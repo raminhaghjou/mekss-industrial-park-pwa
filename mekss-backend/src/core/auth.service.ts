@@ -366,6 +366,10 @@ export class AuthService {
       await this.audit.record({ userId: user.id, action: 'PASSWORD_RESET_TEMP', entity: 'User', entityId: user.id }, tx);
       // Sent before commit: if the SMS fails the reset rolls back and the old password keeps working.
       await this.sms.sendTemplate(phoneNumber, 'PASSWORD_RESET_TEMP', [usernameLabel, tempPassword]);
+      // The temporary password itself stays in the text message.
+      await tx.notification.create({
+        data: { userId: user.id, type: 'WARNING', title: 'بازیابی رمز عبور', body: 'رمز موقت برای حساب شما پیامک شد و همه‌ی دستگاه‌ها از حساب خارج شدند. اگر این درخواست از شما نبوده، همین حالا رمز خود را تغییر دهید و به مدیر سامانه اطلاع دهید.' },
+      });
     }, { timeout: 20_000 });
     return { delivered: true };
   }
@@ -541,7 +545,7 @@ export class AuthService {
       sessionVersion: user.sessionVersion,
     });
     const refreshToken = randomBytes(48).toString('base64url');
-    const refreshDays = this.numberConfig('JWT_REFRESH_TTL_DAYS', 7);
+    const refreshDays = this.numberConfig('JWT_REFRESH_TTL_DAYS', 30);
     await db.refreshToken.create({
       data: { tokenHash: this.hashToken(refreshToken), userId: user.id, expiresAt: new Date(Date.now() + refreshDays * 86_400_000), ipAddress: metadata.ipAddress, userAgent: metadata.userAgent },
     });

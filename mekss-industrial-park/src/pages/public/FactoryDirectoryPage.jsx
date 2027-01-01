@@ -1,5 +1,5 @@
-import { useDeferredValue, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useDeferredValue, useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search, MapPin, Building2, ChevronLeft } from 'lucide-react';
 import { Skeleton, Alert, AlertContent, AlertTitle, AlertDescription } from '@heroui/react';
@@ -10,14 +10,33 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { semanticFilter } from '../../utils/semanticSearch';
 
 export const FactoryDirectoryPage = () => {
-  const [q, setQ] = useState('');
+  const [params, setParams] = useSearchParams();
+  const q = params.get('q') || '';
+  const parkId = params.get('park') || '';
+  const setParam = (key, value) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    setParams(next, { replace: true });
+  };
   const deferredQ = useDeferredValue(q);
   const { data = [], isLoading, isError, error } = useQuery({
     queryKey: ['public', 'factories'],
     queryFn: () => publicApi.getFactories().then((res) => res.data),
   });
 
-  const filtered = useMemo(
+  // Every active park is listed, including the ones no unit has registered in yet.
+  const { data: parks = [], isLoading: parksLoading, isError: parksFailed } = useQuery({
+    queryKey: ['public', 'parks'],
+    queryFn: () => publicApi.getParks().then((res) => res.data),
+  });
+  const unitCounts = useMemo(() => data.reduce((counts, item) => counts.set(item.parkId, (counts.get(item.parkId) || 0) + 1), new Map()), [data]);
+  const shownParks = useMemo(
+    () => semanticFilter(parks, deferredQ, (park) => [park.name, park.city, park.province, 'شهرک', 'ناحیه صنعتی']),
+    [parks, deferredQ],
+  );
+  const selectedPark = parks.find((park) => park.id === parkId);
+
+  const matched = useMemo(
     () =>
       semanticFilter(data, deferredQ, (item) => [
         item.name,
@@ -36,6 +55,7 @@ export const FactoryDirectoryPage = () => {
       ]),
     [data, deferredQ],
   );
+  const filtered = parkId ? matched.filter((item) => item.parkId === parkId) : matched;
 
   return (
     <PublicShell>
@@ -43,10 +63,10 @@ export const FactoryDirectoryPage = () => {
         <div className="mb-8 max-w-2xl animate-slide-up">
           <p className="mb-2 text-sm font-medium text-[var(--color-brand)]">دایرکتوری عمومی</p>
           <h1 className="text-2xl font-bold text-[var(--color-ink)] sm:text-[2rem] sm:leading-[1.4]">
-            واحدهای صنعتی شهرک
+            شهرک‌ها و واحدهای صنعتی
           </h1>
           <p className="mt-3 text-base leading-8 text-[var(--color-muted)]">
-            فهرست عمومی واحدهای فعال؛ برای مشاهده جزئیات روی هر واحد کلیک کنید.
+            همه‌ی شهرک‌های فعال و واحدهای آن‌ها. برای دیدن واحدهای یک شهرک، آن را انتخاب کنید.
           </p>
         </div>
 
@@ -55,11 +75,58 @@ export const FactoryDirectoryPage = () => {
           <input
             type="search"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="جستجوی مفهومی: نام، فعالیت، شهرک، مدیر..."
-            className="h-12 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] pe-11 ps-4 text-sm text-[var(--color-ink)] outline-none transition placeholder:text-[var(--color-muted)] focus:border-[var(--color-brand)] focus:ring-2 focus:ring-[var(--color-brand-soft)]"
+            onChange={(e) => setParam('q', e.target.value)}
+            aria-label="جستجو در شهرک‌ها و واحدها"
+            placeholder="جستجو: نام، فعالیت، شهرک، شهر، مدیر..."
+            className="h-12 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] ps-11 pe-4 text-sm text-[var(--color-ink)] outline-none transition placeholder:text-[var(--color-muted)] focus:border-[var(--color-brand)] focus:ring-2 focus:ring-[var(--color-brand-soft)]"
           />
         </label>
+
+        <section className="mb-10" aria-labelledby="parks-title">
+          <h2 id="parks-title" className="mb-3 text-lg font-bold text-[var(--color-ink)]">
+            شهرک‌های صنعتی{!parksLoading && !parksFailed && ` (${shownParks.length.toLocaleString('fa-IR')})`}
+          </h2>
+          {parksLoading ? (
+            <Skeleton className="h-20 rounded-[var(--radius-md)]" />
+          ) : parksFailed ? (
+            <p className="text-sm text-[var(--color-muted)]">دریافت فهرست شهرک‌ها ناموفق بود. صفحه را دوباره بارگذاری کنید.</p>
+          ) : shownParks.length === 0 ? (
+            <p className="text-sm text-[var(--color-muted)]">شهرکی با این عبارت پیدا نشد.</p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+              {shownParks.map((park) => {
+                const active = park.id === parkId;
+                return (
+                  <li key={park.id}>
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setParam('park', active ? '' : park.id)}
+                      className={`flex h-full w-full flex-col items-start gap-1 rounded-[var(--radius-md)] border p-4 text-start transition ${active ? 'border-[var(--color-brand)] bg-[var(--color-brand-soft)]' : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-brand)]'}`}
+                    >
+                      <span className="text-sm font-bold leading-6 text-[var(--color-ink)]">{park.name}</span>
+                      <span className="text-xs text-[var(--color-muted)]">{[park.city, park.province].filter(Boolean).join('، ')}</span>
+                      <span className="text-xs font-medium text-[var(--color-brand-soft-fg)]">
+                        {unitCounts.get(park.id) ? `${unitCounts.get(park.id).toLocaleString('fa-IR')} واحد` : 'هنوز واحدی ثبت نشده'}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold text-[var(--color-ink)]">
+            {selectedPark ? `واحدهای ${selectedPark.name}` : 'واحدهای صنعتی'}{!isLoading && !isError && ` (${filtered.length.toLocaleString('fa-IR')})`}
+          </h2>
+          {parkId && (
+            <button type="button" onClick={() => setParam('park', '')} className="text-sm font-medium text-[var(--color-brand-soft-fg)]">
+              نمایش واحدهای همه‌ی شهرک‌ها
+            </button>
+          )}
+        </div>
 
         {isLoading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -78,7 +145,7 @@ export const FactoryDirectoryPage = () => {
           <EmptyState
             icon={<Building2 className="h-6 w-6" />}
             title="واحدی یافت نشد"
-            description="با تغییر عبارت جستجو دوباره تلاش کنید."
+            description={parkId && !deferredQ ? 'هنوز واحدی در این شهرک ثبت نشده است.' : 'با تغییر عبارت جستجو دوباره تلاش کنید.'}
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

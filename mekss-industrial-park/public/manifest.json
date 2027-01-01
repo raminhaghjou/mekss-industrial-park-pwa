@@ -4,7 +4,7 @@
   "description": "مدیریت یکپارچه شهرک صنعتی",
   "lang": "fa",
   "dir": "rtl",
-  "start_url": "/",
+  "start_url": "/dashboard",
   "scope": "/",
   "id": "/",
   "display": "standalone",

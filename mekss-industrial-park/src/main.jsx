@@ -1,3 +1,4 @@
+import './polyfills';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { I18nProvider } from '@heroui/react';
@@ -8,6 +9,7 @@ import '@fontsource/vazirmatn/400.css';
 import '@fontsource/vazirmatn/500.css';
 import '@fontsource/vazirmatn/600.css';
 import '@fontsource/vazirmatn/700.css';
+import '@fontsource/vazirmatn/800.css';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   // An installed app stays open for days: look for a new release whenever it comes back to the

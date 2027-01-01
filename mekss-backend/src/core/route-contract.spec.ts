@@ -240,6 +240,7 @@ describe('active backend route contract', () => {
         'POST /api/v1/public/ad-slots/:slot/:id/click',
         'GET /api/v1/public/parks',
         'GET /api/v1/public/shops',
+        'GET /api/v1/public/sitemap.xml',
         'GET /api/v1/reports',
         'GET /api/v1/reports/overview',
         'GET /api/v1/requests',

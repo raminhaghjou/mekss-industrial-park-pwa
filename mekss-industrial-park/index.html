@@ -25,6 +25,20 @@
     <link rel="apple-touch-startup-image" href="/icons/icon-512.png" />
 
     <title>کاروم | سامانه مدیریت شهرک صنعتی</title>
+    <meta name="description" content="کاروم، سامانه مدیریت هوشمند شهرک صنعتی: برگ خروج بار، درخواست‌ها، صورتحساب شارژ، هشدار اضطراری، دایرکتوری واحدهای صنعتی و دیوار آگهی." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="کاروم" />
+    <meta property="og:locale" content="fa_IR" />
+    <meta property="og:title" content="کاروم | سامانه مدیریت شهرک صنعتی" />
+    <meta property="og:description" content="مدیریت هوشمند شهرک صنعتی، دایرکتوری واحدها و دیوار آگهی." />
+    <meta property="og:image" content="https://karum.ir/icons/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@graph":[
+        {"@type":"Organization","@id":"https://karum.ir/#organization","name":"کاروم","alternateName":"Karoum","url":"https://karum.ir/","logo":"https://karum.ir/icons/icon-512.png"},
+        {"@type":"WebSite","@id":"https://karum.ir/#website","name":"کاروم","url":"https://karum.ir/","inLanguage":"fa-IR","publisher":{"@id":"https://karum.ir/#organization"}}
+      ]}
+    </script>
     <script>
       // Apply stored theme before paint to avoid light/dark flash
       (function () {
@@ -103,6 +117,13 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <div style="position:fixed;inset:0;z-index:10000;overflow:auto;padding:32px;background:#fff;color:#252a3c;line-height:2">
+        <h1>کاروم | سامانه مدیریت شهرک صنعتی</h1>
+        <p>برای استفاده از سامانه، جاوااسکریپت مرورگر را روشن کنید.</p>
+        <p><a href="/directory">دایرکتوری واحدهای صنعتی</a> · <a href="/ads">دیوار آگهی</a> · <a href="/shops">فروشگاه‌ها</a></p>
+      </div>
+    </noscript>
     <div id="app-boot-splash" role="status" aria-live="polite">
       <img src="/icons/icon-192.png" alt="" width="88" height="88" />
       <span>در حال بارگذاری سامانه کاروم...</span>
@@ -136,12 +157,37 @@
         });
         observer.observe(root, { childList: true });
 
-        // Safety fallback: never block the app shell longer than 4s even if
-        // rendering stalls (e.g. offline first load without a cached shell).
+        // Nothing drawn after a long wait: say so and offer a retry, rather than leaving a blank page.
         setTimeout(function () {
-          observer.disconnect();
-          hide();
-        }, 4000);
+          if (root.childElementCount > 0) return;
+          var label = splash.querySelector('span');
+          if (label) label.textContent = 'بارگذاری طول کشیده است. اینترنت خود را بررسی کنید.';
+          var retry = document.createElement('button');
+          retry.type = 'button';
+          retry.textContent = 'تلاش دوباره';
+          retry.style.cssText = 'padding:10px 24px;border:0;border-radius:10px;background:#fff;color:#248a4a;font:inherit;font-weight:700';
+          retry.onclick = function () { window.location.reload(); };
+          splash.appendChild(retry);
+        }, 15000);
+      })();
+    </script>
+    <script>
+      // The design needs a browser from 2022 or later; say so instead of showing a broken page.
+      // Written in old JavaScript on purpose: it has to run where the app cannot.
+      (function () {
+        var modern = window.CSS && CSS.supports && CSS.supports('color', 'oklch(50% 0 0)') && 'CSSLayerBlockRule' in window;
+        if (modern) return;
+        var box = document.createElement('div');
+        box.setAttribute('role', 'alert');
+        box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:10001;padding:16px;border-radius:12px;background:#fff7e0;color:#4a3800;box-shadow:0 6px 24px rgba(0,0,0,.25);line-height:1.9;font-size:14px';
+        box.appendChild(document.createTextNode('مرورگر شما قدیمی است و ممکن است سامانه درست نمایش داده نشود. Chrome (اندروید) یا iOS را به‌روزرسانی کنید. '));
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = 'بستن';
+        close.style.cssText = 'padding:4px 14px;border:1px solid #4a3800;border-radius:8px;background:transparent;color:inherit;font:inherit';
+        close.onclick = function () { box.parentNode.removeChild(box); };
+        box.appendChild(close);
+        document.body.appendChild(box);
       })();
     </script>
     <script type="module" src="/src/main.jsx"></script>

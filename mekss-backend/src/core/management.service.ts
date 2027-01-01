@@ -3423,7 +3423,7 @@ export class ManagementService {
       select: ADVERTISEMENT_MODERATION_SELECT,
       orderBy,
     });
-    return records.map((record) => this.safeAdvertisement(record));
+    return records.filter((record) => !record.expiresAt || record.expiresAt > new Date()).map((record) => this.publicAdvertisement(record));
   }
 
   async publicFeaturedAdvertisements() {
@@ -3438,7 +3438,33 @@ export class ManagementService {
       orderBy: [{ featuredUntil: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
       take: 20,
     });
-    return records.map((record) => this.safeAdvertisement(record));
+    return records.map((record) => this.publicAdvertisement(record));
+  }
+
+  /** Pages a search engine should know about: the public ones plus every published unit and ad. */
+  async publicSitemap(): Promise<string> {
+    const configured = ((await this.platform.general()).siteUrl || '').replace(/\/+$/, '');
+    // The compose file's local default must not end up in what search engines read.
+    const base = !configured || /\/\/(localhost|127\.)/.test(configured) ? 'https://karum.ir' : configured;
+    const [factories, ads] = await Promise.all([
+      this.prisma.factory.findMany({ where: { status: FactoryStatus.ACTIVE, isApproved: true }, select: { id: true, updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 20_000 }),
+      this.prisma.advertisement.findMany({ where: { status: AdvertisementStatus.APPROVED, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, select: { id: true, updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 20_000 }),
+    ]);
+    const entry = (path: string, updatedAt?: Date) => `  <url><loc>${base}${path}</loc>${updatedAt ? `<lastmod>${updatedAt.toISOString().slice(0, 10)}</lastmod>` : ''}</url>`;
+    return [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ...['/', '/ads', '/directory', '/shops', '/sms-request', '/register'].map((path) => entry(path)),
+      ...factories.map((item) => entry(`/directory/${encodeURIComponent(item.id)}`, item.updatedAt)),
+      ...ads.map((item) => entry(`/ads?ad=${encodeURIComponent(item.id)}`, item.updatedAt)),
+      '</urlset>',
+    ].join('\n');
+  }
+
+  /** What a visitor may see of an ad: the contact it published, never the account behind it. */
+  private publicAdvertisement(record: AdvertisementModerationRecord) {
+    const { createdBy: _createdBy, moderatedBy: _moderatedBy, moderatedAt: _moderatedAt, rejectionReason: _rejectionReason, ...ad } = this.safeAdvertisement(record);
+    return ad;
   }
 
   async publicAnnouncements() {

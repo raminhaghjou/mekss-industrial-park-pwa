@@ -9,6 +9,7 @@ import { ActiveFactoryProvider, useActiveFactory } from './providers/ActiveFacto
 import { NotificationProvider } from './providers/NotificationProvider';
 import { EmergencyAlarmProvider } from './providers/EmergencyAlarmProvider';
 import { DeviceNotifications } from './components/common/DeviceNotifications';
+import { RouteSeo } from './components/common/RouteSeo';
 import { ThemeProvider } from './providers/ThemeProvider';
 import { LoadingScreen, PageLoader } from './components/common/LoadingScreen';
 import { OfflineBanner } from './components/common/OfflineBanner';
@@ -126,7 +127,7 @@ const queryClient = new QueryClient({
 
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
-  return loading ? <LoadingScreen /> : user ? children : <Navigate to="/welcome" replace />;
+  return loading ? <LoadingScreen /> : user ? children : <Navigate to="/" replace />;
 };
 
 /** `roles` open a page by themselves; a granted permission can open it to the guild or park staff. */
@@ -190,7 +191,8 @@ function AppRoutes() {
       <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/welcome" element={<LandingPage />} />
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/welcome" element={<Navigate to="/" replace />} />
       <Route path="/ads" element={<AdsWallPage />} />
       <Route path="/directory" element={<FactoryDirectoryPage />} />
       <Route path="/directory/:id" element={<FactoryPublicDetailPage />} />
@@ -209,7 +211,8 @@ function AppRoutes() {
         </ProtectedRoute>
       } />
       
-      <Route path="/" element={
+      {/* Signed-in pages share this layout; the address itself belongs to the introduction page. */}
+      <Route element={
         <ProtectedRoute>
           <AdminHostRoute>
             <ActiveFactoryProvider>
@@ -222,7 +225,6 @@ function AppRoutes() {
           </AdminHostRoute>
         </ProtectedRoute>
       }>
-        <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="settings" element={<SettingsPage />} />
@@ -480,6 +482,7 @@ export default function App() {
               <PagePreloader />
               <TableCellLabels />
               <DeviceNotifications />
+              <RouteSeo />
               <Suspense fallback={<LoadingScreen />}>
                 <AppRoutes />
               </Suspense>

@@ -1,176 +1,205 @@
-import { useDeferredValue, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useDeferredValue, useMemo } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Search,
-  Megaphone,
-  Heart,
-  MapPin,
-  Sparkles,
-} from 'lucide-react';
-import {
-  Button,
-  Skeleton,
-  Alert,
-  AlertContent,
-  AlertTitle,
-  AlertDescription,
-  Chip,
-} from '@heroui/react';
+import { Heart, Megaphone, Plus, Search, X } from 'lucide-react';
+import { Alert, AlertContent, AlertDescription, AlertTitle, Skeleton } from '@heroui/react';
 import { PublicShell } from '../../components/public/PublicShell';
+import { AdCard } from '../../components/advertisements/AdCard';
+import { AdDetailDialog } from '../../components/advertisements/AdDetailDialog';
 import { advertisementApi } from '../../services/api/advertisement.api';
 import { publicApi } from '../../services/api/public.api';
 import { useAuth } from '../../providers/AuthProvider';
 import { useNotification } from '../../providers/NotificationProvider';
+import { useSeo } from '../../hooks/useSeo';
 import { getErrorMessage } from '../../utils/apiError';
 import { EmptyState } from '../../components/common/EmptyState';
-import { publicAdvertisementImageUrl } from '../../utils/advertisementImages';
 
-const viewTabs = [
-  { id: 'all', label: 'همه' },
-  { id: 'fresh', label: 'تازه‌ترین' },
+const POSTER_ROLES = ['SUPER_ADMIN', 'PARK_MANAGER', 'FACTORY_OWNER'];
+const SORTS = [
+  { id: 'new', label: 'تازه‌ترین' },
+  { id: 'featured', label: 'ویژه‌ها اول' },
+  { id: 'cheap', label: 'ارزان‌ترین' },
+  { id: 'costly', label: 'گران‌ترین' },
 ];
+
+const priceOr = (ad, fallback) => (Number(ad.price) > 0 ? Number(ad.price) : fallback);
+const sortAds = (ads, sort) => {
+  if (sort === 'featured') return [...ads].sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+  if (sort === 'cheap') return [...ads].sort((a, b) => priceOr(a, Infinity) - priceOr(b, Infinity));
+  if (sort === 'costly') return [...ads].sort((a, b) => priceOr(b, -1) - priceOr(a, -1));
+  return ads;
+};
+
+const chip = (active) => `shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition ${active
+  ? 'border-[var(--color-brand)] bg-[var(--color-brand)] text-[var(--color-on-brand)]'
+  : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-brand)]'}`;
+const field = 'h-11 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)]';
 
 export const AdsWallPage = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { showNotification } = useNotification();
   const queryClient = useQueryClient();
-  const [view, setView] = useState('all');
-  const [category, setCategory] = useState('');
-  const [q, setQ] = useState('');
+  // Filters and the open ad live in the address, so a result or an ad can be shared and revisited.
+  const [params, setParams] = useSearchParams();
+  const q = params.get('q') || '';
+  const category = params.get('category') || '';
+  const province = params.get('province') || '';
+  const sort = params.get('sort') || 'new';
+  const savedOnly = Boolean(user) && params.get('saved') === '1';
+  const openId = params.get('ad');
   const deferredQ = useDeferredValue(q);
+
+  const setParam = (key, value) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    setParams(next, { replace: true });
+  };
+  const linkTo = (ad) => {
+    const next = new URLSearchParams(params);
+    next.set('ad', ad.id);
+    return `/ads?${next.toString()}`;
+  };
+  const closeDetail = () => setParam('ad', '');
 
   const { data: categories = [] } = useQuery({
     queryKey: ['advertisement-categories'],
     queryFn: () => advertisementApi.getCategories().then((res) => res.data),
   });
-
-  const { data: featured = [] } = useQuery({
-    queryKey: ['advertisements', 'featured-public'],
-    queryFn: () => publicApi.getFeaturedAdvertisements().then((res) => res.data),
-  });
-
   const { data: ads = [], isLoading, isError, error } = useQuery({
-    queryKey: ['advertisements', 'public-wall', view, category, deferredQ],
+    queryKey: ['advertisements', 'public-wall', category, deferredQ],
     queryFn: () => advertisementApi.getPublicAdvertisements({
-      view,
       category: category || undefined,
       search: deferredQ.trim() || undefined,
     }).then((res) => res.data),
   });
-
+  const { data: featured = [] } = useQuery({
+    queryKey: ['advertisements', 'featured-public'],
+    queryFn: () => publicApi.getFeaturedAdvertisements().then((res) => res.data),
+  });
   const { data: favorites = [] } = useQuery({
     queryKey: ['advertisements', 'favorites'],
     queryFn: () => advertisementApi.getFavorites().then((res) => res.data),
     enabled: Boolean(user),
   });
-
   const favoriteIds = useMemo(() => new Set((favorites || []).map((item) => item.id)), [favorites]);
 
   const toggleFavorite = useMutation({
-    mutationFn: ({ id, favorited }) => (
-      favorited
-        ? advertisementApi.removeFavorite(id)
-        : advertisementApi.addFavorite(id)
+    mutationFn: (/** @type {{ id: string, favorited: boolean }} */ { id, favorited }) => (
+      favorited ? advertisementApi.removeFavorite(id) : advertisementApi.addFavorite(id)
     ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['advertisements', 'favorites'] });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['advertisements', 'favorites'] }),
     onError: (err) => showNotification(getErrorMessage(err, 'به‌روزرسانی علاقه‌مندی ناموفق بود'), 'error'),
   });
+  const onToggleFavorite = user ? (ad, favorited) => toggleFavorite.mutate({ id: ad.id, favorited }) : undefined;
+
+  const provinces = useMemo(
+    () => [...new Set([...ads.map((ad) => ad.province), province].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa')),
+    [ads, province],
+  );
+  const shown = useMemo(
+    () => sortAds(ads.filter((ad) => (!province || ad.province === province) && (!savedOnly || favoriteIds.has(ad.id))), sort),
+    [ads, province, savedOnly, favoriteIds, sort],
+  );
+  const filtered = Boolean(q || category || province || savedOnly);
+  const opened = openId ? ads.find((ad) => ad.id === openId) || featured.find((ad) => ad.id === openId) : null;
+
+  useSeo(opened ? { title: opened.title, description: opened.content, path: `/ads?ad=${opened.id}` } : null);
+
+  const share = async (ad) => {
+    const url = `${window.location.origin}/ads?ad=${ad.id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: ad.title, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        showNotification('نشانی آگهی کپی شد', 'success');
+      }
+    } catch (err) {
+      if (err?.name !== 'AbortError') showNotification('اشتراک‌گذاری ممکن نشد', 'error');
+    }
+  };
+
+  const post = () => navigate(user ? '/advertisements/new' : '/login');
+  const canPost = !user || POSTER_ROLES.includes(user.role);
+  const card = (ad, className) => (
+    <AdCard key={ad.id} ad={ad} to={linkTo(ad)} favorited={favoriteIds.has(ad.id)} onToggleFavorite={onToggleFavorite} className={className} />
+  );
 
   return (
     <PublicShell>
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="mb-2 text-sm font-medium text-[var(--color-brand)]">دیوار آگهی</p>
-            <h1 className="text-2xl font-bold text-[var(--color-ink)] sm:text-[2rem]">آگهی‌های عمومی</h1>
-            <p className="mt-2 text-sm leading-7 text-[var(--color-muted)]">
-              جستجو و مرور آگهی‌های تاییدشده — جدا از «آگهی‌های من».
-            </p>
+            <h1 className="text-2xl font-bold text-[var(--color-ink)] sm:text-[2rem]">دیوار آگهی</h1>
+            <p className="mt-2 text-sm leading-7 text-[var(--color-muted)]">آگهی‌های تأییدشده‌ی واحدهای صنعتی: خرید و فروش، خدمات، استخدام و اجاره.</p>
           </div>
-          {user ? (
-            <Link
-              to="/advertisements"
-              className="inline-flex h-11 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-brand)] px-4 text-sm font-bold text-white"
-            >
-              آگهی‌های من
-            </Link>
-          ) : (
-            <Link
-              to="/login"
-              className="inline-flex h-11 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border)] px-4 text-sm font-medium"
-            >
-              ورود برای علاقه‌مندی
-            </Link>
+          <div className="flex gap-2">
+            {user && canPost && (
+              <Link to="/advertisements" className={`${field} inline-flex items-center font-medium`}>آگهی‌های من</Link>
+            )}
+            {canPost && (
+              <button type="button" onClick={post} className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-brand)] px-4 text-sm font-bold text-[var(--color-on-brand)]">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                ثبت آگهی
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_11rem]">
+          <label className="relative col-span-2 block sm:col-span-1">
+            <span className="sr-only">جستجو در آگهی‌ها</span>
+            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]" aria-hidden="true" />
+            <input type="search" value={q} onChange={(event) => setParam('q', event.target.value)} placeholder="جستجو در عنوان، متن یا شهر" className={`${field} w-full pr-10`} />
+          </label>
+          <select value={province} onChange={(event) => setParam('province', event.target.value)} aria-label="استان" className={field}>
+            <option value="">همه‌ی استان‌ها</option>
+            {provinces.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+          <select value={sort} onChange={(event) => setParam('sort', event.target.value === 'new' ? '' : event.target.value)} aria-label="ترتیب نمایش" className={field}>
+            {SORTS.filter((item) => !['cheap', 'costly'].includes(item.id) || item.id === sort || ads.some((ad) => Number(ad.price) > 0)).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+        </div>
+
+        <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="دسته‌بندی">
+          <button type="button" aria-pressed={!category} onClick={() => setParam('category', '')} className={chip(!category)}>همه</button>
+          {categories.map((item) => (
+            <button key={item.id} type="button" aria-pressed={category === item.key} onClick={() => setParam('category', category === item.key ? '' : item.key)} className={chip(category === item.key)}>
+              {item.label}
+            </button>
+          ))}
+          {user && (
+            <button type="button" aria-pressed={savedOnly} onClick={() => setParam('saved', savedOnly ? '' : '1')} className={`${chip(savedOnly)} flex items-center gap-1.5`}>
+              <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+              نشان‌شده‌ها
+            </button>
           )}
         </div>
 
-        {featured.length > 0 && (
-          <section className="mb-8">
-            <div className="mb-3 flex items-center gap-2 text-[var(--color-brand)]">
-              <Sparkles className="h-4 w-4" />
-              <h2 className="text-sm font-bold">آگهی‌های ویژه</h2>
-            </div>
-            <div className="flex gap-3 overflow-x-auto pb-2">
-              {featured.map((item) => (
-                <article
-                  key={item.id}
-                  className="min-w-[260px] max-w-xs shrink-0 rounded-[var(--radius-md)] border border-[var(--color-brand)]/20 bg-white p-4 shadow-[var(--shadow-card)]"
-                >
-                  <p className="font-bold text-[var(--color-ink)]">{item.title}</p>
-                  <p className="mt-1 line-clamp-2 text-xs text-[var(--color-muted)]">{item.content}</p>
-                  <p className="mt-2 text-[11px] text-[var(--color-muted)]">
-                    {[item.category?.label, item.city].filter(Boolean).join(' · ')}
-                  </p>
-                </article>
-              ))}
+        {!filtered && featured.length > 0 && (
+          <section className="mb-8" aria-labelledby="featured-title">
+            <h2 id="featured-title" className="mb-3 text-base font-bold text-[var(--color-ink)]">آگهی‌های ویژه</h2>
+            <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
+              {featured.map((ad) => card(ad, 'w-64 shrink-0 snap-start'))}
             </div>
           </section>
         )}
 
-        <div className="mb-4 flex flex-wrap gap-2">
-          {viewTabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setView(tab.id)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                view === tab.id
-                  ? 'bg-[var(--color-brand)] text-white'
-                  : 'bg-[var(--color-surface-soft)] text-[var(--color-muted)]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="h-9 rounded-full border border-[var(--color-border)] bg-white px-3 text-xs"
-          >
-            <option value="">همه دسته‌ها</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.key}>{cat.label}</option>
-            ))}
-          </select>
-        </div>
-
-        <label className="relative mb-6 block">
-          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]" />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="جستجو در عنوان و متن آگهی..."
-            className="h-11 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] pe-10 ps-3 text-sm"
-          />
-        </label>
+        {!isLoading && !isError && (
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-sm text-[var(--color-muted)]" aria-live="polite">{shown.length.toLocaleString('fa-IR')} آگهی</p>
+            {filtered && (
+              <button type="button" onClick={() => setParams({}, { replace: true })} className="flex items-center gap-1 text-sm font-medium text-[var(--color-brand-soft-fg)]">
+                <X className="h-4 w-4" aria-hidden="true" />
+                حذف فیلترها
+              </button>
+            )}
+          </div>
+        )}
 
         {isLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-44 rounded-xl" />)}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+            {[...Array(8)].map((_, index) => <Skeleton key={index} className="h-64 rounded-2xl" />)}
           </div>
         ) : isError ? (
           <Alert status="danger">
@@ -179,46 +208,16 @@ export const AdsWallPage = () => {
               <AlertDescription>{getErrorMessage(error, 'دریافت آگهی‌ها ناموفق بود')}</AlertDescription>
             </AlertContent>
           </Alert>
-        ) : ads.length === 0 ? (
-          <EmptyState icon={<Megaphone className="h-6 w-6" />} title="آگهی‌ای یافت نشد" description="فیلتر یا عبارت جستجو را تغییر دهید." />
+        ) : shown.length === 0 ? (
+          <EmptyState icon={<Megaphone className="h-6 w-6" />} title="آگهی‌ای پیدا نشد" description={filtered ? 'فیلترها را حذف کنید یا عبارت دیگری جستجو کنید.' : 'هنوز آگهی تأییدشده‌ای منتشر نشده است.'} />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {ads.map((ad) => {
-              const favorited = favoriteIds.has(ad.id);
-              return (
-                <article key={ad.id} className="flex flex-col rounded-[var(--radius-md)] bg-white p-4 shadow-[var(--shadow-card)]">
-                  {ad.images?.[0] && (
-                    <img src={publicAdvertisementImageUrl(ad.images[0])} alt="" loading="lazy" className="mb-3 h-32 w-full rounded-lg object-cover" />
-                  )}
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-bold text-[var(--color-ink)]">{ad.title}</h3>
-                    {user && (
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="ghost"
-                        aria-label={favorited ? 'حذف از علاقه‌مندی' : 'افزودن به علاقه‌مندی'}
-                        onPress={() => toggleFavorite.mutate({ id: ad.id, favorited })}
-                      >
-                        <Heart className={`h-4 w-4 ${favorited ? 'fill-danger-500 text-danger-500' : ''}`} />
-                      </Button>
-                    )}
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {ad.category?.label && <Chip size="sm" variant="soft">{ad.category.label}</Chip>}
-                    {ad.isFeatured && <Chip size="sm" color="warning" variant="soft">ویژه</Chip>}
-                  </div>
-                  <p className="mt-2 line-clamp-3 text-sm text-[var(--color-muted)]">{ad.content}</p>
-                  <p className="mt-2 flex items-center gap-1 text-xs text-[var(--color-muted)]">
-                    <MapPin className="h-3.5 w-3.5" />
-                    {[ad.province, ad.city, ad.address].filter(Boolean).join(' · ')}
-                  </p>
-                </article>
-              );
-            })}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+            {shown.map((ad) => card(ad))}
           </div>
         )}
       </div>
+
+      {opened && <AdDetailDialog key={opened.id} ad={opened} onClose={closeDetail} onShare={share} />}
     </PublicShell>
   );
 };

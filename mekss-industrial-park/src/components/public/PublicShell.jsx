@@ -5,8 +5,9 @@ import { SiteCredit } from '../common/SiteCredit';
 import { BackButton } from '../common/BackButton';
 
 const links = [
-  { to: '/welcome', label: 'خانه' },
+  { to: '/', label: 'خانه' },
   { to: '/directory', label: 'دایرکتوری' },
+  { to: '/ads', label: 'آگهی‌ها' },
   { to: '/shops', label: 'فروشگاه‌ها' },
   { to: '/sms-request', label: 'درخواست پیامکی' },
 ];
@@ -14,6 +15,7 @@ const links = [
 export const PublicShell = ({ children, bare = false }) => {
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const signedIn = Boolean(localStorage.getItem('accessToken'));
 
   if (bare) return children;
 
@@ -23,11 +25,11 @@ export const PublicShell = ({ children, bare = false }) => {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-1">
             <BackButton
-              fallback="/welcome"
-              hiddenOn={['/welcome']}
+              fallback="/"
+              hiddenOn={['/']}
               className="rounded-[var(--radius-sm)] text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
             />
-            <Link to="/welcome" className="flex items-center gap-2">
+            <Link to="/" className="flex items-center gap-2">
               <img src="/icons/icon.svg" alt="" className="h-9 w-9 rounded-[var(--radius-sm)]" />
               <span className="text-sm font-bold text-[var(--color-ink)]">کاروم <span className="text-[11px] font-semibold tracking-[0.18em] text-[var(--color-muted)]">KAROUM</span></span>
             </Link>
@@ -50,7 +52,11 @@ export const PublicShell = ({ children, bare = false }) => {
                 </Link>
               );
             })}
-            <Link
+            {signedIn ? (
+              <Link to="/dashboard" className="ms-1 inline-flex h-10 items-center rounded-[var(--radius-sm)] bg-[var(--color-brand)] px-4 text-sm font-bold text-[var(--color-on-brand)]">ورود به پنل</Link>
+            ) : (
+              <>
+                <Link
               to="/login"
               className="ms-1 rounded-[var(--radius-sm)] px-3 py-2 text-sm font-medium text-[var(--color-brand)] transition hover:bg-[var(--color-brand-soft)]"
             >
@@ -62,6 +68,8 @@ export const PublicShell = ({ children, bare = false }) => {
             >
               ثبت‌نام
             </Link>
+              </>
+            )}
           </nav>
 
           <button
@@ -94,7 +102,11 @@ export const PublicShell = ({ children, bare = false }) => {
                   </Link>
                 );
               })}
-              <Link
+              {signedIn ? (
+                <Link to="/dashboard" onClick={() => setOpen(false)} className="mt-1 rounded-[var(--radius-sm)] bg-[var(--color-brand)] px-3 py-2.5 text-center text-sm font-bold text-[var(--color-on-brand)]">ورود به پنل</Link>
+              ) : (
+                <>
+                  <Link
                 to="/login"
                 onClick={() => setOpen(false)}
                 className="rounded-[var(--radius-sm)] px-3 py-2.5 text-sm font-medium text-[var(--color-brand)] hover:bg-[var(--color-brand-soft)]"
@@ -108,6 +120,8 @@ export const PublicShell = ({ children, bare = false }) => {
               >
                 ثبت‌نام
               </Link>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -128,6 +142,7 @@ export const PublicShell = ({ children, bare = false }) => {
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-[var(--color-muted)]">
             <Link to="/directory" className="hover:text-[var(--color-brand)]">دایرکتوری</Link>
+            <Link to="/ads" className="hover:text-[var(--color-brand)]">دیوار آگهی</Link>
             <Link to="/shops" className="hover:text-[var(--color-brand)]">فروشگاه‌ها</Link>
             <Link to="/sms-request" className="hover:text-[var(--color-brand)]">درخواست پیامکی</Link>
             <Link to="/login" className="hover:text-[var(--color-brand)]">ورود</Link>

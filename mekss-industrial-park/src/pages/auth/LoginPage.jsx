@@ -257,7 +257,7 @@ export const LoginPage = () => {
         )}
 
         <div className="mt-4 text-center text-sm">
-          <Link to="/welcome" className="text-slate-500 hover:text-[var(--color-brand)]">
+          <Link to="/" className="text-slate-500 hover:text-[var(--color-brand)]">
             بازگشت به صفحه معرفی کاروم
           </Link>
         </div>

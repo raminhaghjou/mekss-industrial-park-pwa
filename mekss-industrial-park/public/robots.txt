@@ -1,0 +1,22 @@
+# Signed-in pages are private; everything public (and the API it reads) stays crawlable.
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /settings
+Disallow: /messages
+Disallow: /admin
+Disallow: /superadmin
+Disallow: /guard
+Disallow: /gate-passes
+Disallow: /invoices
+Disallow: /requests
+Disallow: /wallet
+Disallow: /factory/
+Disallow: /select-factory
+Disallow: /advertisements
+Disallow: /reports
+Disallow: /emergency
+Disallow: /forgot-password
+
+Sitemap: https://karum.ir/sitemap.xml

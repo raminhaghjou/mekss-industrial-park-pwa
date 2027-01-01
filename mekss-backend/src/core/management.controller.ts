@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors, Header } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
@@ -287,6 +287,8 @@ export class ManagementController {
     await this.rateLimit.consume('ad-click', [{ key: clientIp(req), rule: RATE_RULES.adClickPerIp }]);
     return this.management.recordPublicAdClick(params.slot, params.id);
   }
+  @Public()
+  @Get('public/sitemap.xml') @ApiTags('Public') @Header('Content-Type', 'application/xml; charset=utf-8') @Header('Cache-Control', 'public, max-age=3600') publicSitemap() { return this.management.publicSitemap(); }
   @Public()
   @Get('public/parks') @ApiTags('Public') publicParks() { return this.management.publicParks(); }
   @Public()

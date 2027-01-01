@@ -118,7 +118,7 @@ self.addEventListener('push', (event) => {
       requireInteraction: data.type === 'EMERGENCY',
       dir: 'rtl',
       lang: 'fa',
-      data: { url: data.url || '/' },
+      data: { url: data.url || '/dashboard' },
     }),
     // An open window rings with the app's own chime.
     self.clients.matchAll({ type: 'window', includeUncontrolled: true })
@@ -128,7 +128,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = event.notification.data?.url || '/';
+  const url = event.notification.data?.url || '/dashboard';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       const open = windows[0];

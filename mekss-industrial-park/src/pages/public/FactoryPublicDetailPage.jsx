@@ -6,6 +6,7 @@ import { PublicShell } from '../../components/public/PublicShell';
 import { publicApi } from '../../services/api/public.api';
 import { getErrorMessage } from '../../utils/apiError';
 import { allPhones } from '../../utils/phoneList';
+import { useSeo } from '../../hooks/useSeo';
 
 export const FactoryPublicDetailPage = () => {
   const { id } = useParams();
@@ -14,6 +15,11 @@ export const FactoryPublicDetailPage = () => {
     queryFn: () => publicApi.getFactory(id).then((res) => res.data),
     enabled: Boolean(id),
   });
+
+  useSeo(factory ? {
+    title: factory.name,
+    description: factory.description || [factory.name, factory.activityType, factory.park?.name, factory.park?.city].filter(Boolean).join('، '),
+  } : null);
   const phones = factory ? allPhones(factory.phoneNumbers, factory.phoneNumber, factory.landlines) : [];
 
   return (

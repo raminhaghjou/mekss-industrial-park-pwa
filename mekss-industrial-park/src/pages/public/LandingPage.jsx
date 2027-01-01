@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bell, Building2, Camera, FileText, Megaphone, MessageSquare, MessageSquareText, QrCode, Receipt,
@@ -94,6 +94,10 @@ const secondary = 'inline-flex h-12 items-center justify-center rounded-[var(--r
 export const LandingPage = () => {
   const [role, setRole] = useState(ROLES[0].id);
   const signedIn = Boolean(localStorage.getItem('accessToken'));
+  // Opening the installed app lands here; someone signed in wants their panel. Only on launch
+  // (the first history entry), so "خانه" still works and a dead session cannot loop.
+  const launchedApp = useLocation().key === 'default'
+    && Boolean(window.matchMedia?.('(display-mode: standalone)').matches || /** @type {any} */ (navigator).standalone);
   const { data: announcements = [] } = useQuery({
     queryKey: ['public', 'announcements'],
     queryFn: () => publicApi.getAnnouncements().then((res) => res.data),
@@ -106,6 +110,8 @@ export const LandingPage = () => {
     queryKey: ['public', 'market-rates'],
     queryFn: () => publicApi.getMarketRates().then((res) => res.data),
   });
+
+  if (launchedApp && signedIn) return <Navigate to="/dashboard" replace />;
 
   const enter = signedIn
     ? <Link to="/dashboard" className={primary}>ورود به پنل</Link>

@@ -22,7 +22,9 @@ describe('ManagementService transactional foundation', () => {
     const created = { id: 'park-1' };
     const representation = { id: 'park-1', code: 'PARK-1', managers: [], _count: { factories: 0 } };
     const tx = {
+      $executeRaw: jest.fn(),
       industrialPark: {
+        findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue(created),
         findUniqueOrThrow: jest.fn().mockResolvedValue(representation),
@@ -383,9 +385,11 @@ describe('ManagementService industrial-park CRUD contract', () => {
   it('locks and accepts only active approved park managers and returns the final representation', async () => {
     const representation = { id: 'park-1', code: 'PARK-1', managers: [{ id: 'manager-1' }], _count: emptyCounts() };
     const tx = {
+      $executeRaw: jest.fn(),
       $queryRaw: jest.fn().mockResolvedValue([{ id: 'manager-1' }]),
       user: { count: jest.fn().mockResolvedValue(1) },
       industrialPark: {
+        findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'park-1' }),
         findUniqueOrThrow: jest.fn().mockResolvedValue(representation),
@@ -413,9 +417,11 @@ describe('ManagementService industrial-park CRUD contract', () => {
   it('generates a unique internal code and defaults the guard phone when the form omits them', async () => {
     const representation = { id: 'park-2', code: 'PARK-AUTO', managers: [], _count: emptyCounts() };
     const tx = {
+      $executeRaw: jest.fn(),
       $queryRaw: jest.fn().mockResolvedValue([]),
       user: { count: jest.fn().mockResolvedValue(0) },
       industrialPark: {
+        findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn().mockResolvedValueOnce({ id: 'taken' }).mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'park-2' }),
         findUniqueOrThrow: jest.fn().mockResolvedValue(representation),
@@ -1890,5 +1896,25 @@ describe('ManagementService wallet top-up via payment gateway', () => {
 
     expect(result).toEqual(expect.objectContaining({ status: 'failed' }));
     expect(prisma.factory.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('ManagementService duplicate parks', () => {
+  it('refuses a park that repeats one already registered, before writing anything', async () => {
+    const tx = {
+      $executeRaw: jest.fn(),
+      industrialPark: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([{ name: 'شهرک صنعتی آب باریک', province: 'فارس', city: 'زرقان', address: '-', status: 'ACTIVE' }]),
+        create: jest.fn(),
+      },
+    } as any;
+    const prisma = { $transaction: jest.fn((callback) => callback(tx)) } as any;
+    const service = new ManagementService(prisma, { record: jest.fn() } as any, config);
+
+    await expect(service.createPark(actor(Role.SUPER_ADMIN), {
+      code: 'PARK-2', name: 'ناحیه صنعتی اب باريک', province: 'فارس', city: 'زرقان', address: 'جاده', phoneNumber: '021000000',
+    })).rejects.toThrow('همین نام');
+    expect(tx.industrialPark.create).not.toHaveBeenCalled();
   });
 });

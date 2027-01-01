@@ -37,6 +37,7 @@ import { SmsTemplateKey } from './sms/sms-templates';
 import { GatePassEvents } from './gate-pass-events';
 import { buildSemanticContainsOr } from '../shared/utils/semantic-search.util';
 import { canonicalPlateOrRaw, normalizePlate } from '../anpr/plate-grammar';
+import { findDuplicatePark, ParkPlace } from './park-duplicates';
 
 export type MessageRecipient = {
   id: string;
@@ -739,6 +740,12 @@ export class ManagementService {
         code = await this.generateParkCode(tx);
       }
       await this.assertManagersValid(managerIds, tx);
+      await this.assertParkNotDuplicate(tx, {
+        name: this.normalizedRequiredText(input.name, 'name'),
+        province: this.normalizedRequiredText(input.province, 'province'),
+        city: this.normalizedRequiredText(input.city, 'city'),
+        address: this.normalizedRequiredText(input.address, 'address'),
+      });
       const created = await tx.industrialPark.create({
         data: {
           code,
@@ -763,6 +770,22 @@ export class ManagementService {
       });
       return tx.industrialPark.findUniqueOrThrow({ where: { id: created.id }, include: this.parkInclude() });
     });
+  }
+
+  private async assertParkNotDuplicate(tx: Prisma.TransactionClient, candidate: ParkPlace, ownId?: string) {
+    // One writer at a time, so a double submit cannot slip two copies past the check.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('karoum:industrial-park'))`;
+    const others = await tx.industrialPark.findMany({
+      where: ownId ? { id: { not: ownId } } : {},
+      select: { name: true, province: true, city: true, address: true, status: true },
+    });
+    const match = findDuplicatePark(candidate, others);
+    if (!match) return;
+    const { park, reason } = match;
+    const inactive = park.status === ParkStatus.ACTIVE ? '' : ' (غیرفعال)';
+    throw new ConflictException(reason === 'name'
+      ? `شهرک «${park.name}»${inactive} در ${park.city}، ${park.province} با همین نام یا نامی بسیار شبیه ثبت شده است.`
+      : `در همین نشانی، شهرک «${park.name}»${inactive} ثبت شده است.`);
   }
 
   /** Opaque unique park code; parks are identified by id in the UI, so the code is never typed by users. */
@@ -816,6 +839,12 @@ export class ManagementService {
         if (duplicate && duplicate.id !== id) throw new ConflictException('A park with this code already exists');
       }
       if (input.managerIds !== undefined) await this.assertManagersValid(input.managerIds, tx);
+      // Checked only when the place or name changes, so parks that already clash can still be edited.
+      const place = (['name', 'province', 'city', 'address'] as const);
+      if (place.some((field) => data[field] !== undefined && data[field] !== existing[field])) {
+        const next = Object.fromEntries(place.map((field) => [field, (data[field] as string | undefined) ?? existing[field]]));
+        await this.assertParkNotDuplicate(tx, next as unknown as ParkPlace, id);
+      }
       // Only the old single field was sent: its number replaces the first list entry.
       if (input.phoneNumbers === undefined && typeof data.phoneNumber === 'string') {
         data.phoneNumbers = replacePrimary(existing.phoneNumbers, existing.phoneNumber, data.phoneNumber);
